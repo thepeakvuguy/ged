@@ -2685,14 +2685,21 @@ class LevelEditor {
         if (newestSprites && newestSprites.length) {
             const depthBase = {
                 "-5": -12,
+                "-4": -10.5,
                 "-3": -9,
+                "-2": -7.5,
                 "-1": -6,
                 0: 0,
                 1: 3,
+                2: 4.5,
                 3: 6,
+                4: 7.5,
                 5: 9,
+                6: 9.75,
                 7: 10.5,
+                8: 11.25,
                 9: 12,
+                10: 12.75,
                 11: 13.5
             };
 
@@ -2933,7 +2940,7 @@ class LevelEditor {
     this._level.objectSprites[linkedId] = sprites.filter(spr => spr && !spr._eeGeneratedTeleportExit);
 
     const objectDef = getObjectFromId(enterSaveObj.id);
-    const depthBase = { "-5": -12, "-3": -9, "-1": -6, 0: 0, 1: 3, 3: 6, 5: 9, 7: 10.5, 9: 12, 11: 13.5 };
+    const depthBase = { "-5": -12, "-4": -10.5, "-3": -9, "-2": -7.5, "-1": -6, 0: 0, 1: 3, 2: 4.5, 3: 6, 4: 7.5, 5: 9, 6: 9.75, 7: 10.5, 8: 11.25, 9: 12, 10: 12.75, 11: 13.5 };
     const zLayer = enterSaveObj.zLayer || objectDef?.default_z_layer || 0;
     const zOrder = enterSaveObj.zOrder || objectDef?.default_z_order || 0;
     const objZDepth = (depthBase[zLayer] !== undefined ? depthBase[zLayer] : 0) + zOrder * 0.01;
@@ -3114,14 +3121,21 @@ class LevelEditor {
     if (newestSprites && newestSprites.length) {
         const depthBase = {
             "-5": -12,
+            "-4": -10.5,
             "-3": -9,
+            "-2": -7.5,
             "-1": -6,
             0: 0,
             1: 3,
+            2: 4.5,
             3: 6,
+            4: 7.5,
             5: 9,
+            6: 9.75,
             7: 10.5,
+            8: 11.25,
             9: 12,
+            10: 12.75,
             11: 13.5
         };
 
@@ -5685,14 +5699,21 @@ class LevelEditor {
   _getEditorZDepth(zLayer, zOrder = 0) {
     const depthBase = {
       "-5": -12,
+      "-4": -10.5,
       "-3": -9,
+      "-2": -7.5,
       "-1": -6,
       0: 0,
       1: 3,
+      2: 4.5,
       3: 6,
+      4: 7.5,
       5: 9,
+      6: 9.75,
       7: 10.5,
+      8: 11.25,
       9: 12,
+      10: 12.75,
       11: 13.5
     };
     return (depthBase[zLayer] !== undefined ? depthBase[zLayer] : 0) + zOrder * 0.01;

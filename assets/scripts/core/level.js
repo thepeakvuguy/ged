@@ -2620,7 +2620,7 @@ window.LevelObject = class LevelObject {
     textSprite._eeObjScaleX = textSprite._eeBaseScaleX;
     textSprite._eeObjScaleY = textSprite._eeBaseScaleY;
 
-    const depthBase = { "-5": -12, "-3": -9, "-1": -6, 0: 0, 1: 3, 3: 6, 5: 9, 7: 10.5, 9: 12, 11: 13.5 };
+    const depthBase = { "-5": -12, "-4": -10.5, "-3": -9, "-2": -7.5, "-1": -6, 0: 0, 1: 3, 2: 4.5, 3: 6, 4: 7.5, 5: 9, 6: 9.75, 7: 10.5, 8: 11.25, 9: 12, 10: 12.75, 11: 13.5 };
     const zLayer = parseInt(levelObj.zLayer ?? objectDef?.default_z_layer ?? 3, 10) || 0;
     const zOrder = parseInt(levelObj.zOrder ?? objectDef?.default_z_order ?? 0, 10) || 0;
     const zDepth = (depthBase[zLayer] ?? 0) + zOrder * 0.001;
@@ -3218,7 +3218,7 @@ window.LevelObject = class LevelObject {
       levelObj.zLayer || (objectDef.default_z_layer !== undefined ? objectDef.default_z_layer : 0);
     const zOrd =
       levelObj.zOrder || (objectDef.default_z_order !== undefined ? objectDef.default_z_order : 0);
-    const depthBase = { "-5": -12, "-3": -9, "-1": -6, 0: 0, 1: 3, 3: 6, 5: 9, 7: 10.5, 9: 12, 11: 13.5 };
+    const depthBase = { "-5": -12, "-4": -10.5, "-3": -9, "-2": -7.5, "-1": -6, 0: 0, 1: 3, 2: 4.5, 3: 6, 4: 7.5, 5: 9, 6: 9.75, 7: 10.5, 8: 11.25, 9: 12, 10: 12.75, 11: 13.5 };
     const objZDepth = (depthBase[zLayer] !== undefined ? depthBase[zLayer] : 0) + zOrd * 0.01;
 
     let col1 = levelObj.color1 || (objectDef.default_base_color_channel !== undefined ? objectDef.default_base_color_channel : 0);
@@ -3228,15 +3228,12 @@ window.LevelObject = class LevelObject {
     const col2 = levelObj.color2 || (objectDef.default_detail_color_channel !== undefined ? objectDef.default_detail_color_channel : -1);
     const hasDetailChannel = Number(objectDef.default_detail_color_channel) > 0 && Number(col2) > 0;
     const isDetailChild = (childDef) => hasDetailChannel && childDef && childDef.black !== true && childDef.tint !== undefined && childDef.tint !== 0;
-    const explicitCol1 = Number(levelObj.color1) > 0;
-    const canColor = objectDef.can_color !== false || explicitCol1;
-
     const objRaw = levelObj._raw || {};
     const objHsv1 = String(objRaw[41] ?? "0") === "1" && objRaw[43] ? parseChannelHsv(objRaw[43]) : null;
     const objHsv2 = String(objRaw[42] ?? "0") === "1" && objRaw[44] ? parseChannelHsv(objRaw[44]) : null;
     const registerColor = (spr, ch, forceParentColor = false) => {
       if (!spr || spr._cantColor || (spr._isBlack && !spr._canColor)) return;
-      if (ch > 0 && (canColor || spr._canColor) && spr) {
+      if (ch > 0) {
         const sprHsv = (hasDetailChannel && Number(ch) === Number(col2) && Number(col2) !== Number(col1)) ? objHsv2 : (Number(ch) === Number(col1) ? objHsv1 : null);
         if (Number(ch) === 1012 && Number(col1) > 0 && Number(col1) !== 1012) {
           spr._eeLighter = true;
