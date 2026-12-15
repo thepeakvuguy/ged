@@ -7342,8 +7342,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_01_001.png",
-    "glow_frame": "persp_outline_01_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 1,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -7370,7 +7370,7 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_02_001.png",
+    "frame": "none",
     "glow_frame": "none",
     "gridH": 0.06666667014360428,
     "gridW": 1,
@@ -7392,8 +7392,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_03_001.png",
-    "glow_frame": "persp_outline_03_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.06666667014360428,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -7420,8 +7420,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_04_001.png",
-    "glow_frame": "persp_outline_04_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.38333332538604736,
     "gridW": 0.38333332538604736,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -7448,8 +7448,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_05_001.png",
-    "glow_frame": "persp_outline_05_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.550000011920929,
     "gridW": 0.550000011920929,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -7470,8 +7470,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_06_001.png",
-    "glow_frame": "persp_outline_06_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.38333332538604736,
     "gridW": 0.38333332538604736,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -7492,8 +7492,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_07_001.png",
-    "glow_frame": "persp_outline_07_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -7532,8 +7532,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_08_001.png",
-    "glow_frame": "persp_outline_08_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1,
     "gridW": 2,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -7566,8 +7566,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_09_001.png",
-    "glow_frame": "persp_outline_09_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1,
     "gridW": 1,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -7594,8 +7594,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_01_001.png",
-    "glow_frame": "persp_outline_01_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 1,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -7622,7 +7622,7 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_02_001.png",
+    "frame": "none",
     "glow_frame": "none",
     "gridH": 0.06666667014360428,
     "gridW": 1,
@@ -7644,8 +7644,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_03_001.png",
-    "glow_frame": "persp_outline_03_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.06666667014360428,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -7672,8 +7672,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_04_001.png",
-    "glow_frame": "persp_outline_04_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.38333332538604736,
     "gridW": 0.38333332538604736,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -7700,8 +7700,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_05_001.png",
-    "glow_frame": "persp_outline_05_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.550000011920929,
     "gridW": 0.550000011920929,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -7722,8 +7722,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_06_001.png",
-    "glow_frame": "persp_outline_06_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.38333332538604736,
     "gridW": 0.38333332538604736,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -7744,8 +7744,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_07_001.png",
-    "glow_frame": "persp_outline_07_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -7784,8 +7784,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_08_001.png",
-    "glow_frame": "persp_outline_08_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1.0499999523162842,
     "gridW": 2.049999952316284,
     "spriteH": 31.5,
@@ -7819,8 +7819,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_09_001.png",
-    "glow_frame": "persp_outline_09_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1.0499999523162842,
     "gridW": 1.0499999523162842,
     "spriteH": 31.5,
@@ -7849,8 +7849,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_01_001.png",
-    "glow_frame": "persp_outline_01_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 1,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -7877,7 +7877,7 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_02_001.png",
+    "frame": "none",
     "glow_frame": "none",
     "gridH": 0.06666667014360428,
     "gridW": 1,
@@ -7899,8 +7899,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_03_001.png",
-    "glow_frame": "persp_outline_03_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.06666667014360428,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -7927,8 +7927,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_04_001.png",
-    "glow_frame": "persp_outline_04_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.38333332538604736,
     "gridW": 0.38333332538604736,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -7955,8 +7955,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_05_001.png",
-    "glow_frame": "persp_outline_05_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.550000011920929,
     "gridW": 0.550000011920929,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -7977,8 +7977,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_06_001.png",
-    "glow_frame": "persp_outline_06_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.38333332538604736,
     "gridW": 0.38333332538604736,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -7999,8 +7999,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_07_001.png",
-    "glow_frame": "persp_outline_07_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -8039,8 +8039,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_08_001.png",
-    "glow_frame": "persp_outline_08_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1.0499999523162842,
     "gridW": 2.049999952316284,
     "spriteH": 31.5,
@@ -8074,8 +8074,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_09_001.png",
-    "glow_frame": "persp_outline_09_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1.0499999523162842,
     "gridW": 1.0499999523162842,
     "spriteH": 31.5,
@@ -8104,8 +8104,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_01_001.png",
-    "glow_frame": "persp_outline_01_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 1,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -8132,7 +8132,7 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_02_001.png",
+    "frame": "none",
     "glow_frame": "none",
     "gridH": 0.06666667014360428,
     "gridW": 1,
@@ -8154,8 +8154,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_03_001.png",
-    "glow_frame": "persp_outline_03_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.06666667014360428,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -8182,8 +8182,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_04_001.png",
-    "glow_frame": "persp_outline_04_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.38333332538604736,
     "gridW": 0.38333332538604736,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -8210,8 +8210,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_05_001.png",
-    "glow_frame": "persp_outline_05_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.550000011920929,
     "gridW": 0.550000011920929,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -8232,8 +8232,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_06_001.png",
-    "glow_frame": "persp_outline_06_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.38333332538604736,
     "gridW": 0.38333332538604736,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -8254,8 +8254,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_07_001.png",
-    "glow_frame": "persp_outline_07_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -8294,8 +8294,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_08_001.png",
-    "glow_frame": "persp_outline_08_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1.0499999523162842,
     "gridW": 2.049999952316284,
     "spriteH": 31.5,
@@ -8329,8 +8329,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_09_001.png",
-    "glow_frame": "persp_outline_09_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1.0499999523162842,
     "gridW": 1.0499999523162842,
     "spriteH": 31.5,
@@ -8359,8 +8359,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_01_001.png",
-    "glow_frame": "persp_outline_01_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 1,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -8387,7 +8387,7 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_02_001.png",
+    "frame": "none",
     "glow_frame": "none",
     "gridH": 0.06666667014360428,
     "gridW": 1,
@@ -8409,8 +8409,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_03_001.png",
-    "glow_frame": "persp_outline_03_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.06666667014360428,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -8437,8 +8437,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_04_001.png",
-    "glow_frame": "persp_outline_04_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.38333332538604736,
     "gridW": 0.38333332538604736,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -8465,8 +8465,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_05_001.png",
-    "glow_frame": "persp_outline_05_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.550000011920929,
     "gridW": 0.550000011920929,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -8487,8 +8487,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_06_001.png",
-    "glow_frame": "persp_outline_06_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.38333332538604736,
     "gridW": 0.38333332538604736,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -8509,8 +8509,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_07_001.png",
-    "glow_frame": "persp_outline_07_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -8549,8 +8549,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_08_001.png",
-    "glow_frame": "persp_outline_08_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1.0499999523162842,
     "gridW": 2.049999952316284,
     "spriteH": 31.5,
@@ -8584,8 +8584,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_09_001.png",
-    "glow_frame": "persp_outline_09_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1.0499999523162842,
     "gridW": 1.0499999523162842,
     "spriteH": 31.5,
@@ -8614,8 +8614,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_01_001.png",
-    "glow_frame": "persp_outline_01_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 1,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -8642,7 +8642,7 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_02_001.png",
+    "frame": "none",
     "glow_frame": "none",
     "gridH": 0.06666667014360428,
     "gridW": 1,
@@ -8664,8 +8664,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_03_001.png",
-    "glow_frame": "persp_outline_03_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.06666667014360428,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -8692,8 +8692,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_04_001.png",
-    "glow_frame": "persp_outline_04_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.38333332538604736,
     "gridW": 0.38333332538604736,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -8720,8 +8720,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_05_001.png",
-    "glow_frame": "persp_outline_05_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.550000011920929,
     "gridW": 0.550000011920929,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -8742,8 +8742,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_06_001.png",
-    "glow_frame": "persp_outline_06_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.38333332538604736,
     "gridW": 0.38333332538604736,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -8764,8 +8764,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_07_001.png",
-    "glow_frame": "persp_outline_07_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -8804,8 +8804,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_08_001.png",
-    "glow_frame": "persp_outline_08_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1.0499999523162842,
     "gridW": 2.049999952316284,
     "spriteH": 31.5,
@@ -8839,8 +8839,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_09_001.png",
-    "glow_frame": "persp_outline_09_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1.0499999523162842,
     "gridW": 1.0499999523162842,
     "spriteH": 31.5,
@@ -8869,8 +8869,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_01_001.png",
-    "glow_frame": "persp_outline_01_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 1,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -8897,7 +8897,7 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_02_001.png",
+    "frame": "none",
     "glow_frame": "none",
     "gridH": 0.06666667014360428,
     "gridW": 1,
@@ -8919,8 +8919,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_03_001.png",
-    "glow_frame": "persp_outline_03_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.06666667014360428,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -8947,8 +8947,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_04_001.png",
-    "glow_frame": "persp_outline_04_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.38333332538604736,
     "gridW": 0.38333332538604736,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -8975,8 +8975,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_05_001.png",
-    "glow_frame": "persp_outline_05_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.550000011920929,
     "gridW": 0.550000011920929,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -8997,8 +8997,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_06_001.png",
-    "glow_frame": "persp_outline_06_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.38333332538604736,
     "gridW": 0.38333332538604736,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -9019,8 +9019,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_07_001.png",
-    "glow_frame": "persp_outline_07_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -9059,8 +9059,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_08_001.png",
-    "glow_frame": "persp_outline_08_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1.0499999523162842,
     "gridW": 2.049999952316284,
     "spriteH": 31.5,
@@ -9094,8 +9094,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_09_001.png",
-    "glow_frame": "persp_outline_09_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1.0499999523162842,
     "gridW": 1.0499999523162842,
     "spriteH": 31.5,
@@ -9124,8 +9124,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_01_001.png",
-    "glow_frame": "persp_outline_01_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 1,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -9152,7 +9152,7 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_02_001.png",
+    "frame": "none",
     "glow_frame": "none",
     "gridH": 0.06666667014360428,
     "gridW": 1,
@@ -9174,8 +9174,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_03_001.png",
-    "glow_frame": "persp_outline_03_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.06666667014360428,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -9202,8 +9202,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_04_001.png",
-    "glow_frame": "persp_outline_04_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.38333332538604736,
     "gridW": 0.38333332538604736,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -9230,8 +9230,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_05_001.png",
-    "glow_frame": "persp_outline_05_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.550000011920929,
     "gridW": 0.550000011920929,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -9252,8 +9252,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_06_001.png",
-    "glow_frame": "persp_outline_06_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.38333332538604736,
     "gridW": 0.38333332538604736,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -9274,8 +9274,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_07_001.png",
-    "glow_frame": "persp_outline_07_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -9314,8 +9314,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_08_001.png",
-    "glow_frame": "persp_outline_08_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1.0499999523162842,
     "gridW": 2.049999952316284,
     "spriteH": 31.5,
@@ -9349,8 +9349,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_09_001.png",
-    "glow_frame": "persp_outline_09_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1.0499999523162842,
     "gridW": 1.0499999523162842,
     "spriteH": 31.5,
@@ -9379,8 +9379,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_01_001.png",
-    "glow_frame": "persp_outline_01_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 1,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -9407,7 +9407,7 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_02_001.png",
+    "frame": "none",
     "glow_frame": "none",
     "gridH": 0.06666667014360428,
     "gridW": 1,
@@ -9429,8 +9429,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_03_001.png",
-    "glow_frame": "persp_outline_03_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.06666667014360428,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -9457,8 +9457,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_04_001.png",
-    "glow_frame": "persp_outline_04_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.38333332538604736,
     "gridW": 0.38333332538604736,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -9485,8 +9485,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_05_001.png",
-    "glow_frame": "persp_outline_05_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.550000011920929,
     "gridW": 0.550000011920929,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -9507,8 +9507,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_06_001.png",
-    "glow_frame": "persp_outline_06_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.38333332538604736,
     "gridW": 0.38333332538604736,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -9529,8 +9529,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_07_001.png",
-    "glow_frame": "persp_outline_07_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -9569,8 +9569,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_08_001.png",
-    "glow_frame": "persp_outline_08_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1.0499999523162842,
     "gridW": 2.049999952316284,
     "spriteH": 31.5,
@@ -9604,8 +9604,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_09_001.png",
-    "glow_frame": "persp_outline_09_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1.0499999523162842,
     "gridW": 1.0499999523162842,
     "spriteH": 31.5,
@@ -9634,8 +9634,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_01_001.png",
-    "glow_frame": "persp_outline_01_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 1,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -9662,7 +9662,7 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_02_001.png",
+    "frame": "none",
     "glow_frame": "none",
     "gridH": 0.06666667014360428,
     "gridW": 1,
@@ -9684,8 +9684,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_03_001.png",
-    "glow_frame": "persp_outline_03_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.06666667014360428,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -9712,8 +9712,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_04_001.png",
-    "glow_frame": "persp_outline_04_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.38333332538604736,
     "gridW": 0.38333332538604736,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -9740,8 +9740,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_05_001.png",
-    "glow_frame": "persp_outline_05_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.550000011920929,
     "gridW": 0.550000011920929,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -9762,8 +9762,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_06_001.png",
-    "glow_frame": "persp_outline_06_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.38333332538604736,
     "gridW": 0.38333332538604736,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -9784,8 +9784,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_07_001.png",
-    "glow_frame": "persp_outline_07_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -9824,8 +9824,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_08_001.png",
-    "glow_frame": "persp_outline_08_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1.0499999523162842,
     "gridW": 2.049999952316284,
     "spriteH": 31.5,
@@ -9859,8 +9859,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_09_001.png",
-    "glow_frame": "persp_outline_09_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1.0499999523162842,
     "gridW": 1.0499999523162842,
     "spriteH": 31.5,
@@ -9889,8 +9889,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_01_001.png",
-    "glow_frame": "persp_outline_01_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 1,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -9917,7 +9917,7 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_02_001.png",
+    "frame": "none",
     "glow_frame": "none",
     "gridH": 0.06666667014360428,
     "gridW": 1,
@@ -9939,8 +9939,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_03_001.png",
-    "glow_frame": "persp_outline_03_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.06666667014360428,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -9967,8 +9967,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_04_001.png",
-    "glow_frame": "persp_outline_04_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.38333332538604736,
     "gridW": 0.38333332538604736,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -9995,8 +9995,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_05_001.png",
-    "glow_frame": "persp_outline_05_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.550000011920929,
     "gridW": 0.550000011920929,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -10017,8 +10017,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_06_001.png",
-    "glow_frame": "persp_outline_06_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.38333332538604736,
     "gridW": 0.38333332538604736,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -10039,8 +10039,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_07_001.png",
-    "glow_frame": "persp_outline_07_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -10079,8 +10079,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_08_001.png",
-    "glow_frame": "persp_outline_08_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1.0499999523162842,
     "gridW": 2.049999952316284,
     "spriteH": 31.5,
@@ -10114,8 +10114,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_09_001.png",
-    "glow_frame": "persp_outline_09_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1.0499999523162842,
     "gridW": 1.0499999523162842,
     "spriteH": 31.5,
@@ -10144,8 +10144,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_01_001.png",
-    "glow_frame": "persp_outline_01_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 1,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -10172,7 +10172,7 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_02_001.png",
+    "frame": "none",
     "glow_frame": "none",
     "gridH": 0.06666667014360428,
     "gridW": 1,
@@ -10194,8 +10194,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_03_001.png",
-    "glow_frame": "persp_outline_03_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.06666667014360428,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -10222,8 +10222,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_04_001.png",
-    "glow_frame": "persp_outline_04_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.38333332538604736,
     "gridW": 0.38333332538604736,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -10250,8 +10250,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_05_001.png",
-    "glow_frame": "persp_outline_05_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.550000011920929,
     "gridW": 0.550000011920929,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -10272,8 +10272,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_06_001.png",
-    "glow_frame": "persp_outline_06_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.38333332538604736,
     "gridW": 0.38333332538604736,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -10294,8 +10294,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_07_001.png",
-    "glow_frame": "persp_outline_07_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -10334,8 +10334,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_08_001.png",
-    "glow_frame": "persp_outline_08_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1.0499999523162842,
     "gridW": 2.049999952316284,
     "spriteH": 31.5,
@@ -10369,8 +10369,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_09_001.png",
-    "glow_frame": "persp_outline_09_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1.0499999523162842,
     "gridW": 1.0499999523162842,
     "spriteH": 31.5,
@@ -10399,8 +10399,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_01_001.png",
-    "glow_frame": "persp_outline_01_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 1,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -10427,7 +10427,7 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_02_001.png",
+    "frame": "none",
     "glow_frame": "none",
     "gridH": 0.06666667014360428,
     "gridW": 1,
@@ -10449,8 +10449,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_03_001.png",
-    "glow_frame": "persp_outline_03_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.06666667014360428,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -10477,8 +10477,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_04_001.png",
-    "glow_frame": "persp_outline_04_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.38333332538604736,
     "gridW": 0.38333332538604736,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -10505,8 +10505,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_05_001.png",
-    "glow_frame": "persp_outline_05_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.550000011920929,
     "gridW": 0.550000011920929,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -10527,8 +10527,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_06_001.png",
-    "glow_frame": "persp_outline_06_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.38333332538604736,
     "gridW": 0.38333332538604736,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -10549,8 +10549,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_07_001.png",
-    "glow_frame": "persp_outline_07_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -10589,8 +10589,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_08_001.png",
-    "glow_frame": "persp_outline_08_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1.0499999523162842,
     "gridW": 2.049999952316284,
     "spriteH": 31.5,
@@ -10624,8 +10624,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_09_001.png",
-    "glow_frame": "persp_outline_09_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1.0499999523162842,
     "gridW": 1.0499999523162842,
     "spriteH": 31.5,
@@ -10654,8 +10654,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_01_001.png",
-    "glow_frame": "persp_outline_01_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 1,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -10682,7 +10682,7 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_02_001.png",
+    "frame": "none",
     "glow_frame": "none",
     "gridH": 0.06666667014360428,
     "gridW": 1,
@@ -10704,8 +10704,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_03_001.png",
-    "glow_frame": "persp_outline_03_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.06666667014360428,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -10732,8 +10732,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_04_001.png",
-    "glow_frame": "persp_outline_04_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.38333332538604736,
     "gridW": 0.38333332538604736,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -10760,8 +10760,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_05_001.png",
-    "glow_frame": "persp_outline_05_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.550000011920929,
     "gridW": 0.550000011920929,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -10782,8 +10782,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_06_001.png",
-    "glow_frame": "persp_outline_06_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.38333332538604736,
     "gridW": 0.38333332538604736,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -10804,8 +10804,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_07_001.png",
-    "glow_frame": "persp_outline_07_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -10844,8 +10844,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_08_001.png",
-    "glow_frame": "persp_outline_08_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1.0499999523162842,
     "gridW": 2.049999952316284,
     "spriteH": 31.5,
@@ -10879,8 +10879,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_09_001.png",
-    "glow_frame": "persp_outline_09_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1.0499999523162842,
     "gridW": 1.0499999523162842,
     "spriteH": 31.5,
@@ -15374,8 +15374,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 3,
-    "frame": "persp_outline_08_001.png",
-    "glow_frame": "persp_outline_08_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1.0499999523162842,
     "gridW": 2.049999952316284,
     "spriteH": 31.5,
@@ -16150,8 +16150,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_01_001.png",
-    "glow_frame": "persp_outline_01_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 1,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -16178,7 +16178,7 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_02_001.png",
+    "frame": "none",
     "glow_frame": "none",
     "gridH": 0.06666667014360428,
     "gridW": 1,
@@ -16200,8 +16200,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_03_001.png",
-    "glow_frame": "persp_outline_03_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.06666667014360428,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -16228,8 +16228,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_04_001.png",
-    "glow_frame": "persp_outline_04_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.38333332538604736,
     "gridW": 0.38333332538604736,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -16256,8 +16256,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_05_001.png",
-    "glow_frame": "persp_outline_05_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.550000011920929,
     "gridW": 0.550000011920929,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -16278,8 +16278,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_06_001.png",
-    "glow_frame": "persp_outline_06_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.38333332538604736,
     "gridW": 0.38333332538604736,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -16300,8 +16300,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_07_001.png",
-    "glow_frame": "persp_outline_07_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -16340,8 +16340,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_08_001.png",
-    "glow_frame": "persp_outline_08_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1.0499999523162842,
     "gridW": 2.049999952316284,
     "spriteH": 31.5,
@@ -16375,8 +16375,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_09_001.png",
-    "glow_frame": "persp_outline_09_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1.0499999523162842,
     "gridW": 1.0499999523162842,
     "spriteH": 31.5,
@@ -16880,12 +16880,6 @@ window.allobjects = function() {
     "can_color": true,
     "children": [
       {
-        "frame": "persp_outline_01_001.png",
-        "localDy": 0,
-        "tint": 52224,
-        "z": -100
-      },
-      {
         "frame": "persp_block007_02_001.png",
         "localDy": 0,
         "tint": 65280,
@@ -16900,8 +16894,8 @@ window.allobjects = function() {
     ],
     "default_base_color_channel": 1004,
     "default_detail_color_channel": 1,
-    "frame": "persp_outline_01_001.png",
-    "glow_frame": "persp_outline_01_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 1,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -16913,12 +16907,6 @@ window.allobjects = function() {
   "981": {
     "can_color": true,
     "children": [
-      {
-        "frame": "persp_outline_02_001.png",
-        "localDy": 0,
-        "tint": 52224,
-        "z": -100
-      },
       {
         "frame": "persp_block007_01_001.png",
         "localDy": 0,
@@ -16934,7 +16922,7 @@ window.allobjects = function() {
     ],
     "default_base_color_channel": 1004,
     "default_detail_color_channel": 1,
-    "frame": "persp_outline_02_001.png",
+    "frame": "none",
     "glow_frame": "none",
     "gridH": 0.06666667014360428,
     "gridW": 1,
@@ -16948,12 +16936,6 @@ window.allobjects = function() {
     "can_color": true,
     "children": [
       {
-        "frame": "persp_outline_03_001.png",
-        "localDy": 0,
-        "tint": 52224,
-        "z": -100
-      },
-      {
         "frame": "persp_block007_01_001.png",
         "localDy": 0,
         "tint": 65280,
@@ -16962,8 +16944,8 @@ window.allobjects = function() {
     ],
     "default_base_color_channel": 1004,
     "default_detail_color_channel": 1,
-    "frame": "persp_outline_03_001.png",
-    "glow_frame": "persp_outline_03_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.06666667014360428,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -16976,12 +16958,6 @@ window.allobjects = function() {
     "can_color": true,
     "children": [
       {
-        "frame": "persp_outline_04_001.png",
-        "localDy": 0,
-        "tint": 52224,
-        "z": -100
-      },
-      {
         "frame": "persp_block007_03_001.png",
         "localDy": 0,
         "tint": 65280,
@@ -16996,8 +16972,8 @@ window.allobjects = function() {
     ],
     "default_base_color_channel": 1004,
     "default_detail_color_channel": 1,
-    "frame": "persp_outline_04_001.png",
-    "glow_frame": "persp_outline_04_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.38333332538604736,
     "gridW": 0.38333332538604736,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -17009,12 +16985,6 @@ window.allobjects = function() {
   "984": {
     "can_color": true,
     "children": [
-      {
-        "frame": "persp_outline_05_001.png",
-        "localDy": 0,
-        "tint": 52224,
-        "z": -100
-      },
       {
         "frame": "persp_block007_02_001.png",
         "localDy": 0,
@@ -17030,8 +17000,8 @@ window.allobjects = function() {
     ],
     "default_base_color_channel": 1004,
     "default_detail_color_channel": 1,
-    "frame": "persp_outline_05_001.png",
-    "glow_frame": "persp_outline_05_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.550000011920929,
     "gridW": 0.550000011920929,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -17044,12 +17014,6 @@ window.allobjects = function() {
     "can_color": true,
     "children": [
       {
-        "frame": "persp_outline_06_001.png",
-        "localDy": 0,
-        "tint": 52224,
-        "z": -100
-      },
-      {
         "frame": "persp_block007_03_001.png",
         "localDy": 0,
         "tint": 65280,
@@ -17058,8 +17022,8 @@ window.allobjects = function() {
     ],
     "default_base_color_channel": 1004,
     "default_detail_color_channel": 1,
-    "frame": "persp_outline_06_001.png",
-    "glow_frame": "persp_outline_06_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.38333332538604736,
     "gridW": 0.38333332538604736,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -17072,12 +17036,6 @@ window.allobjects = function() {
     "can_color": true,
     "children": [
       {
-        "frame": "persp_outline_07_001.png",
-        "localDy": 0,
-        "tint": 52224,
-        "z": -100
-      },
-      {
         "frame": "persp_block007_02_001.png",
         "localDy": 0,
         "tint": 65280,
@@ -17086,8 +17044,8 @@ window.allobjects = function() {
     ],
     "default_base_color_channel": 1004,
     "default_detail_color_channel": 1,
-    "frame": "persp_outline_07_001.png",
-    "glow_frame": "persp_outline_07_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -17099,12 +17057,6 @@ window.allobjects = function() {
   "987": {
     "can_color": true,
     "children": [
-      {
-        "frame": "persp_outline_08_001.png",
-        "localDy": 0,
-        "tint": 52224,
-        "z": -100
-      },
       {
         "frame": "persp_block007_05_001.png",
         "localDy": -11.25,
@@ -17132,8 +17084,8 @@ window.allobjects = function() {
     ],
     "default_base_color_channel": 1004,
     "default_detail_color_channel": 1,
-    "frame": "persp_outline_08_001.png",
-    "glow_frame": "persp_outline_08_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1.0499999523162842,
     "gridW": 2.049999952316284,
     "spriteH": 31.5,
@@ -17146,12 +17098,6 @@ window.allobjects = function() {
   "988": {
     "can_color": true,
     "children": [
-      {
-        "frame": "persp_outline_09_001.png",
-        "localDy": 0,
-        "tint": 52224,
-        "z": -100
-      },
       {
         "frame": "persp_block007_04_001.png",
         "localDy": -10,
@@ -17173,8 +17119,8 @@ window.allobjects = function() {
     ],
     "default_base_color_channel": 1004,
     "default_detail_color_channel": 1,
-    "frame": "persp_outline_09_001.png",
-    "glow_frame": "persp_outline_09_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1.0499999523162842,
     "gridW": 1.0499999523162842,
     "spriteH": 31.5,
@@ -17916,8 +17862,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_01_001.png",
-    "glow_frame": "persp_outline_01_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 1,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -17944,7 +17890,7 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_02_001.png",
+    "frame": "none",
     "glow_frame": "none",
     "gridH": 0.06666667014360428,
     "gridW": 1,
@@ -17966,8 +17912,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_03_001.png",
-    "glow_frame": "persp_outline_03_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.06666667014360428,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -17994,8 +17940,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_04_001.png",
-    "glow_frame": "persp_outline_04_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.38333332538604736,
     "gridW": 0.38333332538604736,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -18022,8 +17968,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_05_001.png",
-    "glow_frame": "persp_outline_05_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.550000011920929,
     "gridW": 0.550000011920929,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -18044,8 +17990,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_06_001.png",
-    "glow_frame": "persp_outline_06_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.38333332538604736,
     "gridW": 0.38333332538604736,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -18066,8 +18012,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_07_001.png",
-    "glow_frame": "persp_outline_07_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -18106,8 +18052,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_08_001.png",
-    "glow_frame": "persp_outline_08_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1.0499999523162842,
     "gridW": 2.049999952316284,
     "spriteH": 31.5,
@@ -18141,8 +18087,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_09_001.png",
-    "glow_frame": "persp_outline_09_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1.0499999523162842,
     "gridW": 1.0499999523162842,
     "spriteH": 31.5,
@@ -18858,8 +18804,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_01_001.png",
-    "glow_frame": "persp_outline_01_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 1,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -18886,7 +18832,7 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_02_001.png",
+    "frame": "none",
     "glow_frame": "none",
     "gridH": 0.06666667014360428,
     "gridW": 1,
@@ -18908,8 +18854,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_03_001.png",
-    "glow_frame": "persp_outline_03_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.06666667014360428,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -18936,8 +18882,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_04_001.png",
-    "glow_frame": "persp_outline_04_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.38333332538604736,
     "gridW": 0.38333332538604736,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -18964,8 +18910,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_05_001.png",
-    "glow_frame": "persp_outline_05_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.550000011920929,
     "gridW": 0.550000011920929,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -18986,8 +18932,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_06_001.png",
-    "glow_frame": "persp_outline_06_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.38333332538604736,
     "gridW": 0.38333332538604736,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -19008,8 +18954,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_07_001.png",
-    "glow_frame": "persp_outline_07_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -19048,8 +18994,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_08_001.png",
-    "glow_frame": "persp_outline_08_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1.0499999523162842,
     "gridW": 2.049999952316284,
     "spriteH": 31.5,
@@ -19083,8 +19029,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_09_001.png",
-    "glow_frame": "persp_outline_09_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1.0499999523162842,
     "gridW": 1.0499999523162842,
     "spriteH": 31.5,
@@ -26716,8 +26662,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_01_001.png",
-    "glow_frame": "persp_outline_01_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 1,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -26752,8 +26698,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_03_001.png",
-    "glow_frame": "persp_outline_03_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.06666667014360428,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -26780,8 +26726,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_04_001.png",
-    "glow_frame": "persp_outline_04_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.38333332538604736,
     "gridW": 0.38333332538604736,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -26808,8 +26754,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_05_001.png",
-    "glow_frame": "persp_outline_05_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.550000011920929,
     "gridW": 0.550000011920929,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -26830,8 +26776,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_06_001.png",
-    "glow_frame": "persp_outline_06_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.38333332538604736,
     "gridW": 0.38333332538604736,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -26852,8 +26798,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_07_001.png",
-    "glow_frame": "persp_outline_07_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -26880,8 +26826,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_08_001.png",
-    "glow_frame": "persp_outline_08_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1.0499999523162842,
     "gridW": 2.049999952316284,
     "spriteH": 31.5,
@@ -26909,8 +26855,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_09_001.png",
-    "glow_frame": "persp_outline_09_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1.0499999523162842,
     "gridW": 1.0499999523162842,
     "spriteH": 31.5,
@@ -26939,8 +26885,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_01_001.png",
-    "glow_frame": "persp_outline_01_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 1,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -26967,7 +26913,7 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_02_001.png",
+    "frame": "none",
     "glow_frame": "none",
     "gridH": 0.06666667014360428,
     "gridW": 1,
@@ -26989,8 +26935,8 @@ window.allobjects = function() {
       }
     ],
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_06_001.png",
-    "glow_frame": "persp_outline_06_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.38333332538604736,
     "gridW": 0.38333332538604736,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -27003,12 +26949,6 @@ window.allobjects = function() {
   "1552": {
     "can_color": true,
     "children": [
-      {
-        "frame": "persp_outline_01_001.png",
-        "localDy": 0,
-        "tint": 52224,
-        "z": -100
-      },
       {
         "frame": "persp_block011_02_001.png",
         "localDy": 0,
@@ -27024,8 +26964,8 @@ window.allobjects = function() {
     ],
     "default_base_color_channel": 1004,
     "default_detail_color_channel": 1,
-    "frame": "persp_outline_01_001.png",
-    "glow_frame": "persp_outline_01_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 1,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -27037,12 +26977,6 @@ window.allobjects = function() {
   "1553": {
     "can_color": true,
     "children": [
-      {
-        "frame": "persp_outline_02_001.png",
-        "localDy": 0,
-        "tint": 52224,
-        "z": -100
-      },
       {
         "frame": "persp_block011_01b_001.png",
         "localDy": 0,
@@ -27058,7 +26992,7 @@ window.allobjects = function() {
     ],
     "default_base_color_channel": 1004,
     "default_detail_color_channel": 1,
-    "frame": "persp_outline_02_001.png",
+    "frame": "none",
     "glow_frame": "none",
     "gridH": 0.06666667014360428,
     "gridW": 1,
@@ -27072,12 +27006,6 @@ window.allobjects = function() {
     "can_color": true,
     "children": [
       {
-        "frame": "persp_outline_03_001.png",
-        "localDy": 0,
-        "tint": 52224,
-        "z": -100
-      },
-      {
         "frame": "persp_block011_01_001.png",
         "localDy": 0,
         "tint": 65280,
@@ -27086,8 +27014,8 @@ window.allobjects = function() {
     ],
     "default_base_color_channel": 1004,
     "default_detail_color_channel": 1,
-    "frame": "persp_outline_03_001.png",
-    "glow_frame": "persp_outline_03_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.06666667014360428,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -27100,12 +27028,6 @@ window.allobjects = function() {
     "can_color": true,
     "children": [
       {
-        "frame": "persp_outline_04_001.png",
-        "localDy": 0,
-        "tint": 52224,
-        "z": -100
-      },
-      {
         "frame": "persp_block011_03_001.png",
         "localDy": 0,
         "tint": 65280,
@@ -27120,8 +27042,8 @@ window.allobjects = function() {
     ],
     "default_base_color_channel": 1004,
     "default_detail_color_channel": 1,
-    "frame": "persp_outline_04_001.png",
-    "glow_frame": "persp_outline_04_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.38333332538604736,
     "gridW": 0.38333332538604736,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -27133,12 +27055,6 @@ window.allobjects = function() {
   "1556": {
     "can_color": true,
     "children": [
-      {
-        "frame": "persp_outline_05_001.png",
-        "localDy": 0,
-        "tint": 52224,
-        "z": -100
-      },
       {
         "frame": "persp_block011_02_001.png",
         "localDy": 0,
@@ -27154,8 +27070,8 @@ window.allobjects = function() {
     ],
     "default_base_color_channel": 1004,
     "default_detail_color_channel": 1,
-    "frame": "persp_outline_05_001.png",
-    "glow_frame": "persp_outline_05_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.550000011920929,
     "gridW": 0.550000011920929,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -27168,12 +27084,6 @@ window.allobjects = function() {
     "can_color": true,
     "children": [
       {
-        "frame": "persp_outline_06_001.png",
-        "localDy": 0,
-        "tint": 52224,
-        "z": -100
-      },
-      {
         "frame": "persp_block011_03_001.png",
         "localDy": 0,
         "tint": 65280,
@@ -27182,8 +27092,8 @@ window.allobjects = function() {
     ],
     "default_base_color_channel": 1004,
     "default_detail_color_channel": 1,
-    "frame": "persp_outline_06_001.png",
-    "glow_frame": "persp_outline_06_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.38333332538604736,
     "gridW": 0.38333332538604736,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -27196,12 +27106,6 @@ window.allobjects = function() {
     "can_color": true,
     "children": [
       {
-        "frame": "persp_outline_07_001.png",
-        "localDy": 0,
-        "tint": 52224,
-        "z": -100
-      },
-      {
         "frame": "persp_block011_02_001.png",
         "localDy": 0,
         "tint": 65280,
@@ -27210,8 +27114,8 @@ window.allobjects = function() {
     ],
     "default_base_color_channel": 1004,
     "default_detail_color_channel": 1,
-    "frame": "persp_outline_07_001.png",
-    "glow_frame": "persp_outline_07_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -27223,12 +27127,6 @@ window.allobjects = function() {
   "1559": {
     "can_color": true,
     "children": [
-      {
-        "frame": "persp_outline_08_001.png",
-        "localDy": 0,
-        "tint": 52224,
-        "z": -100
-      },
       {
         "frame": "persp_block011_05_001.png",
         "localDy": -11.25,
@@ -27256,8 +27154,8 @@ window.allobjects = function() {
     ],
     "default_base_color_channel": 1004,
     "default_detail_color_channel": 1,
-    "frame": "persp_outline_08_001.png",
-    "glow_frame": "persp_outline_08_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1.0499999523162842,
     "gridW": 2.049999952316284,
     "spriteH": 31.5,
@@ -27270,12 +27168,6 @@ window.allobjects = function() {
   "1560": {
     "can_color": true,
     "children": [
-      {
-        "frame": "persp_outline_09_001.png",
-        "localDy": 0,
-        "tint": 52224,
-        "z": -100
-      },
       {
         "frame": "persp_block011_04_001.png",
         "localDy": -10,
@@ -27297,8 +27189,8 @@ window.allobjects = function() {
     ],
     "default_base_color_channel": 1004,
     "default_detail_color_channel": 1,
-    "frame": "persp_outline_09_001.png",
-    "glow_frame": "persp_outline_09_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1.0499999523162842,
     "gridW": 1.0499999523162842,
     "spriteH": 31.5,
@@ -27312,8 +27204,8 @@ window.allobjects = function() {
   "1561": {
     "can_color": true,
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_01_001.png",
-    "glow_frame": "persp_outline_01_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 1,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -27326,7 +27218,7 @@ window.allobjects = function() {
   "1562": {
     "can_color": true,
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_02_001.png",
+    "frame": "none",
     "glow_frame": "none",
     "gridH": 0.06666667014360428,
     "gridW": 1,
@@ -27340,8 +27232,8 @@ window.allobjects = function() {
   "1563": {
     "can_color": true,
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_03_001.png",
-    "glow_frame": "persp_outline_03_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.06666667014360428,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -27354,8 +27246,8 @@ window.allobjects = function() {
   "1564": {
     "can_color": true,
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_04_001.png",
-    "glow_frame": "persp_outline_04_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.4000000059604645,
     "gridW": 0.4000000059604645,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -27368,8 +27260,8 @@ window.allobjects = function() {
   "1565": {
     "can_color": true,
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_05_001.png",
-    "glow_frame": "persp_outline_05_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.5666666626930237,
     "gridW": 0.5666666626930237,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -27382,8 +27274,8 @@ window.allobjects = function() {
   "1566": {
     "can_color": true,
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_06_001.png",
-    "glow_frame": "persp_outline_06_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.4000000059604645,
     "gridW": 0.4000000059604645,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -27396,8 +27288,8 @@ window.allobjects = function() {
   "1567": {
     "can_color": true,
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_07_001.png",
-    "glow_frame": "persp_outline_07_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.3333333432674408,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -27410,8 +27302,8 @@ window.allobjects = function() {
   "1568": {
     "can_color": true,
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_08_001.png",
-    "glow_frame": "persp_outline_08_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1.0666667222976685,
     "gridW": 2.066666603088379,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -27424,8 +27316,8 @@ window.allobjects = function() {
   "1569": {
     "can_color": true,
     "default_base_color_channel": 1004,
-    "frame": "persp_outline_09_001.png",
-    "glow_frame": "persp_outline_09_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1.0666667222976685,
     "gridW": 1.0666667222976685,
     "spritesheet": "GJ_GameSheet-uhd",

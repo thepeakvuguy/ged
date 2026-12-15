@@ -3510,8 +3510,8 @@ window.LevelObject = class LevelObject {
         const autoDx = perspChildDx ? perspChildDx[childIndex] : undefined;
 
         if (childDef.localDx !== undefined || childDef.localDy !== undefined || autoDx !== undefined) {
-          let localDx = (autoDx !== undefined ? autoDx : (childDef.localDx || 0)) * parentScaleX;
-          let localDy = (childDef.localDy || 0) * parentScaleY;
+          let localDx = (autoDx !== undefined ? autoDx : (childDef.localDx || 0));
+          let localDy = (childDef.localDy || 0);
 
           if (levelObj.flipX) {
             localDx = -localDx;
