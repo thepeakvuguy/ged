@@ -15715,7 +15715,7 @@ window.allobjects = function() {
     "can_color": true,
     "default_base_color_channel": 1011,
     "default_detail_color_channel": 1,
-    "frame": "Fire_01_looped_009.png",
+    "frame": "Fire_01_2_looped_001.png",
     "glow_frame": "none",
     "gridH": 1.75,
     "gridW": 0.6166666746139526,
@@ -18573,7 +18573,17 @@ window.allobjects = function() {
         "frame": "d_animLoading_02_color_006.png",
         "localDy": 0,
         "tint": 52224,
-        "z": -100
+        "z": -100,
+        "animFrames": [
+          "d_animLoading_02_color_001.png",
+          "d_animLoading_02_color_002.png",
+          "d_animLoading_02_color_003.png",
+          "d_animLoading_02_color_004.png",
+          "d_animLoading_02_color_005.png",
+          "d_animLoading_02_color_006.png",
+          "d_animLoading_02_color_007.png"
+        ],
+        "animInterval": 60
       }
     ],
     "default_base_color_channel": 1,
@@ -18586,7 +18596,17 @@ window.allobjects = function() {
     "type": "deco",
     "z": 9,
     "default_z_layer": 3,
-    "default_z_order": 9
+    "default_z_order": 9,
+    "animFrames": [
+      "d_animLoading_02_001.png",
+      "d_animLoading_02_002.png",
+      "d_animLoading_02_003.png",
+      "d_animLoading_02_004.png",
+      "d_animLoading_02_005.png",
+      "d_animLoading_02_006.png",
+      "d_animLoading_02_007.png"
+    ],
+    "animInterval": 60
   },
   "1055": {
     "can_color": true,
@@ -26426,7 +26446,16 @@ window.allobjects = function() {
         "frame": "waterSplash_001.png",
         "localDy": 0,
         "tint": 65280,
-        "z": -1
+        "z": -1,
+        "animFrames": [
+          "waterSplash_001.png",
+          "waterSplash_002.png",
+          "waterSplash_003.png",
+          "waterSplash_004.png",
+          "waterSplash_005.png",
+          "waterSplash_006.png"
+        ],
+        "animInterval": 60
       }
     ],
     "default_base_color_channel": 1011,
@@ -26439,7 +26468,16 @@ window.allobjects = function() {
     "z": 2,
     "default_detail_color_channel": -1,
     "default_z_layer": 5,
-    "default_z_order": 2
+    "default_z_order": 2,
+    "animFrames": [
+      "waterSplash_001.png",
+      "waterSplash_002.png",
+      "waterSplash_003.png",
+      "waterSplash_004.png",
+      "waterSplash_005.png",
+      "waterSplash_006.png"
+    ],
+    "animInterval": 60
   },
   "1519": {
     "can_color": true,
@@ -27432,10 +27470,10 @@ window.allobjects = function() {
     "default_base_color_channel": 1,
     "default_detail_color_channel": 1012,
     "animFrames": [
-      "fireball_02_001.png",
-      "fireball_02_002.png",
-      "fireball_02_003.png",
-      "fireball_02_002.png"
+      "fireball_02_color_001.png",
+      "fireball_02_color_002.png",
+      "fireball_02_color_003.png",
+      "fireball_02_color_002.png"
     ],
     "animInterval": 100,
     "gridH": 0.7666666507720947,
