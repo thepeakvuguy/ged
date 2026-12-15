@@ -2435,8 +2435,8 @@ window.LevelObject = class LevelObject {
     if (id === 29) return "BG";
     if (id === 30) return "G1";
 
-    const colorTriggerIds = new Set([105, 744, 899, 900, 915]);
-    if (colorTriggerIds.has(id)) return colorChannelLabel(readInt(23, 1));
+    const colorTriggerIds = new Set([105, 221, 717, 718, 743, 744, 899, 900, 915]);
+    if (colorTriggerIds.has(id)) return colorChannelLabel(readInt(23, LEGACY_COLOR_TRIGGER_CHANNELS[id] ?? 1));
     if ([901, 1007, 1268].includes(id)) return targetLabel();
 
     if (id === 1346) return targetLabel();

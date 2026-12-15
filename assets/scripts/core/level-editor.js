@@ -5234,7 +5234,7 @@ class LevelEditor {
 
 
   _isEditorColorTriggerId(id) {
-    return [29, 30, 105, 744, 899, 900, 915].includes(parseInt(id ?? 0, 10));
+    return [29, 30, 105, 717, 718, 743, 744, 899, 900, 915].includes(parseInt(id ?? 0, 10));
   }
 
 

@@ -12438,6 +12438,38 @@ window.allobjects = function() {
     "default_z_layer": 1,
     "default_z_order": -7
   },
+  "717": {
+    "type": "trigger",
+    "frame": "edit_eTintCol01Btn_001.png",
+    "gridW": 1,
+    "gridH": 1,
+    "colorIdx": 1,
+    "default_detail_color_channel": -1,
+    "default_z_layer": 5,
+    "default_z_order": 2,
+    "editorFrame": "edit_eTintCol01Btn_001.png",
+    "spritesheet": "GJ_GameSheet02-uhd",
+    "can_color": false,
+    "default_base_color_channel": 0,
+    "glow_frame": "none",
+    "z": 2
+  },
+  "718": {
+    "type": "trigger",
+    "frame": "edit_eTintCol01Btn_001.png",
+    "gridW": 1,
+    "gridH": 1,
+    "colorIdx": 1,
+    "default_detail_color_channel": -1,
+    "default_z_layer": 5,
+    "default_z_order": 2,
+    "editorFrame": "edit_eTintCol01Btn_001.png",
+    "spritesheet": "GJ_GameSheet02-uhd",
+    "can_color": false,
+    "default_base_color_channel": 0,
+    "glow_frame": "none",
+    "z": 2
+  },
   "719": {
     "can_color": true,
     "default_base_color_channel": 1,
@@ -12865,6 +12897,22 @@ window.allobjects = function() {
     "default_detail_color_channel": -1,
     "default_z_layer": 5,
     "default_z_order": 1
+  },
+  "743": {
+    "type": "trigger",
+    "frame": "edit_eTintCol01Btn_001.png",
+    "gridW": 1,
+    "gridH": 1,
+    "colorIdx": 1,
+    "default_detail_color_channel": -1,
+    "default_z_layer": 5,
+    "default_z_order": 2,
+    "editorFrame": "edit_eTintCol01Btn_001.png",
+    "spritesheet": "GJ_GameSheet02-uhd",
+    "can_color": false,
+    "default_base_color_channel": 0,
+    "glow_frame": "none",
+    "z": 2
   },
   "744": {
     "can_color": false,
