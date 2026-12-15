@@ -3097,7 +3097,7 @@ class LevelEditor {
     };
 
     if (this._isEditorColorTriggerId(objId) && ![29, 30].includes(parseInt(objId ?? 0, 10))) {
-        saveData._raw["23"] = "1";
+        saveData._raw["23"] = String(this._getEditorColorTriggerTargetChannel(saveData));
     }
 
     if (parseInt(objId ?? 0, 10) === 747) {
@@ -5248,7 +5248,10 @@ class LevelEditor {
 
 
   _isEditorColorTriggerId(id) {
-    return [29, 30, 105, 717, 718, 743, 744, 899, 900, 915].includes(parseInt(id ?? 0, 10));
+    const numericId = parseInt(id ?? 0, 10);
+    if (numericId === 29 || numericId === 30) return true;
+    const legacy = window.GD_LEGACY_COLOR_TRIGGER_CHANNELS || {};
+    return Object.prototype.hasOwnProperty.call(legacy, numericId);
   }
 
 
@@ -5352,7 +5355,9 @@ class LevelEditor {
     if (id === 30) return 1001;
 
     const rawChannel = parseInt(raw[23] ?? 0, 10);
-    return rawChannel > 0 ? rawChannel : 1;
+    if (rawChannel > 0) return rawChannel;
+    const legacy = window.GD_LEGACY_COLOR_TRIGGER_CHANNELS || {};
+    return legacy[id] ?? 1;
   }
 
 

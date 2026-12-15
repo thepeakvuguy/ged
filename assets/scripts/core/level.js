@@ -90,6 +90,7 @@ function _encodeTextObjectString(value) {
 }
  
 const LEGACY_COLOR_TRIGGER_CHANNELS = {
+  104: 1002,
   105: 1004,
   221: 1,
   717: 2,
@@ -100,6 +101,7 @@ const LEGACY_COLOR_TRIGGER_CHANNELS = {
   900: 1009,
   915: 1002
 };
+window.GD_LEGACY_COLOR_TRIGGER_CHANNELS = LEGACY_COLOR_TRIGGER_CHANNELS;
 
 const LEGACY_19_COLOR_CHANNELS = {
   1: 1005,
@@ -2435,7 +2437,7 @@ window.LevelObject = class LevelObject {
     if (id === 29) return "BG";
     if (id === 30) return "G1";
 
-    const colorTriggerIds = new Set([105, 221, 717, 718, 743, 744, 899, 900, 915]);
+    const colorTriggerIds = new Set([104, 105, 221, 717, 718, 743, 744, 899, 900, 915]);
     if (colorTriggerIds.has(id)) return colorChannelLabel(readInt(23, LEGACY_COLOR_TRIGGER_CHANNELS[id] ?? 1));
     if ([901, 1007, 1268].includes(id)) return targetLabel();
 
