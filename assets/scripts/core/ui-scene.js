@@ -8782,6 +8782,7 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
     this._gwProgressBar = bar;
     this._gwProgressFill = fill;
     this._gwProgressFrame = frame;
+    this._gwProgressState = null;
   }
   const barOn = !!window.progressBar && !this._menuActive;
   const state = this._gwProgressState || (this._gwProgressState = { barOn: null, width: -1, fillVisible: null, tint: null });
