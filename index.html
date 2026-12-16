@@ -32,14 +32,12 @@
     <script src="assets/scripts/libs/pako.min.js?v=1"></script>
     <script src="assets/scripts/utils/cache-manager.js?v=1"></script>
     <script src="assets/scripts/api/GDapiWrapper.js"></script>
-    <!-- workerssdsss nwo-->
+    <!-- GD API proxy hosts -->
     <script>
         (function () {
             var NETLIFY_RELAY = "https://sunny-tulumba-d315c6.netlify.app";
             var GD_PROXY_HOSTS = [
-                "https://ishy-gd-proxy.ishanarunraj.workers.dev",
-                NETLIFY_RELAY,
-                "https://gd-proxy-v2.theblehlollipop.workers.dev/"
+                NETLIFY_RELAY
             ];
             window._gdProxyUrl = GD_PROXY_HOSTS[0];
             window._gdProxyHosts = GD_PROXY_HOSTS;
@@ -169,9 +167,9 @@
     <script defer src="assets/scripts/core/player.js?v=51"></script>
     <script defer src="assets/scripts/core/audio.js?v=2"></script>
     <script defer src="assets/scripts/core/loading-screen.js?v=9"></script>
-    <script defer src="assets/scripts/core/level-editor.js?v=8"></script>
-    <script defer src="assets/scripts/core/ui-scene.js?v=7"></script>
-    <script defer src="assets/scripts/core/game-scene.js?v=54"></script>
+    <script defer src="assets/scripts/core/level-editor.js?v=9"></script>
+    <script defer src="assets/scripts/core/ui-scene.js?v=8"></script>
+    <script defer src="assets/scripts/core/game-scene.js?v=55"></script>
     <script defer src="assets/scripts/core/main.js?v=6"></script>
     <script>
         new ResizeObserver(() => {

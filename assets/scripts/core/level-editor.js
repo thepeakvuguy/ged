@@ -3620,7 +3620,7 @@ class LevelEditor {
         window._onlineSongBuffer = null;
         window._onlineSongKey = null;
         window._onlineSongTitle = `NG#${songId}`;
-        window._onlineSongArtist = "Newgrounds";
+        window._onlineSongArtist = "TTG";
     }
   }
 

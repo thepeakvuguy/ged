@@ -196,7 +196,7 @@ class PracticeMode {
     this.checkpointSprites.push(checkpointSprite);
   }
   _isFlightAutoMode(state) {
-    return !!(state && (state.isFlying || state.isShip || state.isUfo || state.isWave || state.isDart || state.isJetpack || state.isBird));
+    return !!(state && (state.isFlying || state.isShip || state.isUfo || state.isWave || state.isSwing));
   }
   _isSafeSurface(state) {
     return !!(state && (state.onGround || state.onCeiling));
@@ -224,7 +224,7 @@ class PracticeMode {
       const spacing = quick ? 210 : 420;
       if (this._autoDistance < spacing) return false;
       const targetX = playerWorldX - behind;
-      let chosen = this._autoHistory[0];
+      let chosen = null;
       for (let i = this._autoHistory.length - 1; i >= 0; i--) {
         if (this._autoHistory[i].x <= targetX) {
           chosen = this._autoHistory[i];

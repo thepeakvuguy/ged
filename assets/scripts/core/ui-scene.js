@@ -7225,7 +7225,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
         soundtrack: "https://www.youtube.com/watch?v=5Epc1Beme90&list=RD5Epc1Beme90"
       },
     }[song.id];
-    const youtubeLinks = String(song.artist).trim().toLowerCase() === "ttg" ? "https://www.youtube.com/" : null;
+    const youtubeLinks = String(song.artist).trim().toLowerCase() === "ttg" ? "https://www.youtube.com" : null;
     const soundtrackLink = songLinks?.soundtrack || (youtubeLinks
       ? `${youtubeLinks}/search?query=${encodeURIComponent(song.title)}`
       : null);
