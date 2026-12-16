@@ -2253,31 +2253,38 @@ class GameScene extends UIScene {
     this._deltaBuffer = _0x578d1b - _0xd8019e;
     return _0xd8019e * 60;
   }
-  _set480pQuality(low) {
-    const game = this.game;
-    const canvas = game && game.canvas;
-    if (!canvas) return;
+  _renderQualitySize(low) {
+    const canvas = this.game && this.game.canvas;
+    if (!canvas) return null;
     if (!this._autoQualityBaseW || !this._autoQualityBaseH) {
-      this._autoQualityBaseW = canvas.width;
-      this._autoQualityBaseH = canvas.height;
+      const w = canvas.width;
+      const h = canvas.height;
+      if (!(w > 0 && h > 0)) return null;
+      this._autoQualityBaseW = w;
+      this._autoQualityBaseH = h;
     }
     const baseW = this._autoQualityBaseW;
     const baseH = this._autoQualityBaseH;
-    if (!(baseW > 0 && baseH > 0)) return;
-    const targetH = low ? 480 : baseH;
-    const targetW = low ? Math.max(2, Math.round(baseW * 480 / baseH)) : baseW;
-    this._lowFps480pActive = !!low;
-    window._lowFps480pActive = !!low;
-    if (canvas.width !== targetW || canvas.height !== targetH) {
-      canvas.width = targetW;
-      canvas.height = targetH;
+    if (!(baseW > 0 && baseH > 0)) return null;
+    return low
+      ? { w: Math.max(2, Math.round(baseW * 480 / baseH)), h: 480 }
+      : { w: baseW, h: baseH };
+  }
+  _applyRenderQuality(low) {
+    const size = this._renderQualitySize(low);
+    if (!size) return;
+    const game = this.game;
+    const canvas = game.canvas;
+    if (canvas.width !== size.w || canvas.height !== size.h) {
+      canvas.width = size.w;
+      canvas.height = size.h;
     }
     const renderer = game.renderer;
-    if (renderer && (renderer.width !== targetW || renderer.height !== targetH)) {
-      try {
-        if (typeof renderer.resize === "function") renderer.resize(targetW, targetH);
-      } catch (e) {}
+    if (renderer && typeof renderer.resize === "function" && (renderer.width !== size.w || renderer.height !== size.h)) {
+      renderer.resize(size.w, size.h);
     }
+    this._lowFps480pActive = !!low;
+    window._lowFps480pActive = !!low;
   }
   _restoreAutoRenderQuality() {
     this._fpsProbeLast = undefined;
@@ -2285,21 +2292,26 @@ class GameScene extends UIScene {
     this._fpsProbeFrames = 0;
     this._lowFpsStreak = 0;
     this._highFpsStreak = 0;
-    if (this._lowFps480pActive || window._lowFps480pActive) this._set480pQuality(false);
+    this._autoQualityHooked = false;
+    if (this._lowFps480pActive || window._lowFps480pActive) this._applyRenderQuality(false);
   }
   _updateAutoRenderQuality() {
     if (!this._autoQualityHooked) {
       this._autoQualityHooked = true;
       this.events.once("shutdown", () => this._restoreAutoRenderQuality());
-      this.events.once("destroy", () => this._restoreAutoRenderQuality());
     }
     const game = this.game;
     const canvas = game && game.canvas;
     if (!canvas) return;
     if (!this._autoQualityBaseW || !this._autoQualityBaseH) {
-      this._autoQualityBaseW = canvas.width;
-      this._autoQualityBaseH = canvas.height;
-      if (this._autoQualityBaseW < 100 || this._autoQualityBaseH < 100) return;
+      this._renderQualitySize(false);
+      if (!this._autoQualityBaseW || !this._autoQualityBaseH) return;
+    }
+    if (typeof document !== "undefined" && document.hidden) {
+      this._fpsProbeLast = undefined;
+      this._fpsProbeAccum = 0;
+      this._fpsProbeFrames = 0;
+      return;
     }
     const now = typeof performance !== "undefined" && performance.now ? performance.now() : Date.now();
     if (this._fpsProbeLast === undefined) {
@@ -2311,7 +2323,7 @@ class GameScene extends UIScene {
     const elapsed = now - this._fpsProbeLast;
     this._fpsProbeLast = now;
     if (elapsed <= 0) return;
-    if (elapsed > 1000) {
+    if (elapsed > 5000) {
       this._fpsProbeAccum = 0;
       this._fpsProbeFrames = 0;
       return;
@@ -2323,12 +2335,17 @@ class GameScene extends UIScene {
     this._fpsProbeAccum = 0;
     this._fpsProbeFrames = 0;
     if (this._lowFps480pActive) {
-      const lowW = Math.max(2, Math.round(this._autoQualityBaseW * 480 / this._autoQualityBaseH));
-      if (canvas.width !== lowW || canvas.height !== 480) this._set480pQuality(true);
+      const lowSize = this._renderQualitySize(true);
+      const renderer = game.renderer;
+      const sizeMismatch = lowSize && (
+        canvas.width !== lowSize.w || canvas.height !== lowSize.h ||
+        (renderer && typeof renderer.resize === "function" && (renderer.width !== lowSize.w || renderer.height !== lowSize.h))
+      );
+      if (sizeMismatch) this._applyRenderQuality(true);
       if (fps >= 12) {
         this._highFpsStreak = (this._highFpsStreak || 0) + 1;
         if (this._highFpsStreak >= 2) {
-          this._set480pQuality(false);
+          this._applyRenderQuality(false);
           this._highFpsStreak = 0;
         }
       } else {
@@ -2337,7 +2354,7 @@ class GameScene extends UIScene {
     } else if (fps < 10) {
       this._lowFpsStreak = (this._lowFpsStreak || 0) + 1;
       if (this._lowFpsStreak >= 2) {
-        this._set480pQuality(true);
+        this._applyRenderQuality(true);
         this._lowFpsStreak = 0;
       }
     } else {
