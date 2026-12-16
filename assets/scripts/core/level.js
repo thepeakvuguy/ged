@@ -3258,8 +3258,8 @@ window.LevelObject = class LevelObject {
 
     const col2 = levelObj.color2 || (objectDef.default_detail_color_channel !== undefined ? objectDef.default_detail_color_channel : -1);
     const hasDetailChannel = Number(objectDef.default_detail_color_channel) > 0 && Number(col2) > 0;
-    const isDetailChild = (childDef) => hasDetailChannel && childDef && childDef.black !== true && childDef.tint !== 0
-      && (childDef.tint !== undefined || /_color_/.test(childDef.frame || ""));
+    const isDetailChild = (childDef) => hasDetailChannel && childDef && childDef.black !== true
+      && (childDef.tint === 52224 || (childDef.tint === undefined && /_color_/.test(childDef.frame || "")));
     const explicitCol1 = Number(levelObj.color1) > 0;
     const canColor = objectDef.can_color !== false || explicitCol1;
     const objRaw = levelObj._raw || {};
