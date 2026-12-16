@@ -7169,14 +7169,14 @@ window.LevelObject = class LevelObject {
     if (spr._cantColor) return;
     if (spr._eePulsed) return;
     if (spr._eeAudioScale && !spr._eeAudioTintable) return;
+    if (spr._isBlack && !spr._canColor) return;
+    if (spr._blackDefault) return;
     if (spr._isSaw && spr._SawColor !== undefined) {
       const sawHex = colorManager.getHex(spr._SawColor);
       if (typeof spr.setTint === "function" && spr.tintTopLeft !== sawHex) spr.setTint(sawHex);
       return;
     }
     if (spr._isSaw) return;
-    if (spr._isBlack && !spr._canColor) return;
-    if (spr._blackDefault) return;
     if (spr._eeLighter) hex = this._lighterHex(hex);
     if (spr._eeHsv) hex = this._applyObjectHsv(spr, hex);
     if (typeof spr.setTint === "function" && spr.tintTopLeft !== hex) spr.setTint(hex);
