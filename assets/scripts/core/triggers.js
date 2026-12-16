@@ -128,11 +128,16 @@ function hsvToRgb(h, s, v) {
   return { r: Math.round((r + m) * 255), g: Math.round((g + m) * 255), b: Math.round((b + m) * 255) };
 }
 function lightBgColor(bg, p1) {
+  // Real 2.1 Light BG: sat-20, value+20, and only mix P1 when the RGB sum is below 150.
   const hsv = rgbToHsv(bg.r, bg.g, bg.b);
-  const target = hsvToRgb(hsv.h, Math.max(0, hsv.s - 20), hsv.v);
-  const t = Math.max(0, Math.min(1, hsv.v / 100));
-  const mix = (a, b) => Math.round(a + (b - a) * t);
-  return { r: mix(p1.r, target.r), g: mix(p1.g, target.g), b: mix(p1.b, target.b) };
+  const target = hsvToRgb(hsv.h, Math.max(0, hsv.s - 20), Math.min(100, hsv.v + 20));
+  const f = Math.max(0, (bg.r + bg.g + bg.b) / 150);
+  if (f >= 1) return target;
+  return {
+    r: Math.round(target.r * f + p1.r * (1 - f)),
+    g: Math.round(target.g * f + p1.g * (1 - f)),
+    b: Math.round(target.b * f + p1.b * (1 - f))
+  };
 }
 
 function parseChannelHsv(value) {
