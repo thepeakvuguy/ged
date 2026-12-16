@@ -7265,18 +7265,28 @@ window.LevelObject = class LevelObject {
     const lastOp = this._colorLastOp || (this._colorLastOp = {});
     const canCheckHas = typeof colorManager.hasColor === "function";
     const watch = this._colorWatchChannels;
-    for (let i = 0; i < watch.length; i++) {
-      const chId = watch[i];
-      const hex = colorManager.getHex(parseInt(chId, 10));
-      const has = canCheckHas ? colorManager.hasColor(chId) : false;
-      const op = colorManager.getOpacity ? colorManager.getOpacity(chId) : 1;
-      if (lastHex[chId] !== hex || lastHas[chId] !== has || lastOp[chId] !== op) {
-        lastHex[chId] = hex;
-        lastHas[chId] = has;
-        lastOp[chId] = op;
-        dirty = true;
-        changed.push(chId);
+    const colorVersion = colorManager && colorManager._version;
+    const watchStable = colorVersion !== undefined
+      && this._colorStableVersion === colorVersion
+      && this._colorStableWatchStamp === this._colorIndexStamp
+      && this._colorStableWatchCount === watch.length;
+    if (!watchStable) {
+      for (let i = 0; i < watch.length; i++) {
+        const chId = watch[i];
+        const hex = colorManager.getHex(parseInt(chId, 10));
+        const has = canCheckHas ? colorManager.hasColor(chId) : false;
+        const op = colorManager.getOpacity ? colorManager.getOpacity(chId) : 1;
+        if (lastHex[chId] !== hex || lastHas[chId] !== has || lastOp[chId] !== op) {
+          lastHex[chId] = hex;
+          lastHas[chId] = has;
+          lastOp[chId] = op;
+          dirty = true;
+          changed.push(chId);
+        }
       }
+      this._colorStableVersion = colorVersion;
+      this._colorStableWatchStamp = this._colorIndexStamp;
+      this._colorStableWatchCount = watch.length;
     }
     this._colorFramesSinceApply = (this._colorFramesSinceApply || 0) + 1;
     if (this._colorFramesSinceApply >= 30 && !full && !this._colorRefreshActive) {

@@ -182,21 +182,28 @@ class ColorManager {
     this._initialColors = {};
     this._initialCopies = {};
     this._initialOpacity = {};
+    this._version = 0;
     this.reset();
+  }
+  _bumpVersion() {
+    this._version = (this._version || 0) + 1;
   }
   setInitialOpacity(channelId, opacity) {
     if (!Number.isFinite(opacity)) return;
     this._initialOpacity[channelId] = opacity;
     this._opacity[channelId] = opacity;
+    this._bumpVersion();
   }
   setInitialColor(channelId, color) {
     this._initialColors[channelId] = { ...color };
     this._colors[channelId] = { ...color };
+    this._bumpVersion();
   }
   setInitialCopy(channelId, copy) {
     if (!copy || !(copy.source > 0)) return;
     this._initialCopies[channelId] = { ...copy };
     this._copies[channelId] = { ...copy };
+    this._bumpVersion();
   }
   reset() {
     this._colors = {
@@ -238,6 +245,7 @@ class ColorManager {
     this._pulses = [];
     this._coloredChannels = new Set();
     this._actions = {};
+    this._bumpVersion();
   }
   startPulse(channel, pulse) {
     const fadeIn = Math.max(0, pulse.fadeIn || 0);
@@ -254,9 +262,11 @@ class ColorManager {
       total: Math.max(0.01, fadeIn + hold + fadeOut),
       elapsed: 0
     });
+    this._bumpVersion();
   }
   clearPulses() {
     this._pulses = [];
+    this._bumpVersion();
   }
   _applyPulses(index, color, depth) {
     const id = Number(index);
@@ -314,8 +324,17 @@ class ColorManager {
         ...target
       };
     }
+    this._bumpVersion();
   }
   step(timeMillis) {
+    let changing = this._pulses.length > 0;
+    if (!changing) {
+      for (const _opKey in this._opacityActions) { changing = true; break; }
+    }
+    if (!changing) {
+      for (const _actKey in this._actions) { changing = true; break; }
+    }
+    if (changing) this._bumpVersion();
     if (this._pulses.length) {
       for (let i = this._pulses.length - 1; i >= 0; i--) {
         const p = this._pulses[i];
