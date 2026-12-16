@@ -7140,7 +7140,7 @@ window.LevelObject = class LevelObject {
     }
     if (spr._isSaw) return;
     if (spr._isBlack && !spr._canColor) return;
-    if (spr._blackDefault && typeof colorManager.hasColor === "function" && !colorManager.hasColor(chId)) return;
+    if (spr._blackDefault) return;
     if (spr._eeLighter) hex = this._lighterHex(hex);
     if (spr._eeHsv) hex = this._applyObjectHsv(spr, hex);
     if (typeof spr.setTint === "function" && spr.tintTopLeft !== hex) spr.setTint(hex);
