@@ -128,27 +128,10 @@ function hsvToRgb(h, s, v) {
   return { r: Math.round((r + m) * 255), g: Math.round((g + m) * 255), b: Math.round((b + m) * 255) };
 }
 function lightBgColor(bg, p1) {
-  const max = Math.max(bg.r, bg.g, bg.b) / 255;
-  const min = Math.min(bg.r, bg.g, bg.b) / 255;
-  const base = rgbToHsv(bg.r, bg.g, bg.b);
-  const sat = Math.max(0.0001, Math.min(1, (max === 0 ? 0 : (max - min) / max) - 0.2));
-  const val = Math.max(0.0001, Math.min(1, max + 0.2));
-  const c = val * sat;
-  const h = base.h;
-  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
-  const m = val - c;
-  let r = 0, g = 0, b = 0;
-  if (h < 60) { r = c; g = x; }
-  else if (h < 120) { r = x; g = c; }
-  else if (h < 180) { g = c; b = x; }
-  else if (h < 240) { g = x; b = c; }
-  else if (h < 300) { r = x; b = c; }
-  else { r = c; b = x; }
-  const target = { r: Math.trunc((r + m) * 255), g: Math.trunc((g + m) * 255), b: Math.trunc((b + m) * 255) };
-  const sum = bg.r + bg.g + bg.b;
-  if (sum >= 150) return target;
-  const f = sum / 150;
-  const mix = (a, t) => Math.trunc(Math.max(0, Math.min(255, (1 - f) * a + f * t)));
+  const hsv = rgbToHsv(bg.r, bg.g, bg.b);
+  const target = hsvToRgb(hsv.h, Math.max(0, hsv.s - 20), hsv.v);
+  const t = Math.max(0, Math.min(1, hsv.v / 100));
+  const mix = (a, b) => Math.round(a + (b - a) * t);
   return { r: mix(p1.r, target.r), g: mix(p1.g, target.g), b: mix(p1.b, target.b) };
 }
 
