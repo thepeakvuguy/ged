@@ -3235,12 +3235,14 @@ window.LevelObject = class LevelObject {
     const col2 = levelObj.color2 || (objectDef.default_detail_color_channel !== undefined ? objectDef.default_detail_color_channel : -1);
     const hasDetailChannel = Number(objectDef.default_detail_color_channel) > 0 && Number(col2) > 0;
     const isDetailChild = (childDef) => hasDetailChannel && childDef && childDef.black !== true && childDef.tint !== undefined && childDef.tint !== 0;
+    const explicitCol1 = Number(levelObj.color1) > 0;
+    const canColor = objectDef.can_color !== false || explicitCol1;
     const objRaw = levelObj._raw || {};
     const objHsv1 = String(objRaw[41] ?? "0") === "1" && objRaw[43] ? parseChannelHsv(objRaw[43]) : null;
     const objHsv2 = String(objRaw[42] ?? "0") === "1" && objRaw[44] ? parseChannelHsv(objRaw[44]) : null;
     const registerColor = (spr, ch, forceParentColor = false) => {
       if (!spr || spr._cantColor || (spr._isBlack && !spr._canColor)) return;
-      if (ch > 0) {
+      if (ch > 0 && (canColor || spr._canColor)) {
         const sprHsv = (hasDetailChannel && Number(ch) === Number(col2) && Number(col2) !== Number(col1)) ? objHsv2 : (Number(ch) === Number(col1) ? objHsv1 : null);
         if (Number(ch) === 1012 && Number(col1) > 0 && Number(col1) !== 1012) {
           spr._eeLighter = true;
