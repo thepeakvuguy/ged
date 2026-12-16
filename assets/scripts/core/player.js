@@ -77,7 +77,7 @@ class StreakManager {
     this._distance = 0;
     this._gfx = scene.add.graphics();
     const settings = window.performanceOptimizer?.getGraphicsSettings();
-    this._baseBlend = settings?.blendMode ?? Phaser.BlendModes.ADD;
+    this._baseBlend = settings?.blendMode ?? TTGEngine.BlendModes.ADD;
     this._gfx.setBlendMode(this._baseBlend);
   }
   addToContainer(container, depth) {
@@ -93,7 +93,7 @@ class StreakManager {
     const styles = [null, [0.231, 17], [0.35, 24], [0.55, 13], [0.4, 18], [2.4, 8], [2.4, 6], [0.38, 24]];
     [this._baseLife, this._stroke] = styles[id];
     this._long = id === 5 || id === 6;
-    this._gfx.setBlendMode(this._long ? Phaser.BlendModes.ADD : this._baseBlend);
+    this._gfx.setBlendMode(this._long ? TTGEngine.BlendModes.ADD : this._baseBlend);
     this._textureName = window.iconEffectTextureNames("trail", id)[0];
     this._rainbowTextureName = null;
     window.loadIconEffectTextures(this._scene, "trail", id);
@@ -126,7 +126,7 @@ class StreakManager {
     if (!this._long) this.reset();
   }
   _pointColor(pt) {
-    if (this._styleID === 2) return Phaser.Display.Color.HSVToRGB((pt.distance / 180) % 1, 1, 1).color;
+    if (this._styleID === 2) return TTGEngine.Display.Color.HSVToRGB((pt.distance / 180) % 1, 1, 1).color;
     if (this._styleID === 7) return 0xffffff;
     return this._color;
   }
@@ -206,7 +206,7 @@ class StreakManager {
   _drawTextured(pts, slot) {
     const scene = this._scene;
     const name = this._textureName;
-    if (this._long || !name || !scene.textures.exists(name) || scene.sys.game.renderer.type !== Phaser.WEBGL || !scene.add.rope || !this._container) return false;
+    if (this._long || !name || !scene.textures.exists(name) || scene.sys.game.renderer.type !== TTGEngine.WEBGL || !scene.add.rope || !this._container) return false;
     let rope = this._ropes[slot];
     if (!rope || !rope.scene) {
       rope = this._ropes[slot] = scene.add.rope(0, 0, name, undefined, 2, false);
@@ -338,9 +338,9 @@ class WaveTrail {
     this._halfW = this._baseHalfW;
     this._glowHalfW = this._baseGlowHalfW;
     this._gfx = scene.add.graphics();
-    this._gfx.setBlendMode(Phaser.BlendModes.NORMAL);
+    this._gfx.setBlendMode(TTGEngine.BlendModes.NORMAL);
     this._glowGfx = scene.add.graphics();
-    this._glowGfx.setBlendMode(Phaser.BlendModes.ADD);
+    this._glowGfx.setBlendMode(TTGEngine.BlendModes.ADD);
   }
   addToContainer(container, depth) {
     container.addAt(this._glowGfx, 0);
@@ -1090,7 +1090,7 @@ class PlayerObject {
       this._spiderDashEffectSprite.setTexture("GJ_GameSheet04", "spiderDash_001.png");
       this._spiderDashEffectSprite.x = worldX;
       this._spiderDashEffectSprite.y = midWorldY;
-      this._spiderDashEffectSprite.rotation = Phaser.Math.DegToRad(goingUpOnScreen ? 90 : -90);
+      this._spiderDashEffectSprite.rotation = TTGEngine.Math.DegToRad(goingUpOnScreen ? 90 : -90);
       const baseLength = 400;
       const teleportDistance = Math.abs(newWorldY - oldWorldY);
       const dashLength = Math.max(0.12, teleportDistance / baseLength);
@@ -3203,7 +3203,7 @@ if (this.p.isFlying || this.p.isUfo) {
         .setTint(color)
         .setScale(scaleX, scaleY)
         .setAlpha(alpha)
-        .setBlendMode(Phaser.BlendModes.ADD)
+        .setBlendMode(TTGEngine.BlendModes.ADD)
         .setFlipY(!toUp);
       container.add(spr);
     }
@@ -3367,7 +3367,7 @@ if (this.p.isFlying || this.p.isUfo) {
       const _0x53102a = _0x1f09e3.sprite;
       _0x26dcbd.draw(_0x53102a, sliderBar / 2 + (_0x53102a.x - _0x49be85), sliderBar / 2 + (_0x53102a.y - _0x13b56e));
     }
-    const _0xd0201e = "__deathRT_" + Date.now() + "_" + Phaser.Utils.String.UUID();
+    const _0xd0201e = "__deathRT_" + Date.now() + "_" + TTGEngine.Utils.String.UUID();
     _0x26dcbd.saveTexture(_0xd0201e);
     const _0x5a2621 = _0x44acaf.textures.get(_0xd0201e);
     let _0x28c600 = 2 + Math.round(Math.random() * 2);
@@ -6522,7 +6522,7 @@ if (this.p.isFlying || this.p.isUfo) {
           graphics.strokePath();
         }
       } else {
-        let rot = Phaser.Math.DegToRad(nearObject.rotationDegrees);
+        let rot = TTGEngine.Math.DegToRad(nearObject.rotationDegrees);
         let cos = Math.cos(rot);
         let sin = Math.sin(rot);
         let negWidth = -nearObject.w / 2;

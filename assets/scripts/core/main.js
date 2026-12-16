@@ -1,6 +1,6 @@
 function checkForAutoLoad() {
-  const assetsLoaded = localStorage.getItem('webdash_assets_loaded') === 'true';
-  const lastLoadTime = parseInt(localStorage.getItem('webdash_last_load_time') || '0');
+  const assetsLoaded = localStorage.getItem('ttgdash_assets_loaded') === 'true';
+  const lastLoadTime = parseInt(localStorage.getItem('ttgdash_last_load_time') || '0');
   const now = Date.now();
   const hoursSinceLoad = (now - lastLoadTime) / (1000 * 60 * 60);
   if (assetsLoaded && hoursSinceLoad < 24 && window.gameCache.isCacheValid()) {
@@ -39,8 +39,9 @@ if (window.gameCache) {
   }
 }
 l(Math.round(screenHeight * 16 / 9));
-const phaserConfig = {
-  type: Phaser.AUTO,
+const gameConfig = {
+  banner: false,
+  type: TTGEngine.AUTO,
   width: screenWidth,
   height: screenHeight,
   resolution: 1,
@@ -60,13 +61,13 @@ const phaserConfig = {
     desynchronized: false
   },
   scale: {
-    mode: Phaser.Scale.FIT,
-    autoCenter: Phaser.Scale.CENTER_BOTH
+    mode: TTGEngine.Scale.FIT,
+    autoCenter: TTGEngine.Scale.CENTER_BOTH
   },
   scene: [BootScene, GameScene]
 };
 (() => {
-  const frameProto = Phaser.Textures.Frame.prototype;
+  const frameProto = TTGEngine.Textures.Frame.prototype;
   const insetFrameUVs = frame => {
     const src = frame.source;
     if (!src || !src.width || !src.height || frame.name === "__BASE") return;
@@ -91,8 +92,8 @@ const phaserConfig = {
   }
 })();
 (() => {
-  const emitterProto = (Phaser.GameObjects.Particles || {}).ParticleEmitter
-    ? Phaser.GameObjects.Particles.ParticleEmitter.prototype
+  const emitterProto = (TTGEngine.GameObjects.Particles || {}).ParticleEmitter
+    ? TTGEngine.GameObjects.Particles.ParticleEmitter.prototype
     : null;
   if (!emitterProto || typeof emitterProto.emitParticle !== "function") return;
   const spawn = emitterProto.emitParticle;
@@ -101,13 +102,13 @@ const phaserConfig = {
     return spawn.apply(this, args);
   };
 })();
-new Phaser.Game(phaserConfig);
+new TTGEngine.Game(gameConfig);
 
 window.clearGameCache = () => {
   if (window.gameCache) {
     window.gameCache.clearCache();
-    localStorage.removeItem('webdash_assets_loaded');
-    localStorage.removeItem('webdash_last_load_time');
+    localStorage.removeItem('ttgdash_assets_loaded');
+    localStorage.removeItem('ttgdash_last_load_time');
     console.log('Game cache cleared');
     location.reload();
   }

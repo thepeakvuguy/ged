@@ -500,8 +500,8 @@ function gdTransformLocalPoint(x, y, rotationDeg, scaleX, scaleY, warpDeg) {
   };
 }
 
-const _gdWarpLinear = new Phaser.GameObjects.Components.TransformMatrix();
-const _gdWarpParent = new Phaser.GameObjects.Components.TransformMatrix();
+const _gdWarpLinear = new TTGEngine.GameObjects.Components.TransformMatrix();
+const _gdWarpParent = new TTGEngine.GameObjects.Components.TransformMatrix();
 
 function _gdWarpParentMatrix(sprite, camera, parentMatrix) {
   const warp = sprite._gdWarp;
@@ -1003,13 +1003,13 @@ window.LevelObject = class LevelObject {
         alpha: { start: 0.9, end: 0 },
         gravityY: 850,
         tint: debriscolor,
-        blendMode: Phaser.BlendModes.ADD,
+        blendMode: TTGEngine.BlendModes.ADD,
         frequency: -1,
         maxParticles: 10,
         emitting: false,
         emitZone: {
           type: "random",
-          source: new Phaser.Geom.Rectangle(-8, -2, 16, 4)
+          source: new TTGEngine.Geom.Rectangle(-8, -2, 16, 4)
         },
         emitCallback: particle => {
           const direction = Math.random() < 0.5 ? -1 : 1;
@@ -1140,13 +1140,13 @@ window.LevelObject = class LevelObject {
       alpha: { start: 0.8, end: 0 },
       gravityY: 650,
       tint,
-      blendMode: Phaser.BlendModes.ADD,
+      blendMode: TTGEngine.BlendModes.ADD,
       frequency: -1,
       maxParticles: count,
       emitting: false,
       emitZone: {
         type: "random",
-        source: new Phaser.Geom.Rectangle(
+        source: new TTGEngine.Geom.Rectangle(
           -Math.max(1, width) / 2,
           -Math.max(1, height) / 2,
           Math.max(1, width),
@@ -2357,7 +2357,7 @@ window.LevelObject = class LevelObject {
         glowSprite._canColor = colorSource.can_color === true;
         glowSprite._blackDefault = glowSprite._canColor && !(Number(objectData?.color1) > 0);
       }
-      glowSprite.setBlendMode(Phaser.BlendModes.ADD);
+      glowSprite.setBlendMode(TTGEngine.BlendModes.ADD);
       glowSprite.setAlpha(this._getGlowAlphaMultiplier());
       glowSprite._eeOrigAlpha = glowSprite.alpha;
       glowSprite._eeLayer = 0;
@@ -2555,7 +2555,7 @@ window.LevelObject = class LevelObject {
     triggerContainer.getBounds = () => {
       const boundsTarget = triggerSprite || label;
       if (boundsTarget?.getBounds) return boundsTarget.getBounds();
-      return new Phaser.Geom.Rectangle(triggerContainer.x - 20, baseY - 20, 40, 40);
+      return new TTGEngine.Geom.Rectangle(triggerContainer.x - 20, baseY - 20, 40, 40);
     };
 
     this.topContainer.add(triggerContainer);
@@ -3806,7 +3806,7 @@ window.LevelObject = class LevelObject {
         random: true
       },
       tint: objectDef.portalParticleColor,
-      blendMode: Phaser.BlendModes.ADD,
+      blendMode: TTGEngine.BlendModes.ADD,
       frequency: isSpeedPortalParticle ? -1 : 35,
       maxParticles: 0,
       emitting: !isSpeedPortalParticle,
@@ -4089,7 +4089,7 @@ window.LevelObject = class LevelObject {
           gravityY: gravY,
           frequency: 24,
           tint: _padTint,
-          blendMode: Phaser.BlendModes.ADD,
+          blendMode: TTGEngine.BlendModes.ADD,
           emitting: true
         });
         _padEmitter.setDepth(12);
@@ -4162,7 +4162,7 @@ window.LevelObject = class LevelObject {
           gravityY: 320,
           frequency: 45,
           tint: coinTint,
-          blendMode: Phaser.BlendModes.ADD,
+          blendMode: TTGEngine.BlendModes.ADD,
           emitting: true
         });
         coinEmitter.setDepth(12);
@@ -4350,7 +4350,7 @@ window.LevelObject = class LevelObject {
         end: 1
       },
       tint: window.mainColor,
-      blendMode: Phaser.BlendModes.ADD,
+      blendMode: TTGEngine.BlendModes.ADD,
       frequency: 10,
       maxParticles: 100,
       emitting: true,
@@ -4722,9 +4722,9 @@ window.LevelObject = class LevelObject {
       for (const spr of moving) {
         const target = this._getFlatTarget(spr, _0x488507);
         const src = spr.parentContainer;
-        if (src) spr.off(Phaser.GameObjects.Events.DESTROY, src.onChildDestroyed, src);
+        if (src) spr.off(TTGEngine.GameObjects.Events.DESTROY, src.onChildDestroyed, src);
         else spr.removeFromDisplayList();
-        spr.once(Phaser.GameObjects.Events.DESTROY, target.onChildDestroyed, target);
+        spr.once(TTGEngine.GameObjects.Events.DESTROY, target.onChildDestroyed, target);
         spr.parentContainer = target;
         target.list.push(spr);
       }

@@ -208,7 +208,7 @@ class AudioManager {
         for (let i = 0; i + 1 < ngParts.length; i += 2) ngMap[ngParts[i]] = ngParts[i + 1];
 
         const songTitle = (ngMap["2"] || `Song #${songId}`).replace(/:$/, "").trim();
-        const songArtist = (ngMap["4"] || "Unknown").replace(/:$/, "").trim();
+        const songArtist = "TTG";
         
         const arrayBuf = await window.SongDB.load(songId);
         if (!arrayBuf) throw new Error("Song not downloaded manually");

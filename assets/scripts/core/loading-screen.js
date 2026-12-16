@@ -5,34 +5,33 @@
   try {
     host = new URL(document.referrer).hostname.toLowerCase();
   } catch (e) {}
-  const domains = ["webdashers.net", "web-dashers.com", "webdashers.org", "webdashers.cc", "webdashers.online"];
+  const domains = ["ttgdash.net", "ttg-dash.com", "ttgdash.org", "ttgdash.cc", "ttgdash.online"];
   const match = d => host === d || host.endsWith("." + d);
-  const oldStyle = ["webdashers.net", "webdashers.cc"].some(match);
+  const oldStyle = ["ttgdash.net", "ttgdash.cc"].some(match);
   if (!domains.some(match) && sessionStorage.getItem(key) !== "1") return;
   sessionStorage.setItem(key, "1");
   const show = () => {
-    const msg = "This site is a scam trying to make money off other people's work!! Please play Web Dashers using the real website instead.";
+    const msg = "This site is a scam trying to make money off other people's work!! Please play TTG Dash using the real website instead.";
     document.open();
     document.write(
-      '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Official Web Dashers</title><style>' +
+      '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Official TTG Dash</title><style>' +
       'html,body{margin:0;width:100%;height:100%;background:#000}' +
       'body{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:35px;user-select:none;-webkit-user-select:none;font-family:"Comic Sans MS","Comic Sans",cursive}' +
       '@keyframes rainbow{0%{color:red}16%{color:orange}33%{color:yellow}50%{color:lime}66%{color:cyan}83%{color:magenta}100%{color:red}}' +
       '.official-text{animation:rainbow 1s linear infinite;font-size:30px;font-weight:bold;text-align:center;margin-top:25px}' +
       '.official-url{color:white;font-size:26px;font-weight:bold;text-align:center;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;cursor:text}' +
-      'a{animation:rainbow 1s linear infinite;font-size:30px;font-weight:bold;text-align:center;margin-top:25px}' +
       'img{width:60%;max-width:400px;height:auto;pointer-events:none}' +
       '.overlay{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:2147483647;display:flex;align-items:center;justify-content:center}' +
       '.popup{background:#fff;color:#111;border-radius:12px;padding:30px;max-width:420px;width:80%;text-align:center;font-size:18px;box-shadow:0 0 30px #000}' +
       '.popup button{margin-top:20px;padding:12px 35px;background:#222;color:white;border:0;border-radius:6px;font:bold 16px "Comic Sans MS",cursive;cursor:pointer}' +
       '</style></head><body>' +
       (oldStyle
-        ? '<a href="https://web-dashers.github.io/" target="_top">CLICK HERE TO PLAY REAL WEB DASHERS!</a>'
-        : '<div class="official-text">USE THIS LINK TO PLAY REAL WEB DASHERS:</div><div class="official-url">https://web-dashers.github.io</div>') +
+        ? '<div class="official-text">PLAY REAL TTG DASH AT:</div><div class="official-url">https://geo.wiki.gd</div>'
+        : '<div class="official-text">USE THIS LINK TO PLAY REAL TTG DASH:</div><div class="official-url">https://geo.wiki.gd</div>') +
       '<img src="https://media1.tenor.com/m/HXNFeI6ZG9oAAAAd/fanum-throws.gif">' +
       (oldStyle
         ? ''
-        : '<div class="overlay" id="warning"><div class="popup">This site is a scam trying to make money off other people&#39;s work!! Please play Web Dashers using the real website instead.<div><button onclick="document.getElementById(\'warning\').remove()">OK</button></div></div></div>') +
+        : '<div class="overlay" id="warning"><div class="popup">This site is a scam trying to make money off other people&#39;s work!! Please play TTG Dash using the real website instead.<div><button onclick="document.getElementById(\'warning\').remove()">OK</button></div></div></div>') +
       '</body></html>'
     );
     document.close();
@@ -44,6 +43,76 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", show, { once: true });
   else show();
 })();
+window.createTTGDevLogoTexture = function (scene) {
+  const key = "TTGDevLogo";
+  if (scene.textures.exists(key)) return key;
+  const canvasW = 2000;
+  const canvasH = 434;
+  const canvasTex = scene.textures.createCanvas(key, canvasW, canvasH);
+  const ctx = canvasTex.getContext();
+  const glyphs = {
+    "T": ["#####", "#####", ".###.", ".###.", ".###.", ".###.", ".###."],
+    "G": ["######", "##....", "##....", "##.###", "##..##", "##..##", ".####."],
+    "D": ["#####.", "######", "##..##", "##..##", "##..##", "######", "#####."],
+    "e": [".....", ".....", ".###.", "##.##", "#####", "##...", ".###."],
+    "v": [".....", ".....", "##.##", "##.##", "##.##", ".###.", "..#.."],
+    ".": ["..", "..", "..", "..", "..", "##", "##"]
+  };
+  const tokens = ["T", "T", "G", " ", "D", "e", "v", "."];
+  let gridW = 0;
+  const placed = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const ch = tokens[i];
+    if (ch === " ") {
+      gridW += 2;
+      if (i < tokens.length - 1) gridW += 1;
+      continue;
+    }
+    const rows = glyphs[ch];
+    const w = rows[0].length;
+    for (let ry = 0; ry < rows.length; ry++) {
+      for (let rx = 0; rx < w; rx++) {
+        if (rows[ry][rx] === "#") placed.push({ x: gridW + rx, y: ry });
+      }
+    }
+    gridW += w;
+    if (i < tokens.length - 1) gridW += 1;
+  }
+  const cell = 43;
+  const outline = 7;
+  const depth = 22;
+  const totalW = gridW * cell + depth + outline * 2;
+  const totalH = 7 * cell + depth + outline * 2;
+  const originX = Math.round((canvasW - totalW) / 2) + outline;
+  const originY = Math.round((canvasH - totalH) / 2) + outline;
+  ctx.clearRect(0, 0, canvasW, canvasH);
+  const drawCells = (color, offsetX, offsetY, grow) => {
+    ctx.fillStyle = color;
+    for (const c of placed) {
+      ctx.fillRect(originX + c.x * cell + offsetX - grow, originY + c.y * cell + offsetY - grow, cell + grow * 2, cell + grow * 2);
+    }
+  };
+  drawCells("#041a3f", depth, depth, outline);
+  drawCells("#0b3b8f", depth, depth, 0);
+  drawCells("#041a3f", 0, 0, outline);
+  const topRGB = [214, 246, 255];
+  const botRGB = [84, 164, 255];
+  for (const c of placed) {
+    const t = c.y / 6;
+    let r = topRGB[0] + (botRGB[0] - topRGB[0]) * t;
+    let g = topRGB[1] + (botRGB[1] - topRGB[1]) * t;
+    let b = topRGB[2] + (botRGB[2] - topRGB[2]) * t;
+    const band = (c.x + c.y * 2) % 5;
+    const shade = (band === 0 || band === 1) ? 0.84 : (band === 2 ? 1.04 : 1);
+    r = Math.max(0, Math.min(255, Math.round(r * shade)));
+    g = Math.max(0, Math.min(255, Math.round(g * shade)));
+    b = Math.max(0, Math.min(255, Math.round(b * shade)));
+    ctx.fillStyle = `rgb(${r},${g},${b})`;
+    ctx.fillRect(originX + c.x * cell, originY + c.y * cell, cell + 0.5, cell + 0.5);
+  }
+  canvasTex.refresh();
+  return key;
+};
 function loadFont(scene, fontName, fontData) {
   const texture = scene.textures.get(fontName);
   const image = texture.source[0];
@@ -111,7 +180,7 @@ function loadFont(scene, fontName, fontData) {
   scene.cache.bitmapFont.add(fontName, { data: fontConfig, texture: fontName, frame: null });
 }
 
-class BootScene extends Phaser.Scene {
+class BootScene extends TTGEngine.Scene {
   constructor() {
     super({ key: "BootScene" });
   }
@@ -119,45 +188,45 @@ class BootScene extends Phaser.Scene {
   preload() {
     if (window.gameCache) window.gameCache.init();
     (function (game) {
-      if (game.renderer.type === Phaser.WEBGL) {
+      if (game.renderer.type === TTGEngine.WEBGL) {
         try {
           let gl = game.renderer.gl;
           if (gl && gl.isContextLost()) {
             console.warn('WebGL context lost now using blend modes');
-            window.S = Phaser.BlendModes.ADD;
-            window.E = Phaser.BlendModes.MULTIPLY;
+            window.S = TTGEngine.BlendModes.ADD;
+            window.E = TTGEngine.BlendModes.MULTIPLY;
           } else {
             window.S = game.renderer.addBlendMode([gl.SRC_ALPHA, gl.ONE], gl.FUNC_ADD);
             window.E = game.renderer.addBlendMode([gl.DST_COLOR, gl.ONE_MINUS_SRC_ALPHA], gl.FUNC_ADD);
           }
         } catch (e) {
-          window.S = Phaser.BlendModes.ADD;
-          window.E = Phaser.BlendModes.MULTIPLY;
+          window.S = TTGEngine.BlendModes.ADD;
+          window.E = TTGEngine.BlendModes.MULTIPLY;
         }
       } else {
         console.log('using Canvas renderer setting blend modes');
-        window.S = Phaser.BlendModes.ADD;
-        window.E = Phaser.BlendModes.MULTIPLY;
+        window.S = TTGEngine.BlendModes.ADD;
+        window.E = TTGEngine.BlendModes.MULTIPLY;
       }
       if (game.canvas) {
         game.canvas.addEventListener('webglcontextlost', (e) => {
           console.warn('WebGL context lost');
           e.preventDefault();
-          window.S = Phaser.BlendModes.ADD;
-          window.E = Phaser.BlendModes.MULTIPLY;
+          window.S = TTGEngine.BlendModes.ADD;
+          window.E = TTGEngine.BlendModes.MULTIPLY;
         });
         
         game.canvas.addEventListener('webglcontextrestored', (e) => {
           console.log('WebGL context is back');
-          if (game.renderer.type === Phaser.WEBGL && game.renderer.gl) {
+          if (game.renderer.type === TTGEngine.WEBGL && game.renderer.gl) {
             try {
               let gl = game.renderer.gl;
               window.S = game.renderer.addBlendMode([gl.SRC_ALPHA, gl.ONE], gl.FUNC_ADD);
               window.E = game.renderer.addBlendMode([gl.DST_COLOR, gl.ONE_MINUS_SRC_ALPHA], gl.FUNC_ADD);
             } catch (e) {
               console.warn('failed to bring back WebGL blend modes:', e);
-              window.S = Phaser.BlendModes.ADD;
-              window.E = Phaser.BlendModes.MULTIPLY;
+              window.S = TTGEngine.BlendModes.ADD;
+              window.E = TTGEngine.BlendModes.MULTIPLY;
             }
           }
         });
@@ -217,14 +286,14 @@ class BootScene extends Phaser.Scene {
       "Hop the big guy doesn't wakt up...",
       "Shhhh! You're gonna wake the big one!",
       "I have been expecting you.",
-      "A wild WebDasher appeared!",
+      "A wild TTG Dasher appeared!",
       "So many secrets...",
       "Hiding rocket launcher",
       "It's Over 9000!",
       "Programming amazing AI",
       "Hiding secret vault",
       "Spooky doesn't get out much",
-      "Rohan was here",
+      "TTG was here",
       "Warp Speed",
       "So, what's up?",
       "Hold on, reading the manual",
@@ -239,7 +308,7 @@ class BootScene extends Phaser.Scene {
       "Laggiest game ever.",
       "GeometFree Dash!",
       "I AM a fricking dasher.",
-      "web dash is steal all your level",
+      "TTG Dash is steal all your level",
       "Have you ever wanted levels free?"
     ];
     const sliderOriginX = cx - 105;
@@ -250,7 +319,6 @@ class BootScene extends Phaser.Scene {
     this.load.image("sliderBar", "assets/ui-graphics/sprites/sliderBar.png");
     this.load.image("sliderBar2", "assets/ui-graphics/sprites/sliderBar2.png");
     this.load.image("GJ_MenuBeta", "assets/ui-graphics/sprites/GJ_MenuBeta.png");
-    this.load.image("Phaserlogo", "assets/ui-graphics/sprites/Phaserlogo.png");
     this.load.image("gravityLine_001", "assets/ui-graphics/sprites/gravityLine_001.png");
     this.load.atlas("GJ_WebSheet", "assets/ui-graphics/sheets/GJ_WebSheet.png", "assets/ui-graphics/sheets/GJ_WebSheet.json");
     this.load.atlas("GJ_LaunchSheet", "assets/ui-graphics/sheets/GJ_LaunchSheet.png", "assets/ui-graphics/sheets/GJ_LaunchSheet.json");
@@ -272,10 +340,11 @@ class BootScene extends Phaser.Scene {
       }
       const msg = LOADING_MESSAGES[Math.floor(Math.random() * LOADING_MESSAGES.length)];
       this.add.bitmapText(cx, cy + 187, "goldFont", msg, 30).setOrigin(0.5);
-      const robtopLogo = this.add.image(cx, cy - 120, "GJ_LaunchSheet", "RobTopLogoBig_001.png").setOrigin(0.5).setScale(0.8);
+      const ttgTopLogo = this.add.bitmapText(cx, cy - 120, "goldFont", "TTG", 80).setOrigin(0.5);
       const gjLogo = this.add.image(cx, cy, "GJ_WebSheet", "GJ_logo_001.png").setOrigin(0.5).setScale(1.1);
-      const Logo = this.add.image(W - 123, 610, "Phaserlogo").setScale(0.115).setInteractive();
-      this.children.bringToTop(robtopLogo);
+      window.createTTGDevLogoTexture(this);
+      const Logo = this.add.image(W - 123, 610, "TTGDevLogo").setScale(0.115);
+      this.children.bringToTop(ttgTopLogo);
       this.children.bringToTop(gjLogo);
       this.children.bringToTop(Logo);
       this.load.atlas("GJ_GameSheet", "assets/ui-graphics/sheets/GJ_GameSheet.png", "assets/ui-graphics/sheets/GJ_GameSheet.json");
@@ -387,8 +456,8 @@ class BootScene extends Phaser.Scene {
           const gfd = this.cache.text.get("goldFontFnt");
           if (gfd && !this.cache.bitmapFont.has("goldFont")) loadFont(this, "goldFont", gfd);
 
-          localStorage.setItem('webdash_assets_loaded', 'true');
-          localStorage.setItem('webdash_last_load_time', Date.now().toString());
+          localStorage.setItem('ttgdash_assets_loaded', 'true');
+          localStorage.setItem('ttgdash_last_load_time', Date.now().toString());
           this.scene.start("GameScene");
         });
       });

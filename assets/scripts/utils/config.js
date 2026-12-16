@@ -106,12 +106,6 @@ window.fetchGdAudio = async function (songUrl, options = {}) {
   throw lastError || new Error("No audio endpoint available");
 };
 window.fetchSongById = async function (songId, options = {}, songUrl = null) {
-  try {
-    const response = await fetch(`https://fetchsongid.lasokar.workers.dev/?id=${encodeURIComponent(songId)}`, options);
-    if (response.ok) return response;
-  } catch (error) {
-    if (error.name === "AbortError") throw error;
-  }
   if (!songUrl) {
     const info = await window.fetchGdApi("/getGJSongInfo.php", {
       method: "POST",
@@ -132,7 +126,7 @@ window.currentlevel = [
 	"stereo_madness", // internal level name
 	"Stereo Madness", // proper level name
 	"level_1",        // level id in assets/levels
-	["RobTop", "Forever Bound"]   // person who made the song
+	["TTG", "TTG"]   // author
 ];
 window.iconPreloadAll = false;
 window.orbClickScale = 2.0;
@@ -186,8 +180,8 @@ const T = 460;
 function b(y) {
   return T - y;
 }
-let S = Phaser.BlendModes.ADD;
-let E = Phaser.BlendModes.NORMAL;
+let S = TTGEngine.BlendModes.ADD;
+let E = TTGEngine.BlendModes.NORMAL;
 
 const fs = 1000;
 const gs = 1001;

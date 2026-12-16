@@ -3,193 +3,116 @@ window.allLevels = [
         "stereo_madness", // internal level name
 	    "Stereo Madness", // proper level name
 	    "level_1",        // level id in assets/levels
-	    ["RobTop", "Forever Bound"]   // person who made the level, person who made the song
+	    ["TTG", "TTG"]
     ],
     [
         "back_on_track",
 	    "Back On Track",
 	    "level_2",
-	    ["RobTop", "DJVI" ]
-    ],
+	    ["TTG", "TTG"]],
     [
         "polargeist",
 	    "Polargeist",
 	    "level_3",
-	    ["RobTop", "Step"]
-    ],
+	    ["TTG", "TTG"]],
     [
         "dry_out",
 	    "Dry Out",
 	    "level_4",
-	    ["RobTop", "DJVI" ]
-    ],
+	    ["TTG", "TTG"]],
     [
         "base_after_base",
 	    "Base After Base",
 	    "level_5",
-	    ["RobTop", "DJVI"]
-    ],
+	    ["TTG", "TTG"]],
     [
         "cant_let_go",
 	    "Cant Let Go",
 	    "level_6",
-	    ["RobTop", "DJVI"] 
-    ],
+	    ["TTG", "TTG"]],
     [
         "jumper",
 	    "Jumper",
 	    "level_7",
-	    ["RobTop", "Waterflame"]
-    ],
+	    ["TTG", "TTG"]],
     [
         "time_machine",
 	    "Time Machine",
 	    "level_8",
-	    ["RobTop", "Waterflame"]
-    ],
+	    ["TTG", "TTG"]],
     [
         "cycles",
 	    "Cycles",
 	    "level_9",
-	    ["RobTop", "DJVI"]
-    ],
+	    ["TTG", "TTG"]],
     [
         "xstep",
 	    "xStep",
 	    "level_10",
-	    ["RobTop", "DJVI"] 
-    ],
+	    ["TTG", "TTG"]],
     [
         "clutterfunk",
 	    "Clutterfunk",
 	    "level_11",
-	    ["RobTop", "Waterflame"] 
-    ],
+	    ["TTG", "TTG"]],
     [
         "theory_of_everything",
 	    "Theory Of Everything",
 	    "level_12",
-	    ["RobTop", "DJ-Nate"] 
-    ],
+	    ["TTG", "TTG"]],
     [
         "electroman_adventures",
 	    "Electroman Adventures",
 	    "level_13",
-	    ["RobTop", "Waterflame"]
-    ],
+	    ["TTG", "TTG"]],
     [
         "clubstep",
 	    "Clubstep",
 	    "level_14",
-	    ["RobTop", "DJ-Nate"] 
-    ],
+	    ["TTG", "TTG"]],
     [
         "electrodynamix",
 	    "Electrodynamix",
 	    "level_15",
-	    ["RobTop", "DJ-Nate"] 
-    ],
+	    ["TTG", "TTG"]],
     [
         "hexagon_force",
 	    "Hexagon Force",
 	    "level_16",
-	    ["RobTop", "Waterflame"] 
-    ],
+	    ["TTG", "TTG"]],
     [
         "blast_processing",
 	    "Blast Processing",
 	    "level_17",
-	    ["RobTop", "Waterflame"] 
-    ],
+	    ["TTG", "TTG"]],
     [
         "theory_of_everything_2",
 	    "Theory Of Everything 2",
 	    "level_18",
-	    ["RobTop", "DJ-Nate"] 
-    ],
+	    ["TTG", "TTG"]],
     [
         "geometrical_dominator",
 	    "Geometrical Dominator",
 	    "level_19",
-	    ["RobTop", "Waterflame"] 
-    ],
+	    ["TTG", "TTG"]],
     [
         "deadlocked",
 	    "Deadlocked",
 	    "level_20",
-	    ["RobTop", "F-777"] 
-    ],
+	    ["TTG", "TTG"]],
     [
         "fingerdash",
 	    "Fingerdash",
 	    "level_21",
-	    ["RobTop", "MDK"]
-    ],
+	    ["TTG", "TTG"]],
     [
         "dash",
 	    "Dash",
 	    "level_22",
-	    ["RobTop", "MDK"]
-    ],
+	    ["TTG", "TTG"]],
 	[
         "the_challenge",
 	    "The Challenge",
 	    "level_67",
-	    ["RobTop", "idk"]
-    ],/*
-    [
-        "every_end",
-	    "Every End",
-	    "level_99",
-	    ["MindCap", "Dimrain47"]
-    ],
-    [
-        "bloodbath",
-	    "Bloodbath",
-	    "level_100",
-	    ["Riot", "Dimrain47"]
-    ],
-    [
-        "the_nightmare",
-	    "The Nightmare",
-	    "level_5703070",
-	    ["Jax", "Step"]
-    ],
-    [
-        "override",
-	    "Override",
-	    "level_137409445",
-	    ["Nightcat", "DJ-Nate"]
-    ],
-    [
-        "disco_dinosaur",
-	    "Disco Dinosaur",
-	    "level_137677336",
-	    ["kmr", "DJ-Nate"]
-    ],
-    [
-        "the_dark_star",
-	    "The Dark Star",
-	    "level_116489424",
-	    ["Torrenware", "MidiGuyDP"]
-    ],
-    [
-        "nine_circles",
-	    "Nine Circles",
-	    "level_4284013",
-	    ["Zobros", "Rukkus"]
-    ],
-    [
-        "sunshine",
-	    "Sunshine",
-	    "level_56199846",
-	    ["Unzor", "DjHoneyb"]
-    ],
-    [
-        "stereo_madness",
-	    "Test Level",
-	    "level_23",
-	    ["rohanis0000", "Forever Bound"]
-    ]
-	*/
+	    ["TTG", "TTG"]]
 ]

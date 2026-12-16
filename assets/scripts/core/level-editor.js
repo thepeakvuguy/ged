@@ -530,7 +530,7 @@ class LevelEditor {
 
 
   _setEditorZoomInstant(zoom, cameraX = this._cameraX, cameraY = this._cameraY) {
-    this._editorZoom = Phaser.Math.Clamp(zoom, 0.1, 4.0);
+    this._editorZoom = TTGEngine.Math.Clamp(zoom, 0.1, 4.0);
     this._cameraX = cameraX;
     this._cameraY = cameraY;
 
@@ -1649,7 +1649,7 @@ class LevelEditor {
 
     const oldZoom = this._editorZoom;
     let newZoom = oldZoom + delta;
-    newZoom = Phaser.Math.Clamp(newZoom, 0.1, 4.0);
+    newZoom = TTGEngine.Math.Clamp(newZoom, 0.1, 4.0);
     if (oldZoom === newZoom) return;
     const worldAnchorX = (this._cameraX + anchorX) / oldZoom;
     const worldAnchorY = (this._cameraY + anchorY) / oldZoom;
@@ -3522,7 +3522,7 @@ class LevelEditor {
         this._colorManager.setInitialColor(channelId, color);
     }
 
-    const hex = Phaser.Display.Color.GetColor(color.r, color.g, color.b);
+    const hex = TTGEngine.Display.Color.GetColor(color.r, color.g, color.b);
 
     if (channelId === 1000 && this._bg) {
         this._bg.setTint(hex);
@@ -3603,7 +3603,7 @@ class LevelEditor {
         "Placeholder",
         "Unnamed",
         window._onlineLevelId || "local_0",
-        ["Local", "SongAuthor"]
+        ["TTG", "TTG"]
     ];
 
     if (songId < 0) {
@@ -3612,11 +3612,11 @@ class LevelEditor {
 
         if (levelSong) {
             window.currentlevel[0] = levelSong[0];
-            window.currentlevel[3] = ["Local", levelSong[3]];
+            window.currentlevel[3] = ["Local", "TTG"];
         }
     } else {
         window.currentlevel[0] = `ng_song_${songId}`;
-        window.currentlevel[3] = ["Local", "Newgrounds"];
+        window.currentlevel[3] = ["Local", "TTG"];
         window._onlineSongBuffer = null;
         window._onlineSongKey = null;
         window._onlineSongTitle = `NG#${songId}`;
@@ -4399,9 +4399,9 @@ class LevelEditor {
     inner.add(panel);
 
     const normalizeRgbColorObject = (color) => ({
-        r: Phaser.Math.Clamp(parseInt(color?.r ?? 255, 10) || 0, 0, 255),
-        g: Phaser.Math.Clamp(parseInt(color?.g ?? 255, 10) || 0, 0, 255),
-        b: Phaser.Math.Clamp(parseInt(color?.b ?? 255, 10) || 0, 0, 255)
+        r: TTGEngine.Math.Clamp(parseInt(color?.r ?? 255, 10) || 0, 0, 255),
+        g: TTGEngine.Math.Clamp(parseInt(color?.g ?? 255, 10) || 0, 0, 255),
+        b: TTGEngine.Math.Clamp(parseInt(color?.b ?? 255, 10) || 0, 0, 255)
     });
 
     const pickerTitleText = labelText ? String(labelText) : "Select Color";
@@ -4427,7 +4427,7 @@ class LevelEditor {
     const shadowRadius = (220 * pickerScale) - 1;
     const innerRadius = shadowRadius;
 
-    const startHueAngle = Phaser.Math.DegToRad(currentHsv.h - 90);
+    const startHueAngle = TTGEngine.Math.DegToRad(currentHsv.h - 90);
 
     const state = {
         h: currentHsv.h,
@@ -4448,12 +4448,12 @@ class LevelEditor {
     let activePickerTarget = null;
 
     const toHexNumber = (color) => {
-        return Phaser.Display.Color.GetColor(color.r, color.g, color.b);
+        return TTGEngine.Display.Color.GetColor(color.r, color.g, color.b);
     };
 
     const toHexString = (color) => {
         const toPart = (v) => {
-            return Phaser.Math.Clamp(Math.round(v), 0, 255)
+            return TTGEngine.Math.Clamp(Math.round(v), 0, 255)
                 .toString(16)
                 .padStart(2, "0")
                 .toUpperCase();
@@ -4464,9 +4464,9 @@ class LevelEditor {
 
     const normalizeColor = (color) => {
         return {
-            r: Phaser.Math.Clamp(parseInt(color.r, 10) || 0, 0, 255),
-            g: Phaser.Math.Clamp(parseInt(color.g, 10) || 0, 0, 255),
-            b: Phaser.Math.Clamp(parseInt(color.b, 10) || 0, 0, 255)
+            r: TTGEngine.Math.Clamp(parseInt(color.r, 10) || 0, 0, 255),
+            g: TTGEngine.Math.Clamp(parseInt(color.g, 10) || 0, 0, 255),
+            b: TTGEngine.Math.Clamp(parseInt(color.b, 10) || 0, 0, 255)
         };
     };
 
@@ -4721,7 +4721,7 @@ class LevelEditor {
 
     const rebuildInnerSampleCanvas = () => {
         const huePure = this._hsvToRgb(state.h, 1, 1);
-        const hueHex = Phaser.Display.Color.GetColor(huePure.r, huePure.g, huePure.b);
+        const hueHex = TTGEngine.Display.Color.GetColor(huePure.r, huePure.g, huePure.b);
 
         selectedColorCircle.setFillStyle(hueHex, 1);
 
@@ -4749,7 +4749,7 @@ class LevelEditor {
         const targetHsv = this._rgbToHsv(targetColor.r, targetColor.g, targetColor.b);
         let best = null;
 
-        const fallbackAngle = Phaser.Math.DegToRad(targetHsv.h - 90);
+        const fallbackAngle = TTGEngine.Math.DegToRad(targetHsv.h - 90);
         const fallback = {
             x: Math.cos(fallbackAngle) * ((hueRingInnerRadius + hueRingOuterRadius) / 2),
             y: Math.sin(fallbackAngle) * ((hueRingInnerRadius + hueRingOuterRadius) / 2)
@@ -4806,8 +4806,8 @@ class LevelEditor {
         const canvasX = Math.round(hueSampleRadius + state.hueX);
         const canvasY = Math.round(hueSampleRadius + state.hueY);
 
-        const clampedX = Phaser.Math.Clamp(canvasX, 0, hueSampleSize - 1);
-        const clampedY = Phaser.Math.Clamp(canvasY, 0, hueSampleSize - 1);
+        const clampedX = TTGEngine.Math.Clamp(canvasX, 0, hueSampleSize - 1);
+        const clampedY = TTGEngine.Math.Clamp(canvasY, 0, hueSampleSize - 1);
 
         const pixel = hueSampleCtx.getImageData(clampedX, clampedY, 1, 1).data;
 
@@ -4876,8 +4876,8 @@ class LevelEditor {
         const canvasX = Math.round(sampleRadius + state.innerX);
         const canvasY = Math.round(sampleRadius + state.innerY);
 
-        const clampedX = Phaser.Math.Clamp(canvasX, 1, sampleSize - 2);
-        const clampedY = Phaser.Math.Clamp(canvasY, 1, sampleSize - 2);
+        const clampedX = TTGEngine.Math.Clamp(canvasX, 1, sampleSize - 2);
+        const clampedY = TTGEngine.Math.Clamp(canvasY, 1, sampleSize - 2);
 
         const pixel = sampleCtx.getImageData(clampedX, clampedY, 1, 1).data;
 
@@ -4924,7 +4924,7 @@ class LevelEditor {
             dist = hueRingInnerRadius;
         }
 
-        const clampedDist = Phaser.Math.Clamp(
+        const clampedDist = TTGEngine.Math.Clamp(
             dist,
             hueRingInnerRadius,
             hueRingOuterRadius
@@ -5336,9 +5336,9 @@ class LevelEditor {
     if (!saveObj) return;
     saveObj._raw = saveObj._raw || {};
     const normalized = {
-        r: Phaser.Math.Clamp(parseInt(color?.r ?? 255, 10) || 0, 0, 255),
-        g: Phaser.Math.Clamp(parseInt(color?.g ?? 255, 10) || 0, 0, 255),
-        b: Phaser.Math.Clamp(parseInt(color?.b ?? 255, 10) || 0, 0, 255)
+        r: TTGEngine.Math.Clamp(parseInt(color?.r ?? 255, 10) || 0, 0, 255),
+        g: TTGEngine.Math.Clamp(parseInt(color?.g ?? 255, 10) || 0, 0, 255),
+        b: TTGEngine.Math.Clamp(parseInt(color?.b ?? 255, 10) || 0, 0, 255)
     };
 
     saveObj._raw[7] = String(normalized.r);
@@ -6387,14 +6387,14 @@ class LevelEditor {
   _getEditorMoveTriggerDuration(saveObj) {
     const raw = saveObj?._raw || {};
     const parsed = parseFloat(raw[10] ?? raw["10"] ?? 0);
-    return Phaser.Math.Clamp(Number.isFinite(parsed) ? parsed : 0, 0, 10);
+    return TTGEngine.Math.Clamp(Number.isFinite(parsed) ? parsed : 0, 0, 10);
   }
 
 
   _setEditorMoveTriggerDuration(saveObj, value) {
     if (!saveObj) return;
     const parsed = parseFloat(value ?? 0);
-    const duration = Phaser.Math.Clamp(Number.isFinite(parsed) ? parsed : 0, 0, 10);
+    const duration = TTGEngine.Math.Clamp(Number.isFinite(parsed) ? parsed : 0, 0, 10);
     const formatted = String(Number(duration.toFixed(2))).replace(/\.0$/, "");
     saveObj._raw = saveObj._raw || {};
     saveObj._raw[10] = formatted;
@@ -6442,7 +6442,7 @@ class LevelEditor {
   _setEditorSpawnTriggerRandomDelay(saveObj, value) {
     if (!saveObj) return;
     const parsed = parseFloat(value ?? 0);
-    const randomDelay = Phaser.Math.Clamp(Number.isFinite(parsed) ? parsed : 0, 0, 9999);
+    const randomDelay = TTGEngine.Math.Clamp(Number.isFinite(parsed) ? parsed : 0, 0, 9999);
     const formatted = String(Number(randomDelay.toFixed(4))).replace(/\.0$/, "");
     saveObj._raw = saveObj._raw || {};
     saveObj._raw[556] = formatted;
@@ -6612,8 +6612,8 @@ class LevelEditor {
       const sliderMax = Number.isFinite(Number(max)) ? Number(max) : sliderMin + 1;
       const textMin = Number.isFinite(Number(inputMin)) ? Number(inputMin) : sliderMin;
       const textMax = Number.isFinite(Number(inputMax)) ? Number(inputMax) : sliderMax;
-      const pctForValue = (value) => Phaser.Math.Clamp((Number(value) - sliderMin) / (sliderMax - sliderMin), 0, 1);
-      const valueForPct = (pct) => sliderMin + Phaser.Math.Clamp(pct, 0, 1) * (sliderMax - sliderMin);
+      const pctForValue = (value) => TTGEngine.Math.Clamp((Number(value) - sliderMin) / (sliderMax - sliderMin), 0, 1);
+      const valueForPct = (pct) => sliderMin + TTGEngine.Math.Clamp(pct, 0, 1) * (sliderMax - sliderMin);
       
       const render = () => {
         inputBg.clear();
@@ -6627,7 +6627,7 @@ class LevelEditor {
       
       const commit = () => {
         const parsed = parseFloat(textValue || "0");
-        setValue(Phaser.Math.Clamp(Number.isFinite(parsed) ? parsed : 0, textMin, textMax));
+        setValue(TTGEngine.Math.Clamp(Number.isFinite(parsed) ? parsed : 0, textMin, textMax));
         render();
       };
       
@@ -6661,7 +6661,7 @@ class LevelEditor {
       
       const setFromPointerX = (localX) => {
         blur(true);
-        const clampedX = Phaser.Math.Clamp(localX, sliderStartX, sliderStartX + sliderW);
+        const clampedX = TTGEngine.Math.Clamp(localX, sliderStartX, sliderStartX + sliderW);
         setValue(valueForPct((clampedX - sliderStartX) / sliderW));
         render();
       };
@@ -6967,8 +6967,8 @@ class LevelEditor {
         let textValue = "";
         let beforeFocus = "";
 
-        const pctForValue = (value) => Phaser.Math.Clamp((Number(value) - min) / (sliderMax - min), 0, 1);
-        const valueForPct = (pct) => min + Phaser.Math.Clamp(pct, 0, 1) * (sliderMax - min);
+        const pctForValue = (value) => TTGEngine.Math.Clamp((Number(value) - min) / (sliderMax - min), 0, 1);
+        const valueForPct = (pct) => min + TTGEngine.Math.Clamp(pct, 0, 1) * (sliderMax - min);
 
         const render = () => {
             inputBg.clear();
@@ -6985,7 +6985,7 @@ class LevelEditor {
 
         const commit = () => {
             const parsed = parseFloat(textValue || "0");
-            setValue(Phaser.Math.Clamp(Number.isFinite(parsed) ? parsed : 0, min, inputMax));
+            setValue(TTGEngine.Math.Clamp(Number.isFinite(parsed) ? parsed : 0, min, inputMax));
             render();
         };
 
@@ -7035,7 +7035,7 @@ class LevelEditor {
         const setFromPointerX = (localX) => {
             blur(true);
 
-            const clampedX = Phaser.Math.Clamp(localX, sliderStartX, sliderStartX + sliderW);
+            const clampedX = TTGEngine.Math.Clamp(localX, sliderStartX, sliderStartX + sliderW);
             setValue(valueForPct((clampedX - sliderStartX) / sliderW));
 
             render();
@@ -7622,12 +7622,12 @@ class LevelEditor {
                     const fadeValue = getFadeTime();
                     if (!fadeInputFocused) fadeInput = formatFadeValue(fadeValue);
                     fadeInputText.setText(`${fadeInputFocused ? fadeInput : formatFadeValue(fadeValue)}${fadeInputFocused ? "|" : ""}`);
-                    const pct = Phaser.Math.Clamp(fadeValue, 0, 10) / 10;
+                    const pct = TTGEngine.Math.Clamp(fadeValue, 0, 10) / 10;
                     sliderThumb.x = sliderStartX + (pct * sliderW);
                 };
 
                 const setFadeFromPointerX = (x) => {
-                    const clampedX = Phaser.Math.Clamp(x, sliderStartX, sliderStartX + sliderW);
+                    const clampedX = TTGEngine.Math.Clamp(x, sliderStartX, sliderStartX + sliderW);
                     const pct = (clampedX - sliderStartX) / sliderW;
                     setFadeTime(pct * 10);
                 };
@@ -8103,7 +8103,7 @@ class LevelEditor {
     };
 
     inputHit.on("pointerdown", focusInput);
-    textLabel.setInteractive(new Phaser.Geom.Rectangle(-270, -35, 540, 70), Phaser.Geom.Rectangle.Contains);
+    textLabel.setInteractive(new TTGEngine.Geom.Rectangle(-270, -35, 540, 70), TTGEngine.Geom.Rectangle.Contains);
     textLabel.on("pointerdown", focusInput);
 
     this._editorTextInputFocused = true;
@@ -8164,7 +8164,7 @@ class LevelEditor {
     root.add(inner);
     const corner = this.textures.exists("GJ_square01") ? this.textures.get("GJ_square01").source[0].width * 0.325 : 24;
     inner.add(this._drawScale9(0, 0, panelW, panelH, "GJ_square01", corner, 0xffffff, 1));
-    inner.add(this.add.bitmapText(0, -35, "bigFont", "Coming soon!\n- Lasokar", 34).setOrigin(0.5).setCenterAlign());
+    inner.add(this.add.bitmapText(0, -35, "bigFont", "Coming soon!\n- TTG", 34).setOrigin(0.5).setCenterAlign());
     this._makeEditorOkButton(inner, 0, (panelH / 2) - 48, "OK", () => this._closeEditorObjectOptionsPopup());
   }
 
@@ -8192,7 +8192,7 @@ class LevelEditor {
     inner.add(title);
 
     const colorToHex = (color) => {
-        return Phaser.Display.Color.GetColor(color.r, color.g, color.b);
+        return TTGEngine.Display.Color.GetColor(color.r, color.g, color.b);
     };
 
    const makeColorTarget = (label, channelId, x, y) => {
@@ -8471,7 +8471,7 @@ class LevelEditor {
             bgArtButtonObj = null;
         }
 
-        const bgKey = Phaser.Math.Clamp(this._getEditorArtValue("kA6", 1), 1, bgArtDefs.length);
+        const bgKey = TTGEngine.Math.Clamp(this._getEditorArtValue("kA6", 1), 1, bgArtDefs.length);
         const bgDef = bgArtDefs.find(bg => bg.key === bgKey) || bgArtDefs[0];
 
         bgArtButtonObj = this._makeEditorAtlasIconButton(inner, rightX, -190, bgDef, () => {
@@ -8503,7 +8503,7 @@ class LevelEditor {
             groundArtButtonObj = null;
         }
 
-        const groundKey = Phaser.Math.Clamp(this._getEditorArtValue("kA7", 1), 1, groundArtDefs.length);
+        const groundKey = TTGEngine.Math.Clamp(this._getEditorArtValue("kA7", 1), 1, groundArtDefs.length);
         const groundDef = groundArtDefs.find(g => g.key === groundKey) || groundArtDefs[0];
 
         groundArtButtonObj = this._makeEditorAtlasIconButton(inner, rightX, -40, groundDef, () => {
@@ -8755,7 +8755,7 @@ class LevelEditor {
                 return;
             }
 
-            normalIndex = Phaser.Math.Wrap(normalIndex, 0, songs.length);
+            normalIndex = TTGEngine.Math.Wrap(normalIndex, 0, songs.length);
 
             const song = songs[normalIndex];
             const title = song?.[1] || `Song ${normalIndex + 1}`;
@@ -8784,7 +8784,7 @@ class LevelEditor {
         const songs = window.allLevels || [];
         if (!songs.length) return;
 
-        normalIndex = Phaser.Math.Wrap(normalIndex, 0, songs.length);
+        normalIndex = TTGEngine.Math.Wrap(normalIndex, 0, songs.length);
 
         const song = songs[normalIndex];
         const title = song?.[1] || `Song ${normalIndex + 1}`;
@@ -8804,7 +8804,7 @@ class LevelEditor {
         const songs = window.allLevels || [];
         if (!songs.length) return;
 
-        normalIndex = Phaser.Math.Wrap(normalIndex - 1, 0, songs.length);
+        normalIndex = TTGEngine.Math.Wrap(normalIndex - 1, 0, songs.length);
         commitNormalSongDraft();
         updateSongUi();
     });
@@ -8813,7 +8813,7 @@ class LevelEditor {
         const songs = window.allLevels || [];
         if (!songs.length) return;
 
-        normalIndex = Phaser.Math.Wrap(normalIndex + 1, 0, songs.length);
+        normalIndex = TTGEngine.Math.Wrap(normalIndex + 1, 0, songs.length);
         commitNormalSongDraft();
         updateSongUi();
     });
@@ -9186,7 +9186,7 @@ _serializeObject(object) {
     thumb.on("drag", (pointer, dragX) => {
         const minX = startX;
         const maxX = startX + width;
-        thumb.x = Phaser.Math.Clamp(dragX, minX, maxX);
+        thumb.x = TTGEngine.Math.Clamp(dragX, minX, maxX);
         const pct = (thumb.x - minX) / width;
         const levelWidth = this._getEditorLevelWidth();
         this._cameraX = pct * levelWidth;
@@ -9231,7 +9231,7 @@ _serializeObject(object) {
 
     const levelWidth = this._getEditorLevelWidth();
 
-    const pct = Phaser.Math.Clamp(
+    const pct = TTGEngine.Math.Clamp(
         this._cameraX / levelWidth,
         0,
         1

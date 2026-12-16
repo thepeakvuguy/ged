@@ -4520,7 +4520,7 @@
         "h": 38
       }
     },
-    "gj_discordIcon_001.png": {
+    "hidden_social_a_001.png": {
       "frame": {
         "x": 1810,
         "y": 1285,
@@ -5180,7 +5180,7 @@
         "h": 79
       }
     },
-    "gj_githubIcon_001.png": {
+    "hidden_social_b_001.png": {
       "frame": {
         "x": 1810,
         "y": 1408,
@@ -10220,7 +10220,7 @@
         "h": 75
       }
     },
-    "robtoplogo_small.png": {
+    "ttglogo_small.png": {
       "frame": {
         "x": 0,
         "y": 909,

@@ -4,33 +4,33 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>Web Dashers</title>
+    <title>TTG Dash</title>
     <link rel="icon" type="image/x-icon" href="assets/favicon.ico">
     <link rel="stylesheet" href="assets/style.css">
-    <meta name="description" content="Web Dashers is a fan-made browser mod of the Geometry Dash Web Demo. It features the main levels, a built-in level creator, and a level search to play online levels. The project is actively in development, with more features and updates planned.">
+    <meta name="description" content="TTG Dash is a fan-made browser game demo. It features the main levels, a built-in level creator, and a level search to play online levels. Made by TTG :D">
     <meta name="theme-color" content="#C1FB3D">
 
     <!-- - Embeds - -->
     <!-- Open Graph -->
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://web-dashers.github.io/" />
-    <meta property="og:title" content="Web Dashers" />
-    <meta property="og:description" content="Web Dashers is a fan-made browser mod of the Geometry Dash Web Demo. It features the main levels, a built-in level creator, and a level search to play online levels. The project is actively in development, with more features and updates planned." />
-    <meta property="og:image" content="https://web-dashers.github.io/wd_assets/thumbnail_1024.png" />
+    <meta property="og:url" content="https://geo.wiki.gd/" />
+    <meta property="og:title" content="TTG Dash" />
+    <meta property="og:description" content="TTG Dash is a fan-made browser game demo. It features the main levels, a built-in level creator, and a level search to play online levels. Made by TTG :D" />
+    <meta property="og:image" content="https://geo.wiki.gd/ttg_branding/thumbnail/thumbnail_1024.png" />
 
     <!-- Twitter -->
     <meta property="twitter:card" content="summary_large_image" />
-    <meta property="twitter:url" content="https://web-dashers.github.io/" />
-    <meta property="twitter:title" content="Web Dashers" />
-    <meta property="twitter:description" content="Web Dashers is a fan-made browser mod of the Geometry Dash Web Demo. It features the main levels, a built-in level creator, and an evel search to play online levels. The project is actively in development, with more features and updates planned." />
-    <meta property="twitter:image" content="https://web-dashers.github.io/wd_assets/thumbnail_1024.png" />
+    <meta property="twitter:url" content="https://geo.wiki.gd/" />
+    <meta property="twitter:title" content="TTG Dash" />
+    <meta property="twitter:description" content="TTG Dash is a fan-made browser game demo. It features the main levels, a built-in level creator, and a level search to play online levels. Made by TTG :D" />
+    <meta property="twitter:image" content="https://geo.wiki.gd/ttg_branding/thumbnail/thumbnail_1024.png" />
 
     <!-- Libraries and stuff -->
     <script src="assets/scripts/game/allObjects.js?v=15"></script>
-    <script src="assets/scripts/game/allLevels.js"></script>
-    <script src="assets/scripts/libs/phaser.min.js"></script>
-    <script src="assets/scripts/libs/pako.min.js"></script>
-    <script src="assets/scripts/utils/cache-manager.js"></script>
+    <script src="assets/scripts/game/allLevels.js?v=1"></script>
+    <script src="assets/scripts/libs/ttg-engine.min.js"></script>
+    <script src="assets/scripts/libs/pako.min.js?v=1"></script>
+    <script src="assets/scripts/utils/cache-manager.js?v=1"></script>
     <script src="assets/scripts/api/GDapiWrapper.js"></script>
     <!-- workerssdsss nwo-->
     <script>
@@ -39,9 +39,7 @@
             var GD_PROXY_HOSTS = [
                 "https://ishy-gd-proxy.ishanarunraj.workers.dev",
                 NETLIFY_RELAY,
-                "https://gd-proxy.webdashers.workers.dev",
-                "https://gd-proxy-v2.theblehlollipop.workers.dev/",
-                "https://webdashers.tungfallback.workers.dev/"
+                "https://gd-proxy-v2.theblehlollipop.workers.dev/"
             ];
             window._gdProxyUrl = GD_PROXY_HOSTS[0];
             window._gdProxyHosts = GD_PROXY_HOSTS;
@@ -163,18 +161,18 @@
             };
         })();
     </script>
-    <script defer src="assets/scripts/utils/config.js?v=9"></script>
+    <script defer src="assets/scripts/utils/config.js?v=10"></script>
     <script defer src="assets/scripts/utils/level-db.js?v=1"></script>
     <script defer src="assets/scripts/core/animations.js?v=2"></script>
     <script defer src="assets/scripts/core/triggers.js?v=5"></script>
     <script defer src="assets/scripts/core/level.js?v=69"></script>
     <script defer src="assets/scripts/core/player.js?v=51"></script>
     <script defer src="assets/scripts/core/audio.js?v=2"></script>
-    <script defer src="assets/scripts/core/loading-screen.js?v=8"></script>
-    <script defer src="assets/scripts/core/level-editor.js?v=7"></script>
-    <script defer src="assets/scripts/core/ui-scene.js?v=6"></script>
-    <script defer src="assets/scripts/core/game-scene.js?latest53"></script>
-    <script defer src="assets/scripts/core/main.js?v=5"></script>
+    <script defer src="assets/scripts/core/loading-screen.js?v=9"></script>
+    <script defer src="assets/scripts/core/level-editor.js?v=8"></script>
+    <script defer src="assets/scripts/core/ui-scene.js?v=7"></script>
+    <script defer src="assets/scripts/core/game-scene.js?v=54"></script>
+    <script defer src="assets/scripts/core/main.js?v=6"></script>
     <script>
         new ResizeObserver(() => {
             window.dispatchEvent(new Event('resize'));
