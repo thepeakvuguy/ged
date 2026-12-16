@@ -8784,11 +8784,30 @@ window.open("https://github.com/web-dashers/web-dashers.github.io", "_blank"); }
     this._gwProgressFrame = frame;
   }
   const barOn = !!window.progressBar && !this._menuActive;
-  this._gwProgressBar.setVisible(barOn);
+  const state = this._gwProgressState || (this._gwProgressState = { barOn: null, width: -1, fillVisible: null, tint: null });
+  if (barOn !== state.barOn) {
+    this._gwProgressBar.setVisible(barOn);
+    label.setOrigin(barOn ? 0 : 0.5, 0.5);
+    label.setPosition(screenWidth / 2 + (barOn ? 220 : 0), 16);
+    state.barOn = barOn;
+  }
   const pct = Phaser.Math.Clamp(percent, 0, 100);
-  if (barOn) this._gwProgressFill.setSize(Math.max(1, 412 * pct / 100), 16).setVisible(pct > 0).setTint(window.mainColor);
-  label.setOrigin(barOn ? 0 : 0.5, 0.5);
-  label.setPosition(screenWidth / 2 + (barOn ? 220 : 0), 16);
+  if (barOn) {
+    const fillWidth = Math.max(1, 412 * pct / 100);
+    if (fillWidth !== state.width) {
+      this._gwProgressFill.setSize(fillWidth, 16);
+      state.width = fillWidth;
+    }
+    const fillVisible = pct > 0;
+    if (fillVisible !== state.fillVisible) {
+      this._gwProgressFill.setVisible(fillVisible);
+      state.fillVisible = fillVisible;
+    }
+    if (window.mainColor !== state.tint) {
+      this._gwProgressFill.setTint(window.mainColor);
+      state.tint = window.mainColor;
+    }
+  }
   }
   _buildKeybindsPopup() {
   if (this._keybindsPopup) return;

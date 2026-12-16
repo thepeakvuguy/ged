@@ -7118,7 +7118,8 @@ window.LevelObject = class LevelObject {
     if (spr._eePulsed) return;
     if (spr._eeAudioScale && !spr._eeAudioTintable) return;
     if (spr._isSaw && spr._SawColor !== undefined) {
-      spr.setTint(colorManager.getHex(spr._SawColor));
+      const sawHex = colorManager.getHex(spr._SawColor);
+      if (typeof spr.setTint === "function" && spr.tintTopLeft !== sawHex) spr.setTint(sawHex);
       return;
     }
     if (spr._isSaw) return;
@@ -7126,7 +7127,7 @@ window.LevelObject = class LevelObject {
     if (spr._blackDefault && typeof colorManager.hasColor === "function" && !colorManager.hasColor(chId)) return;
     if (spr._eeLighter) hex = this._lighterHex(hex);
     if (spr._eeHsv) hex = this._applyObjectHsv(spr, hex);
-    if (typeof spr.setTint === "function") spr.setTint(hex);
+    if (typeof spr.setTint === "function" && spr.tintTopLeft !== hex) spr.setTint(hex);
   }
 
   _lighterHex(hex) {
