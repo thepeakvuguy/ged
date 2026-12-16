@@ -1824,6 +1824,11 @@ window.LevelObject = class LevelObject {
     const floorLineScale = (screenWidth + SHAKE_MAX_OFFSET * 2) / floorLineWidth;
     this._groundLine = scene.add.image(screenWidth / 2, groundY - 1, "GJ_WebSheet", "floorLine_01_001.png").setOrigin(0.5, 0).setScale(floorLineScale, 1).setBlendMode(S).setDepth(21).setScrollFactor(0);
     this._ceilingLine = scene.add.image(screenWidth / 2, groundY + 1, "GJ_WebSheet", "floorLine_01_001.png").setOrigin(0.5, 1).setScale(floorLineScale, 1).setFlipY(true).setBlendMode(S).setDepth(21).setScrollFactor(0).setVisible(false);
+    for (const lineSprite of [this._groundLine, this._ceilingLine]) {
+      lineSprite._eeColorChannel = 1002;
+      if (!this._colorChannelSprites[1002]) this._colorChannelSprites[1002] = [];
+      this._colorChannelSprites[1002].push(lineSprite);
+    }
     const shadowAlpha = 100 / 255;
     this._groundShadowL = scene.add.image(-1, groundY, "GJ_WebSheet", "groundSquareShadow_001.png").setOrigin(0, 0).setScrollFactor(0).setDepth(22).setAlpha(shadowAlpha).setScale(0.7, 1).setBlendMode(E);
     this._groundShadowR = scene.add.image(screenWidth + 1, groundY, "GJ_WebSheet", "groundSquareShadow_001.png").setOrigin(1, 0).setScrollFactor(0).setDepth(22).setAlpha(shadowAlpha).setScale(0.7, 1).setFlipX(true).setBlendMode(E);
