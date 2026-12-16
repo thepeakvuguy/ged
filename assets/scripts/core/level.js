@@ -3258,7 +3258,8 @@ window.LevelObject = class LevelObject {
 
     const col2 = levelObj.color2 || (objectDef.default_detail_color_channel !== undefined ? objectDef.default_detail_color_channel : -1);
     const hasDetailChannel = Number(objectDef.default_detail_color_channel) > 0 && Number(col2) > 0;
-    const isDetailChild = (childDef) => hasDetailChannel && childDef && childDef.black !== true && childDef.tint !== undefined && childDef.tint !== 0;
+    const isDetailChild = (childDef) => hasDetailChannel && childDef && childDef.black !== true && childDef.tint !== 0
+      && (childDef.tint !== undefined || /_color_/.test(childDef.frame || ""));
     const explicitCol1 = Number(levelObj.color1) > 0;
     const canColor = objectDef.can_color !== false || explicitCol1;
     const objRaw = levelObj._raw || {};
@@ -3688,7 +3689,10 @@ window.LevelObject = class LevelObject {
             childSprite._Sawoffset = childSprite.rotation - (sprite.rotation || 0);
             issawsprite(childSprite);
           }
-          const childColorChannel = childDef.color_channel !== undefined ? childDef.color_channel : (isDetailChild(childDef) ? Number(col2) : col1);
+          const rawChildChannel = childDef.color_channel;
+          const childColorChannel = (typeof rawChildChannel === "number" && rawChildChannel > 0)
+            ? rawChildChannel
+            : (isDetailChild(childDef) ? Number(col2) : col1);
           registerColor(childSprite, childColorChannel, !!isSawObjectId);
           this._addToSection(childSprite);
           registerToGroups(childSprite, childWorldX, childBaseY);
