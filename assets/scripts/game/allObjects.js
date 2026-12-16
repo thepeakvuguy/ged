@@ -30873,15 +30873,18 @@ window.allobjects = function() {
       {
         "frame": "d_gradient_01_001.png",
         "localDy": 0,
-        "tint": 65280,
+        "originY": 1,
+        "rot": 45,
+        "scaleX": 1.4142133,
         "z": -1
       }
     ],
     "default_base_color_channel": 1,
-    "frame": "blockOutline_14_001.png",
-    "glow_frame": "blockOutline_14_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1,
     "gridW": 1,
+    "keep_additive_depth": true,
     "spritesheet": "GJ_GameSheet-uhd",
     "type": "deco",
     "z": 9,
@@ -30895,15 +30898,18 @@ window.allobjects = function() {
       {
         "frame": "d_gradient_01_001.png",
         "localDy": 0,
-        "tint": 65280,
+        "originY": 1,
+        "rot": 26.565,
+        "scaleX": 2.236068,
         "z": -1
       }
     ],
     "default_base_color_channel": 1,
-    "frame": "blockOutline_15_001.png",
-    "glow_frame": "blockOutline_15_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 1,
     "gridW": 2,
+    "keep_additive_depth": true,
     "spritesheet": "GJ_GameSheet-uhd",
     "type": "deco",
     "z": 9,

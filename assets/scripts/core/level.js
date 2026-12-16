@@ -3250,6 +3250,7 @@ window.LevelObject = class LevelObject {
         if ((this._channelBlending && this._channelBlending[ch]) || (ch >= 1005 && ch <= 1007)) {
           spr.setBlendMode(window.S ?? S);
           spr._eeChannelAdditive = true;
+          spr._eeKeepAdditiveDepth = objectDef.keep_additive_depth === true;
         }
         if (forceParentColor && spr._SawColor === undefined) {
           spr._SawColor = ch;
@@ -3562,11 +3563,23 @@ window.LevelObject = class LevelObject {
               : childDef.can_color
           };
            this._applyVisualProps(scene, childSprite, childDef.frame, childObjectData, childVisualDef);
-          const childVisualScale = Number(childDef.scale);
-          if (Number.isFinite(childVisualScale) && childVisualScale > 0 && childVisualScale !== 1) {
-            childSprite.setScale((childSprite.scaleX || 1) * childVisualScale, (childSprite.scaleY || 1) * childVisualScale);
+          if (childDef.originX !== undefined || childDef.originY !== undefined) {
+            const childOriginX = childDef.originX !== undefined ? Number(childDef.originX) : 0.5;
+            const childOriginY = childDef.originY !== undefined ? Number(childDef.originY) : 0.5;
+            if (Number.isFinite(childOriginX) && Number.isFinite(childOriginY)) {
+              childSprite.setOrigin(childOriginX, childOriginY);
+            }
+          }
+          const childBaseScale = Number.isFinite(Number(childDef.scale)) && Number(childDef.scale) > 0 ? Number(childDef.scale) : 1;
+          const childScaleXRaw = childDef.scaleX !== undefined ? Number(childDef.scaleX) : childBaseScale;
+          const childScaleYRaw = childDef.scaleY !== undefined ? Number(childDef.scaleY) : childBaseScale;
+          const childScaleX = Number.isFinite(childScaleXRaw) && childScaleXRaw > 0 ? childScaleXRaw : 1;
+          const childScaleY = Number.isFinite(childScaleYRaw) && childScaleYRaw > 0 ? childScaleYRaw : 1;
+          if (childScaleX !== 1 || childScaleY !== 1) {
+            childSprite.setScale((childSprite.scaleX || 1) * childScaleX, (childSprite.scaleY || 1) * childScaleY);
             for (const key of ["_eeBaseScaleX", "_eeBaseScaleY", "_eeObjScaleX", "_eeObjScaleY"]) {
-              if (childSprite[key] !== undefined) childSprite[key] *= childVisualScale;
+              if (childSprite[key] === undefined) continue;
+              childSprite[key] *= (key === "_eeBaseScaleX" || key === "_eeObjScaleX") ? childScaleX : childScaleY;
             }
           }
            childSprite._cantColor = childDef.Cant_Color === true;
@@ -4540,7 +4553,7 @@ window.LevelObject = class LevelObject {
   }
   _spriteDepth(spr) {
     const z = spr._eeZDepth;
-    if (!spr._eeChannelAdditive || spr._eeLayerBase === undefined) return z;
+    if (!spr._eeChannelAdditive || spr._eeLayerBase === undefined || spr._eeKeepAdditiveDepth) return z;
     const base = spr._eeLayerBase;
     return base - 0.5 + (z - base) * 0.24;
   }
