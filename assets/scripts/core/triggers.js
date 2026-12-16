@@ -188,6 +188,9 @@ class ColorManager {
   _bumpVersion() {
     this._version = (this._version || 0) + 1;
   }
+  getVersion() {
+    return this._version || 0;
+  }
   setInitialOpacity(channelId, opacity) {
     if (!Number.isFinite(opacity)) return;
     this._initialOpacity[channelId] = opacity;

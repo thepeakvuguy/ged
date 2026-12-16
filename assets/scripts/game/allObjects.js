@@ -16908,6 +16908,13 @@ window.allobjects = function() {
     "can_color": true,
     "children": [
       {
+        "frame": "block008_topcolor_15_001.png",
+        "localDx": 0,
+        "localDy": 0,
+        "tint": 52224,
+        "z": -100
+      },
+      {
         "frame": "persp_block007_01_001.png",
         "localDy": 0,
         "tint": 65280,
@@ -27005,6 +27012,13 @@ window.allobjects = function() {
   "1553": {
     "can_color": true,
     "children": [
+      {
+        "frame": "block008_topcolor_15_001.png",
+        "localDx": 0,
+        "localDy": 0,
+        "tint": 52224,
+        "z": -100
+      },
       {
         "frame": "persp_block011_01b_001.png",
         "localDy": 0,

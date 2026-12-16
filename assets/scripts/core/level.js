@@ -3582,6 +3582,22 @@ window.LevelObject = class LevelObject {
               childSprite[key] *= (key === "_eeBaseScaleX" || key === "_eeObjScaleX") ? childScaleX : childScaleY;
             }
           }
+          if ((childDef.originX !== undefined || childDef.originY !== undefined) && (flipX || flipY)) {
+            if (flipX) {
+              childSprite.setFlipX(false);
+              childSprite.scaleX = -Math.abs(childSprite.scaleX);
+              for (const key of ["_eeBaseScaleX", "_eeObjScaleX"]) {
+                if (childSprite[key] !== undefined) childSprite[key] = -Math.abs(childSprite[key]);
+              }
+            }
+            if (flipY) {
+              childSprite.setFlipY(false);
+              childSprite.scaleY = -Math.abs(childSprite.scaleY);
+              for (const key of ["_eeBaseScaleY", "_eeObjScaleY"]) {
+                if (childSprite[key] !== undefined) childSprite[key] = -Math.abs(childSprite[key]);
+              }
+            }
+          }
            childSprite._cantColor = childDef.Cant_Color === true;
           registerAnimatedSprite(childSprite, childDef);
           if (childDef.can_color === true) childSprite._canColor = true;
@@ -7265,7 +7281,7 @@ window.LevelObject = class LevelObject {
     const lastOp = this._colorLastOp || (this._colorLastOp = {});
     const canCheckHas = typeof colorManager.hasColor === "function";
     const watch = this._colorWatchChannels;
-    const colorVersion = colorManager && colorManager._version;
+    const colorVersion = colorManager && (typeof colorManager.getVersion === "function" ? colorManager.getVersion() : colorManager._version);
     const watchStable = colorVersion !== undefined
       && this._colorStableVersion === colorVersion
       && this._colorStableWatchStamp === this._colorIndexStamp
