@@ -1705,11 +1705,16 @@ window.LevelObject = class LevelObject {
         }
         if (channelId === 1007) continue;
         if (!isNaN(channelId)) {
-          this._initialColors[channelId] = {
-            r: parseInt(colorProps[1] || "255", 10),
-            g: parseInt(colorProps[2] || "255", 10),
-            b: parseInt(colorProps[3] || "255", 10)
-          };
+          const playerColor = parseInt(colorProps[4] ?? "-1", 10);
+          this._initialColors[channelId] = playerColor === 1
+            ? channelHexToRgb(window.mainColor ?? 0xffffff)
+            : playerColor === 2
+              ? channelHexToRgb(window.secondaryColor ?? 0xffffff)
+              : {
+                r: parseInt(colorProps[1] || "255", 10),
+                g: parseInt(colorProps[2] || "255", 10),
+                b: parseInt(colorProps[3] || "255", 10)
+              };
           this._channelBlending[channelId] = colorProps[5] === "1";
           const channelOpacity = parseFloat(colorProps[7]);
           if (Number.isFinite(channelOpacity) && channelOpacity !== 1) {
@@ -1752,14 +1757,19 @@ window.LevelObject = class LevelObject {
     for (const headerKey in legacyHeaderChannels) {
       const channelId = legacyHeaderChannels[headerKey];
       if (this._initialColors[channelId] || !settingsMap[headerKey]) continue;
-      const col = parseColorEntry(settingsMap[headerKey]);
+      const entryProps = {};
+      const legacyParts = settingsMap[headerKey].split("_");
+      for (let propIndex = 0; propIndex + 1 < legacyParts.length; propIndex += 2) {
+        entryProps[parseInt(legacyParts[propIndex], 10)] = legacyParts[propIndex + 1];
+      }
+      const playerColor = parseInt(entryProps[4] ?? "-1", 10);
+      const col = playerColor === 1
+        ? channelHexToRgb(window.mainColor ?? 0xffffff)
+        : playerColor === 2
+          ? channelHexToRgb(window.secondaryColor ?? 0xffffff)
+          : parseColorEntry(settingsMap[headerKey]);
       if (col) {
         this._initialColors[channelId] = col;
-        const entryProps = {};
-        const legacyParts = settingsMap[headerKey].split("_");
-        for (let propIndex = 0; propIndex + 1 < legacyParts.length; propIndex += 2) {
-          entryProps[parseInt(legacyParts[propIndex], 10)] = legacyParts[propIndex + 1];
-        }
         this._channelBlending[channelId] = entryProps[5] === "1";
       }
     }
@@ -2793,20 +2803,27 @@ window.LevelObject = class LevelObject {
     }
 
     if (levelObj.id === 29 || levelObj.id === 30) {
+      const _raw = levelObj._raw || {};
+      const useP1 = String(_raw[15] ?? _raw["15"] ?? "0") === "1";
+      const useP2 = String(_raw[16] ?? _raw["16"] ?? "0") === "1";
       this._colorTriggers.push({
         ...triggerBase,
         x: levelObj.x * 2,
         y: levelObj.y * 2,
         uid: linkedObjectId,
-        touchTriggered: String(levelObj._raw?.[11] ?? levelObj._raw?.["11"] ?? "0") === "1",
+        touchTriggered: String(_raw[11] ?? _raw["11"] ?? "0") === "1",
         index: levelObj.id === 29 ? 1000 : 1001,
-        color: {
-          r: parseInt(levelObj._raw[7] ?? 255, 10),
-          g: parseInt(levelObj._raw[8] ?? 255, 10),
-          b: parseInt(levelObj._raw[9] ?? 255, 10)
-        },
-        duration: parseFloat(levelObj._raw[10] ?? 0),
-        tintGround: levelObj._raw[14] === "1"
+        color: useP1
+          ? channelHexToRgb(window.mainColor ?? 0xffffff)
+          : useP2
+            ? channelHexToRgb(window.secondaryColor ?? 0xffffff)
+            : {
+              r: parseInt(_raw[7] ?? 255, 10),
+              g: parseInt(_raw[8] ?? 255, 10),
+              b: parseInt(_raw[9] ?? 255, 10)
+            },
+        duration: parseFloat(_raw[10] ?? 0),
+        tintGround: _raw[14] === "1"
       });
     }
 
@@ -2854,6 +2871,8 @@ window.LevelObject = class LevelObject {
       const _raw = levelObj._raw;
       const targetChannel = parseInt(_raw[23] ?? LEGACY_COLOR_TRIGGER_CHANNELS[levelObj.id], 10) || LEGACY_COLOR_TRIGGER_CHANNELS[levelObj.id];
       const copySource = parseInt(_raw[50] ?? 0, 10);
+      const useP1 = String(_raw[15] ?? _raw["15"] ?? "0") === "1";
+      const useP2 = String(_raw[16] ?? _raw["16"] ?? "0") === "1";
       if (targetChannel > 0) {
         this._colorTriggers.push({
           ...triggerBase,
@@ -2862,11 +2881,15 @@ window.LevelObject = class LevelObject {
           uid: linkedObjectId,
           touchTriggered: String(_raw?.[11] ?? _raw?.["11"] ?? "0") === "1",
           index: targetChannel,
-          color: {
-            r: parseInt(_raw[7] ?? 255, 10),
-            g: parseInt(_raw[8] ?? 255, 10),
-            b: parseInt(_raw[9] ?? 255, 10)
-          },
+          color: useP1
+            ? channelHexToRgb(window.mainColor ?? 0xffffff)
+            : useP2
+              ? channelHexToRgb(window.secondaryColor ?? 0xffffff)
+              : {
+                r: parseInt(_raw[7] ?? 255, 10),
+                g: parseInt(_raw[8] ?? 255, 10),
+                b: parseInt(_raw[9] ?? 255, 10)
+              },
           duration: parseFloat(_raw[10] ?? 0),
           tintGround: _raw[14] === "1",
           blending: String(_raw[17] ?? "0") === "1",
