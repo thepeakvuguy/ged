@@ -26338,30 +26338,58 @@ window.allobjects = function() {
   },
   "1516": {
     "can_color": true,
+    "children": [
+      {
+        "animFrames": [
+          "waterfallAnim_001.png",
+          "waterfallAnim_002.png",
+          "waterfallAnim_003.png",
+          "waterfallAnim_004.png",
+          "waterfallAnim_005.png",
+          "waterfallAnim_006.png",
+          "waterfallAnim_007.png",
+          "waterfallAnim_008.png",
+          "waterfallAnim_009.png",
+          "waterfallAnim_010.png"
+        ],
+        "animInterval": 60,
+        "frame": "waterfallAnim_001.png",
+        "localDy": 0,
+        "scale": 2,
+        "z": -1
+      },
+      {
+        "animFrames": [
+          "waterfallAnim_color_001.png",
+          "waterfallAnim_color_002.png",
+          "waterfallAnim_color_003.png",
+          "waterfallAnim_color_004.png",
+          "waterfallAnim_color_005.png",
+          "waterfallAnim_color_006.png",
+          "waterfallAnim_color_007.png",
+          "waterfallAnim_color_008.png",
+          "waterfallAnim_color_009.png",
+          "waterfallAnim_color_010.png"
+        ],
+        "animInterval": 60,
+        "frame": "waterfallAnim_color_001.png",
+        "localDy": 0,
+        "scale": 2,
+        "tint": 52224,
+        "z": 0
+      }
+    ],
     "default_base_color_channel": 1,
     "default_detail_color_channel": 1012,
-    "frame": "waterfallAnim_001.png",
-    "glow_frame": "waterfallAnim_glow_001.png",
+    "frame": "none",
+    "glow_frame": "none",
     "gridH": 0.5,
     "gridW": 0.5,
     "spritesheet": "GJ_GameSheet-uhd",
     "type": "deco",
     "z": 9,
     "default_z_layer": 3,
-    "default_z_order": 9,
-    "animFrames": [
-      "waterfallAnim_001.png",
-      "waterfallAnim_002.png",
-      "waterfallAnim_003.png",
-      "waterfallAnim_004.png",
-      "waterfallAnim_005.png",
-      "waterfallAnim_006.png",
-      "waterfallAnim_007.png",
-      "waterfallAnim_008.png",
-      "waterfallAnim_009.png",
-      "waterfallAnim_010.png",
-    ],
-    "animInterval": 60
+    "default_z_order": 9
   },
   "1517": {
     "can_color": true,

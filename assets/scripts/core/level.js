@@ -3562,6 +3562,13 @@ window.LevelObject = class LevelObject {
               : childDef.can_color
           };
            this._applyVisualProps(scene, childSprite, childDef.frame, childObjectData, childVisualDef);
+          const childVisualScale = Number(childDef.scale);
+          if (Number.isFinite(childVisualScale) && childVisualScale > 0 && childVisualScale !== 1) {
+            childSprite.setScale((childSprite.scaleX || 1) * childVisualScale, (childSprite.scaleY || 1) * childVisualScale);
+            for (const key of ["_eeBaseScaleX", "_eeBaseScaleY", "_eeObjScaleX", "_eeObjScaleY"]) {
+              if (childSprite[key] !== undefined) childSprite[key] *= childVisualScale;
+            }
+          }
            childSprite._cantColor = childDef.Cant_Color === true;
           registerAnimatedSprite(childSprite, childDef);
           if (childDef.can_color === true) childSprite._canColor = true;
