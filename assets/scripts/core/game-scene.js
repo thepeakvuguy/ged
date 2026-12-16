@@ -84,17 +84,30 @@ class PracticeMode {
     this.checkpoints = [];
     this.practiceMode = false;
     this.checkpointSprites = [];
+    this._autoDistance = 0;
+    this._autoHistory = [];
   }
   togglePracticeMode() {
     this.practiceMode = !this.practiceMode;
     if (!this.practiceMode) {
       this.clearCheckpoints();
     }
+    this.resetAutoTracking();
     return this.practiceMode;
+  }
+  resetAutoTracking() {
+    this._autoDistance = 0;
+    this._autoHistory = [];
   }
   saveCheckpoint(playerState, playerWorldX, cameraX, scene) {
     if (!this.practiceMode || playerState.isDead) return false;
-    const checkpoint = {
+    const checkpoint = this._buildCheckpointData(playerState, playerWorldX, cameraX, scene);
+    this._pushCheckpoint(checkpoint, scene);
+    this.resetAutoTracking();
+    return true;
+  }
+  _buildCheckpointData(playerState, playerWorldX, cameraX, scene) {
+    return {
       x: playerWorldX,
       y: playerState.y,
       yVelocity: playerState.yVelocity,
@@ -171,17 +184,70 @@ class PracticeMode {
       dualIsJumping: scene._state2?.isJumping,
       timestamp: Date.now()
     };
+  }
+  _pushCheckpoint(checkpoint, scene) {
     this.checkpoints.push(checkpoint);
-    const checkpointSprite = scene.add.image(playerWorldX, b(playerState.y), "GJ_GameSheet02", "checkpoint_01_001.png")
+    const checkpointSprite = scene.add.image(checkpoint.x, b(checkpoint.y), "GJ_GameSheet02", "checkpoint_01_001.png")
       .setOrigin(0.5, 0.5)
       .setScrollFactor(1)
       .setDepth(15)
       .setScale(1.0);
     scene._level.topContainer.add(checkpointSprite);
     this.checkpointSprites.push(checkpointSprite);
-    return true;
+  }
+  _isFlightAutoMode(state) {
+    return !!(state && (state.isFlying || state.isShip || state.isUfo || state.isWave || state.isDart || state.isJetpack || state.isBird));
+  }
+  _isSafeSurface(state) {
+    return !!(state && (state.onGround || state.onCeiling));
+  }
+  updateAutoCheckpoint(playerWorldX, horizontalDelta, scene) {
+    if (!this.practiceMode || window.autoCheckpoints === false) {
+      this._autoHistory = [];
+      return false;
+    }
+    const state = scene && scene._state;
+    if (!state || state.isDead) return false;
+    this._autoDistance += Math.abs(horizontalDelta || 0);
+    const quick = !!window.quickCheckpoints;
+    if (this._isFlightAutoMode(state)) {
+      const snapshot = this._buildCheckpointData(state, playerWorldX, scene._cameraX, scene);
+      this._autoHistory.push(snapshot);
+      const behind = 120;
+      const pruneBefore = playerWorldX - behind - 300;
+      while (this._autoHistory.length > 1 && this._autoHistory[0].x < pruneBefore) {
+        this._autoHistory.shift();
+      }
+      if (this._autoHistory.length > 300) {
+        this._autoHistory.splice(0, this._autoHistory.length - 300);
+      }
+      const spacing = quick ? 210 : 420;
+      if (this._autoDistance < spacing) return false;
+      const targetX = playerWorldX - behind;
+      let chosen = this._autoHistory[0];
+      for (let i = this._autoHistory.length - 1; i >= 0; i--) {
+        if (this._autoHistory[i].x <= targetX) {
+          chosen = this._autoHistory[i];
+          break;
+        }
+      }
+      const lastCheckpoint = this.loadLastCheckpoint();
+      if (!chosen || (lastCheckpoint && chosen.x - lastCheckpoint.x < 30)) return false;
+      this._pushCheckpoint(chosen, scene);
+      this.resetAutoTracking();
+      return true;
+    }
+    this._autoHistory = [];
+    if (!this._isSafeSurface(state)) return false;
+    if (scene._isDual && scene._state2 && !scene._state2.isDead && !this._isSafeSurface(scene._state2)) return false;
+    const spacing = quick ? 210 : 420;
+    if (this._autoDistance < spacing) return false;
+    const lastCheckpoint = this.loadLastCheckpoint();
+    if (lastCheckpoint && playerWorldX - lastCheckpoint.x < 30) return false;
+    return this.saveCheckpoint(state, playerWorldX, scene._cameraX, scene);
   }
   deleteLastCheckpoint() {
+    let deleted = false;
     if (this.checkpoints.length > 0) {
       this.checkpoints.pop();
       if (this.checkpointSprites.length > 0) {
@@ -190,9 +256,10 @@ class PracticeMode {
           lastSprite.destroy();
         }
       }
-      return true;
+      deleted = true;
     }
-    return false;
+    this.resetAutoTracking();
+    return deleted;
   }
   clearCheckpoints() {
     this.checkpoints = [];
@@ -202,6 +269,7 @@ class PracticeMode {
       }
     }
     this.checkpointSprites = [];
+    this.resetAutoTracking();
   }
   loadLastCheckpoint() {
     if (this.checkpoints.length > 0) {
@@ -224,7 +292,7 @@ class MacroBot {
     this.frames = [];
     this.currentFrameState = null;
     this.meta = {
-      author: "Web Dashers",
+      author: "TTG",
       level: "",
       version: 2,
     };
@@ -673,15 +741,15 @@ class GameScene extends UIScene {
     this._player.setBallVisible(false);
     this._createMenuUI();
     this._spaceWasDown = false;
-    this._leftKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.LEFT);
-    this._rightKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.RIGHT);
-    this._aKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.A);
-    this._dKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D);
+    this._leftKey = this.input.keyboard.addKey(TTGEngine.Input.Keyboard.KeyCodes.LEFT);
+    this._rightKey = this.input.keyboard.addKey(TTGEngine.Input.Keyboard.KeyCodes.RIGHT);
+    this._aKey = this.input.keyboard.addKey(TTGEngine.Input.Keyboard.KeyCodes.A);
+    this._dKey = this.input.keyboard.addKey(TTGEngine.Input.Keyboard.KeyCodes.D);
 
     this._startPosIndex = -1;
 
     this._createHUDElements();
-    this._escKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
+    this._escKey = this.input.keyboard.addKey(TTGEngine.Input.Keyboard.KeyCodes.ESC);
     this._escKey.on("down", () => {
       if (this._closeTopOverlay()) return;
       if (this._paused) {
@@ -900,26 +968,6 @@ class GameScene extends UIScene {
     this.game.registry.remove("fadeInFromBlack");
     this.cameras.main.fadeIn(400, 0, 0, 0);
   }
-  if (this._menuActive && !window._newsAutoOpened && !new URLSearchParams(window.location.search).has("id")) {
-    window._newsAutoOpened = true;
-    this._buildNewsPopup();
-    const updateNoticeVersion = (this._newsPages?.[0]?.title || "News").trim();
-    const seenUpdateVersion = localStorage.getItem("gd_yayy_update_notice_version");
-    if (seenUpdateVersion !== updateNoticeVersion) {
-      localStorage.setItem("gd_yayy_update_notice_version", updateNoticeVersion);
-      const updateNotice = this.add.bitmapText(screenWidth / 2, -40, "goldFont", "yayy update", 42)
-         .setOrigin(0.5)
-          .setScrollFactor(0)
-          .setDepth(1100);
-        this.tweens.add({
-          targets: updateNotice,
-          y: screenHeight + 50,
-          duration: 3000,
-          ease: "Linear",
-          onComplete: () => updateNotice.destroy()
-        });
-      }
-    }
   }
   _parseLevelColors(levelId) {
     const LEVEL_COLORS = [
@@ -1131,6 +1179,8 @@ class GameScene extends UIScene {
         cullDistance: window.cullDistance,
         settingInfoText: window.settingInfoText || {},
         enableLDM: window.enableLDM,
+        autoCheckpoints: window.autoCheckpoints !== false,
+        quickCheckpoints: !!window.quickCheckpoints,
     };
     localStorage.setItem("gd_settings", JSON.stringify(settings));
     localStorage.setItem("gd_useDirectInternet", String(!!window.useDirectInternet));
@@ -1168,6 +1218,8 @@ class GameScene extends UIScene {
         enableOrbGuide: false,
         enableMiniIcon: false,
         enableLDM: false,
+        autoCheckpoints: true,
+        quickCheckpoints: false,
         cullDistance: 3
     };
 
@@ -1179,7 +1231,7 @@ class GameScene extends UIScene {
     window.showHitboxes = data.showHitboxes;
     window.startPosSwitcher = data.startPosSwitcher;
     window.smartStartPos = !!data.smartStartPos;
-    window.startPosOpacity = Phaser.Math.Clamp(Number(data.startPosOpacity) || 1, 0.05, 1);
+    window.startPosOpacity = TTGEngine.Math.Clamp(Number(data.startPosOpacity) || 1, 0.05, 1);
     window.progressBar = !!data.progressBar;
     window.showHitboxTrail = data.hitboxTrail;
     if (this._fpsText) this._fpsText.visible = data.showFPS;
@@ -1207,6 +1259,8 @@ class GameScene extends UIScene {
     window.useDirectInternet = !!data.useDirectInternet;
     localStorage.setItem("gd_useDirectInternet", String(!!window.useDirectInternet));
     window.enableLDM = !!data.enableLDM;
+    window.autoCheckpoints = data.autoCheckpoints !== false;
+    window.quickCheckpoints = !!data.quickCheckpoints;
   }
   _loadKeybinds() {
     const defaults = {
@@ -1323,9 +1377,9 @@ class GameScene extends UIScene {
         this._creatorBtn = null;
       });
     }
-    _dismiss(this._robLogo, { y: screenHeight + (this._robLogo ? this._robLogo.height : 0), duration: 300, ease: "Quad.In" }, () => {
-      this._robLogo.destroy();
-      this._robLogo = null;
+    _dismiss(this._ttgLogo, { y: screenHeight + (this._ttgLogo ? this._ttgLogo.height : 0), duration: 300, ease: "Quad.In" }, () => {
+      this._ttgLogo.destroy();
+      this._ttgLogo = null;
     });
     _dismiss(this._copyrightText, { y: 680, duration: 300, ease: "Quad.In" }, () => {
       this._copyrightText.destroy();
@@ -1344,12 +1398,6 @@ class GameScene extends UIScene {
       this._tryMeImg.destroy();
       this._tryMeImg = null;
     });
-    if (this._downloadBtns) {
-      for (const _0xaa3a95 of this._downloadBtns) {
-        _dismiss(_0xaa3a95, { y: screenHeight + _0xaa3a95.height, duration: 300, ease: "Quad.In" }, () => _0xaa3a95.destroy());
-      }
-      this._downloadBtns = null;
-    }
     if (this._socialIcons && this._socialIcons.length > 0) {
       for (const _icon of this._socialIcons) {
         _dismiss(_icon, { y: screenHeight + 64, duration: 300, ease: "Quad.In" }, () => _icon.destroy());
@@ -1885,6 +1933,7 @@ class GameScene extends UIScene {
     this._newBestShown = false;
     this._state.isDead = false;
     this._slideIn = false;
+    this._practicedMode.resetAutoTracking();
     this._playerWorldX = checkpoint.x;
     this._cameraX = checkpoint.cameraX;
     this._cameraY = checkpoint.cameraY;
@@ -2498,7 +2547,7 @@ class GameScene extends UIScene {
     if (this._menuActive) {
       const _anyOverlayOpen = this._iconOverlay || this._creatorOverlay || this._searchOverlay ||
         this._onlineLevelsOverlay || this._settingsLayerOverlay || this._settingsPopup ||
-        this._infoPopup || this._newgroundsPopup || this._newsPopup || this._dailyLevelPopup || this._weeklyLevelPopup || this._eventLevelPopup || this._statsLayerOverlay || this._updateLogPopup;
+        this._infoPopup || this._newgroundsPopup || this._dailyLevelPopup || this._weeklyLevelPopup || this._eventLevelPopup || this._statsLayerOverlay || this._updateLogPopup;
       if (!_anyOverlayOpen && window.kbIsDown("jump") && !this._spaceWasDown) {
         if (this._creatorMenuOpen) return;
         this._spaceWasDown = true;
@@ -2561,8 +2610,8 @@ class GameScene extends UIScene {
       if (this._menuRainbowTime === undefined) this._menuRainbowTime = 0;
       this._menuRainbowTime += deltaTime / 1000;
       const _rainbowHue = (this._menuRainbowTime * 15) % 360;
-      const _rainbowHex = Phaser.Display.Color.HSVToRGB(_rainbowHue / 360, 0.85, 1.0).color;
-      const _groundHex = Phaser.Display.Color.HSVToRGB(_rainbowHue / 360, 0.85, 1.0).color;
+      const _rainbowHex = TTGEngine.Display.Color.HSVToRGB(_rainbowHue / 360, 0.85, 1.0).color;
+      const _groundHex = TTGEngine.Display.Color.HSVToRGB(_rainbowHue / 360, 0.85, 1.0).color;
       this._bg.setTint(_rainbowHex);
       this._level.setGroundColor(_groundHex);
       this._level.setGround2Color?.(_groundHex);
@@ -3137,6 +3186,9 @@ class GameScene extends UIScene {
         this._level.checkEnterEffectTriggers(playerX);
         this._level.checkTimeWarpTriggers(playerX, this._state.y, this._isDual && !this._state2.isDead ? this._state2.y : null);
         this._level.applyShakeToOffsets?.(this.time.now);
+      }
+      if (this._practicedMode.practiceMode && !this._state.isDead) {
+        this._practicedMode.updateAutoCheckpoint(this._playerWorldX, horizontalDelta, this);
       }
     }
     this._state.lastY = initialY;
