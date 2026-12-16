@@ -340,11 +340,9 @@ class BootScene extends TTGEngine.Scene {
       }
       const msg = LOADING_MESSAGES[Math.floor(Math.random() * LOADING_MESSAGES.length)];
       this.add.bitmapText(cx, cy + 187, "goldFont", msg, 30).setOrigin(0.5);
-      const ttgTopLogo = this.add.bitmapText(cx, cy - 120, "goldFont", "TTG", 80).setOrigin(0.5);
       const gjLogo = this.add.image(cx, cy, "GJ_WebSheet", "GJ_logo_001.png").setOrigin(0.5).setScale(1.1);
       window.createTTGDevLogoTexture(this);
       const Logo = this.add.image(W - 123, 610, "TTGDevLogo").setScale(0.115);
-      this.children.bringToTop(ttgTopLogo);
       this.children.bringToTop(gjLogo);
       this.children.bringToTop(Logo);
       this.load.atlas("GJ_GameSheet", "assets/ui-graphics/sheets/GJ_GameSheet.png", "assets/ui-graphics/sheets/GJ_GameSheet.json");

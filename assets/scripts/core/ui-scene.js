@@ -122,7 +122,7 @@ class UIScene extends TTGEngine.Scene {
  }
   _createMenuUI() {
     this._logo = this.add.image(0, 100, "GJ_WebSheet", "GJ_logo_001.png").setScrollFactor(0).setDepth(30).setScale(1.2);
-    this._ttgLogo = this.add.bitmapText(110, 595, "goldFont", "TTG", 56).setOrigin(0.5, 0.5).setScrollFactor(0).setDepth(30);
+    this._ttgLogo = this.add.image(110, 585, "GJ_WebSheet", "GJ_logo_001.png").setOrigin(0.5, 0.5).setScrollFactor(0).setDepth(30).setScale(0.42);
     const _socialIconDefs = [
       {frame: "", url: "", angle: 0, row: 0, col: 0 },
       {frame: "", url: "", angle: 0, row: 0, col: 1 },
