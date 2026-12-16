@@ -73,8 +73,9 @@ class LevelEditor {
     this._level.topContainer.x = -this._cameraX;
     this._level.topContainer.y = -this._cameraY;
 
-    this._bg.tilePositionX = this._cameraX * 0.1;
-    this._bg.tilePositionY = this._bgInitY + this._cameraY * 0.1;
+    const bgScale = this._bgTileScale || 1;
+    this._bg.tilePositionX = this._cameraX * 0.1 / bgScale;
+    this._bg.tilePositionY = this._bgInitY + this._cameraY * 0.1 / bgScale;
   }
 
 
@@ -523,9 +524,10 @@ class LevelEditor {
 
 
   _updateEditorPlaytestBackground() {
-    this._bg.tilePositionX += (this._cameraX - this._prevCameraX) * this._bgSpeedX;
+    const bgScale = this._bgTileScale || 1;
+    this._bg.tilePositionX += (this._cameraX - this._prevCameraX) * this._bgSpeedX / bgScale;
     this._prevCameraX = this._cameraX;
-    this._bg.tilePositionY = this._bgInitY + this._cameraY * this._bgSpeedY;
+    this._bg.tilePositionY = this._bgInitY + this._cameraY * this._bgSpeedY / bgScale;
   }
 
 
@@ -546,8 +548,9 @@ class LevelEditor {
     this._level.container.y = -this._cameraY;
 
     this._cameraXRef._v = this._cameraX;
-    this._bg.tilePositionX = this._cameraX * 0.1;
-    this._bg.tilePositionY = this._bgInitY + this._cameraY * 0.1;
+    const bgScale = this._bgTileScale || 1;
+    this._bg.tilePositionX = this._cameraX * 0.1 / bgScale;
+    this._bg.tilePositionY = this._bgInitY + this._cameraY * 0.1 / bgScale;
     this._updateEditorGrid();
     this._updateEditorTimeline();
   }
@@ -3566,11 +3569,17 @@ class LevelEditor {
         const bgKey = "game_bg_" + getBackgroundTextureIndex(numericValue);
 
         if (this._bg && this.textures.exists(bgKey)) {
-            this._bg.setTexture(bgKey);
-            const newBgH = this.textures.get(bgKey).source?.[0]?.height;
-
-            if (newBgH) {
-                this._bgInitY = newBgH - screenHeight - o + levelBgOffset;
+            if (typeof this._applyMirroredBackgroundTexture === "function") {
+                this._applyMirroredBackgroundTexture(bgKey);
+            } else {
+                this._bg.setTexture(bgKey);
+                const newBgH = this.textures.get(bgKey).source?.[0]?.height;
+                const bgScale = screenWidth > 0 ? screenWidth / 960 : 1;
+                this._bgTileScale = bgScale;
+                this._bg.setTileScale(bgScale, bgScale);
+                if (newBgH) {
+                    this._bgInitY = newBgH - screenHeight / bgScale;
+                }
             }
         }
     } else if (key === "kA7") {

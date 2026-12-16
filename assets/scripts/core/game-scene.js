@@ -2235,17 +2235,21 @@ class GameScene extends UIScene {
     const sourceHeight = source?.height || source?.image?.height || source?.image?.naturalHeight || 0;
     const mirroredKey = this._createMirroredBackgroundTexture(textureKey);
     this._bg.setTexture(mirroredKey);
-    this._bgInitY = sourceHeight > 0 ? sourceHeight - screenHeight - o + levelBgOffset : 0;
+    const bgScale = screenWidth > 0 ? screenWidth / 960 : 1;
+    this._bgTileScale = bgScale;
+    this._bg.setTileScale(bgScale, bgScale);
+    this._bgInitY = sourceHeight > 0 ? sourceHeight - screenHeight / bgScale : 0;
     this._bgMirrorTileHeight = sourceHeight > 0 ? sourceHeight * 2 : 0;
   }
 
   _updateBackground() {
     const mirrorDeltaX = this._cameraX - this._prevCameraX;
     const mirrorP = this._mirrorProgress();
-    this._bg.tilePositionX += mirrorDeltaX * this._bgSpeedX * (1 - 2 * mirrorP);
+    const bgScale = this._bgTileScale || 1;
+    this._bg.tilePositionX += mirrorDeltaX * this._bgSpeedX * (1 - 2 * mirrorP) / bgScale;
     if (mirrorP > 0 && mirrorDeltaX) this._level.shiftGroundTiles(2 * mirrorP * mirrorDeltaX);
     this._prevCameraX = this._cameraX;
-    let tileY = this._bgInitY - this._cameraY * this._bgSpeedY;
+    let tileY = this._bgInitY - (this._cameraY * this._bgSpeedY) / bgScale;
     if (this._bgMirrorTileHeight > 0) {
       tileY = ((tileY % this._bgMirrorTileHeight) + this._bgMirrorTileHeight) % this._bgMirrorTileHeight;
     }
