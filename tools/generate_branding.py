@@ -141,11 +141,9 @@ def patch_atlases():
     wf = load_frames(web_json)
     web_png = os.path.join(sheets, "GJ_WebSheet.png")
     im = Image.open(web_png).convert("RGBA")
-    logo = im.size  # keep reference
     f = wf["GJ_logo_001.png"]
     logo_art = render_wordmark("TTG DASH", f["frame"]["w"], f["frame"]["h"], margin_x=4, margin_y=2)
     paste_frame(im, f, logo_art)
-    logo_art.save("/tmp/new_logo_atlas.png")
     f = wf["TTGLogoBig_001.png"]
     paste_frame(im, f, render_wordmark("TTG DASH", f["frame"]["w"], f["frame"]["h"], margin_x=4, margin_y=4))
     for name in ("downloadApple_001.png", "downloadGoogle_001.png", "downloadSteam_001.png"):

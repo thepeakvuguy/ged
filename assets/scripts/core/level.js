@@ -1358,6 +1358,7 @@ window.LevelObject = class LevelObject {
       if (trigger.x <= targetX) {
         colorManager.triggerColor(trigger.index, trigger.color, 0, trigger.copy, trigger.opacity);
         this.setChannelBlending(trigger.index, !!trigger.blending);
+        if (trigger.tintGround) colorManager.triggerColor(gs, trigger.color, 0, trigger.copy);
       } else {
         break;
       }
@@ -5767,6 +5768,7 @@ window.LevelObject = class LevelObject {
     for (const trig of spawnMatches(this._colorTriggers)) {
       if (colorManager && typeof colorManager.triggerColor === "function") {
         colorManager.triggerColor(trig.index, trig.color, trig.duration, trig.copy, trig.opacity);
+        if (trig.tintGround) colorManager.triggerColor(gs, trig.color, trig.duration, trig.copy);
       }
       this.setChannelBlending(trig.index, !!trig.blending);
     }

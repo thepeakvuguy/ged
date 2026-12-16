@@ -122,7 +122,7 @@ class UIScene extends TTGEngine.Scene {
  }
   _createMenuUI() {
     this._logo = this.add.image(0, 100, "GJ_WebSheet", "GJ_logo_001.png").setScrollFactor(0).setDepth(30).setScale(1.2);
-    this._ttgLogo = this.add.image(110, 585, "GJ_WebSheet", "GJ_logo_001.png").setOrigin(0.5, 0.5).setScrollFactor(0).setDepth(30).setScale(0.42);
+    this._ttgLogo = this.add.image(196, 585, "GJ_WebSheet", "GJ_logo_001.png").setOrigin(0.5, 0.5).setScrollFactor(0).setDepth(30).setScale(0.42);
     const _socialIconDefs = [
       {frame: "", url: "", angle: 0, row: 0, col: 0 },
       {frame: "", url: "", angle: 0, row: 0, col: 1 },
@@ -7479,7 +7479,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       this._creatorBtn.y = 320;
     }
     if (this._ttgLogo) {
-      this._ttgLogo.x = 110;
+      this._ttgLogo.x = 196;
       this._ttgLogo.y = 585;
     }
     if (this._socialIcons && this._socialIcons.length > 0) {
