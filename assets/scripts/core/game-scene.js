@@ -2253,6 +2253,97 @@ class GameScene extends UIScene {
     this._deltaBuffer = _0x578d1b - _0xd8019e;
     return _0xd8019e * 60;
   }
+  _set480pQuality(low) {
+    const game = this.game;
+    const canvas = game && game.canvas;
+    if (!canvas) return;
+    if (!this._autoQualityBaseW || !this._autoQualityBaseH) {
+      this._autoQualityBaseW = canvas.width;
+      this._autoQualityBaseH = canvas.height;
+    }
+    const baseW = this._autoQualityBaseW;
+    const baseH = this._autoQualityBaseH;
+    if (!(baseW > 0 && baseH > 0)) return;
+    const targetH = low ? 480 : baseH;
+    const targetW = low ? Math.max(2, Math.round(baseW * 480 / baseH)) : baseW;
+    this._lowFps480pActive = !!low;
+    window._lowFps480pActive = !!low;
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+    const renderer = game.renderer;
+    if (renderer && (renderer.width !== targetW || renderer.height !== targetH)) {
+      try {
+        if (typeof renderer.resize === "function") renderer.resize(targetW, targetH);
+      } catch (e) {}
+    }
+  }
+  _restoreAutoRenderQuality() {
+    this._fpsProbeLast = undefined;
+    this._fpsProbeAccum = 0;
+    this._fpsProbeFrames = 0;
+    this._lowFpsStreak = 0;
+    this._highFpsStreak = 0;
+    if (this._lowFps480pActive || window._lowFps480pActive) this._set480pQuality(false);
+  }
+  _updateAutoRenderQuality() {
+    if (!this._autoQualityHooked) {
+      this._autoQualityHooked = true;
+      this.events.once("shutdown", () => this._restoreAutoRenderQuality());
+      this.events.once("destroy", () => this._restoreAutoRenderQuality());
+    }
+    const game = this.game;
+    const canvas = game && game.canvas;
+    if (!canvas) return;
+    if (!this._autoQualityBaseW || !this._autoQualityBaseH) {
+      this._autoQualityBaseW = canvas.width;
+      this._autoQualityBaseH = canvas.height;
+      if (this._autoQualityBaseW < 100 || this._autoQualityBaseH < 100) return;
+    }
+    const now = typeof performance !== "undefined" && performance.now ? performance.now() : Date.now();
+    if (this._fpsProbeLast === undefined) {
+      this._fpsProbeLast = now;
+      this._fpsProbeAccum = 0;
+      this._fpsProbeFrames = 0;
+      return;
+    }
+    const elapsed = now - this._fpsProbeLast;
+    this._fpsProbeLast = now;
+    if (elapsed <= 0) return;
+    if (elapsed > 1000) {
+      this._fpsProbeAccum = 0;
+      this._fpsProbeFrames = 0;
+      return;
+    }
+    this._fpsProbeAccum += elapsed;
+    this._fpsProbeFrames++;
+    if (this._fpsProbeAccum < 1000) return;
+    const fps = this._fpsProbeFrames * 1000 / this._fpsProbeAccum;
+    this._fpsProbeAccum = 0;
+    this._fpsProbeFrames = 0;
+    if (this._lowFps480pActive) {
+      const lowW = Math.max(2, Math.round(this._autoQualityBaseW * 480 / this._autoQualityBaseH));
+      if (canvas.width !== lowW || canvas.height !== 480) this._set480pQuality(true);
+      if (fps >= 12) {
+        this._highFpsStreak = (this._highFpsStreak || 0) + 1;
+        if (this._highFpsStreak >= 2) {
+          this._set480pQuality(false);
+          this._highFpsStreak = 0;
+        }
+      } else {
+        this._highFpsStreak = 0;
+      }
+    } else if (fps < 10) {
+      this._lowFpsStreak = (this._lowFpsStreak || 0) + 1;
+      if (this._lowFpsStreak >= 2) {
+        this._set480pQuality(true);
+        this._lowFpsStreak = 0;
+      }
+    } else {
+      this._lowFpsStreak = 0;
+    }
+  }
   update(_0x54fa47, deltaTime) {
     this._restoreMirrorTransforms();
     if (this._pauseBtn && window.hidePauseBtn) {
@@ -3088,6 +3179,7 @@ class GameScene extends UIScene {
     this._level.setGround2Color?.(this._colorManager.getHex(1009));
     this._level.updateObjectDebugIds();
     this._level.applyEnterEffects(this._cameraX);
+    this._updateAutoRenderQuality();
     window.BeastAnim.update(this, deltaTime);
     this._glitterCenterX = this._cameraX + screenWidth / 2;
     this._glitterCenterY = T - this._cameraY;
