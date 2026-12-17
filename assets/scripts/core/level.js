@@ -2171,38 +2171,18 @@ window.LevelObject = class LevelObject {
     }
     const textureInfo = getAtlasFrame(scene, frameName);
     const pixelSheetScale = textureInfo?.atlas === "PixelSheet_01-hd" ? 0.5 : 1;
-    let {
-      dx: offsetX,
-      dy: offsetY
-    } = function (scene, frameName) {
-      if (!textureInfo) {
-        return {
-          dx: 0,
-          dy: 0
-        };
-      }
-      let frame = scene.textures.get(textureInfo.atlas).get(textureInfo.frame);
-      if (!frame) {
-        return {
-          dx: 0,
-          dy: 0
-        };
-      }
-      let customData = frame.customData || {};
-      if (customData.gjSpriteOffset) {
-        return {
-          dx: customData.gjSpriteOffset.x || 0,
-          dy: -(customData.gjSpriteOffset.y || 0)
-        };
-      }
-      // Trimmed frames are already drawn at their spriteSourceSize offset inside
-      // the source rect (the sprite origin uses realWidth/realHeight), so adding
-      // the trim offset here would shift them twice.
-      return {
-        dx: 0,
-        dy: 0
-      };
-    }(scene, frameName);
+    let offsetX = 0;
+    let offsetY = 0;
+    // Trimmed frames are already drawn at their spriteSourceSize offset inside
+    // the source rect (the sprite origin uses realWidth/realHeight), so no trim
+    // offset is added here. Only frames with an explicit gjSpriteOffset move.
+    const customData = textureInfo
+      ? (scene.textures.get(textureInfo.atlas).get(textureInfo.frame)?.customData || {})
+      : {};
+    if (customData.gjSpriteOffset) {
+      offsetX = customData.gjSpriteOffset.x || 0;
+      offsetY = -(customData.gjSpriteOffset.y || 0);
+    }
     const lineFrameKey = frameName.replace(/(_glow)?_001\.png$/, "");
     if (PERSP_LINE_FRAME_OFFSET_Y[lineFrameKey] !== undefined) {
       offsetY = PERSP_LINE_FRAME_OFFSET_Y[lineFrameKey];
