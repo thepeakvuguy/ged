@@ -1705,6 +1705,7 @@ class GameScene extends UIScene {
     this._physicsFrame = 0;
     this._pendingMusicOffset = null;
     this._mirrorAnimating = false;
+    this._resetRenderQuality();
   }
   _restartLevel() {
     this._attempts++;
@@ -1933,6 +1934,7 @@ class GameScene extends UIScene {
     this._newBestShown = false;
     this._state.isDead = false;
     this._slideIn = false;
+    this._resetRenderQuality();
     this._practicedMode.resetAutoTracking();
     this._playerWorldX = checkpoint.x;
     this._cameraX = checkpoint.cameraX;
@@ -2336,8 +2338,27 @@ class GameScene extends UIScene {
     if (renderer && typeof renderer.resize === "function" && (renderer.width !== size.w || renderer.height !== size.h)) {
       renderer.resize(size.w, size.h);
     }
+    // The camera always renders the full game view (baseW x baseH). In 480p mode
+    // the canvas is smaller, so keep the projection at the full game size. Then
+    // the whole view is scaled into the smaller canvas instead of being cropped
+    // (the crop made everything look zoomed in after a death).
+    if (renderer && typeof renderer.setProjectionMatrix === "function") {
+      const baseW = this._autoQualityBaseW;
+      const baseH = this._autoQualityBaseH;
+      if (baseW > 0 && baseH > 0 && (renderer.projectionWidth !== baseW || renderer.projectionHeight !== baseH)) {
+        renderer.setProjectionMatrix(baseW, baseH);
+      }
+    }
     this._lowFps480pActive = !!low;
     window._lowFps480pActive = !!low;
+  }
+  _resetRenderQuality() {
+    this._fpsProbeLast = undefined;
+    this._fpsProbeAccum = 0;
+    this._fpsProbeFrames = 0;
+    this._lowFpsStreak = 0;
+    this._highFpsStreak = 0;
+    if (this._lowFps480pActive || window._lowFps480pActive) this._applyRenderQuality(false);
   }
   _restoreAutoRenderQuality() {
     this._fpsProbeLast = undefined;
