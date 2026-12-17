@@ -3388,14 +3388,22 @@ window.LevelObject = class LevelObject {
 
       registerAnimatedSprite(sprite, objectDef);
 
-      // Flat white line ("xstep") along the outer top edge of black spiky platforms,
-      // drawn in front so it stays visible on black.
+      // Blast Processing (level 17) fixes: ids 61/243/244 (pit_04 bumps) and 368 (pit_04_low)
+      // are the black spiky platforms; block003 part04 tiles (642) have transparent cell centres.
       const _spikyId = parseInt(levelObj.id, 10);
-      if ((_spikyId === 61 || _spikyId === 368) && frameName) {
+      const _isBlastProcessing = !!(window.currentlevel && (window.currentlevel[0] === "blast_processing" || window.currentlevel[2] === "level_17"));
+
+      // Flat white line ("xstep") along the outer edge of each black spiky platform,
+      // drawn in front so it stays visible on black. The art edge comes from the frame trim.
+      if (_isBlastProcessing && (_spikyId === 61 || _spikyId === 243 || _spikyId === 244 || _spikyId === 368) && frameName) {
+        const _fr = sprite.frame || {};
         const _platH = Math.max(1, sprite.displayHeight || 35);
+        const _artH = Number(_fr.h ?? _fr.height) || 0;
+        const _trimTop = Number(_fr.y) || 0;
+        const _artOff = _trimTop > 0 && _artH > 0 ? _trimTop * (_platH / (_trimTop + _artH)) : 0;
         const _rotDeg = ((Number(levelObj.rot) || 0) % 360 + 360) % 360;
         const _flipped = !!(levelObj.flipY || Math.abs(_rotDeg - 180) < 1);
-        const _lineY = _flipped ? baseY + _platH / 2 - 1.5 : baseY - _platH / 2 + 1.5;
+        const _lineY = _flipped ? baseY + _platH / 2 - _artOff - 1.5 : baseY - _platH / 2 + _artOff + 1.5;
         const _lineSpr = addImageToScene(scene, spriteWorldX, _lineY, "blockOutline_02_001.png");
         if (_lineSpr) {
           _lineSpr.setTint(0xffffff);
@@ -3404,16 +3412,14 @@ window.LevelObject = class LevelObject {
           _lineSpr._eeBaseY = _lineY;
           _lineSpr._eeZDepth = objZDepth + 0.05;
           _lineSpr._eeOrigAlpha = 1;
-          _lineSpr._eeDontFade = true;
-          this._addVisualSprite(_lineSpr, { z: 6 });
+          this._addVisualSprite(_lineSpr, null);
           this._addToSection(_lineSpr);
-          registerObjectSprite(_lineSpr);
         }
       }
 
-      // Block003 part04 tiles have transparent cell centres: put a dark backing
-      // behind them so the cells show dark brown instead of the background colour.
-      if (_spikyId === 642) {
+      // Dark backing behind block003 part04 tiles so the cells show dark brown
+      // instead of the background colour showing through the transparent centres.
+      if (_isBlastProcessing && _spikyId === 642) {
         const _bk = addImageToScene(scene, spriteWorldX, baseY, "whiteSquare60_001.png");
         if (_bk) {
           _bk.setTint(0x000000);
@@ -3422,8 +3428,7 @@ window.LevelObject = class LevelObject {
           _bk._eeBaseY = baseY;
           _bk._eeZDepth = objZDepth - 0.02;
           _bk._eeOrigAlpha = 0.8;
-          _bk._eeDontFade = true;
-          this._addVisualSprite(_bk, { z: 1 });
+          this._addVisualSprite(_bk, null);
           this._addToSection(_bk);
         }
       }
@@ -7590,28 +7595,6 @@ window.LevelObject = class LevelObject {
 
   applyEnterEffects(_0x2f36ed) {
     this._updateInvisibleBlockOpacity();
-    if (!this._enterEffectTriggers || this._enterEffectTriggers.length === 0) {
-      for (let s = 0; s < this._sections.length; s++) {
-        const sec = this._sections[s];
-        if (!sec) continue;
-        for (let j = 0; j < sec.length; j++) {
-          const spr = sec[j];
-          if (!spr || !spr._eeActive) continue;
-          spr._eeActive = false;
-          if (spr._beastManaged) {
-            spr._eeEffectOffsetX = 0;
-            spr._eeEffectOffsetY = 0;
-            spr._eeEffectScale = 1;
-          } else {
-            spr.y = spr._eeBaseY + (spr._eeVisOffY || 0);
-            spr.x = spr._eeWorldX + (spr._eeVisOffX || 0);
-            if (!spr._eeAudioScale && spr._eeEffectMult !== 1) this._setEffectScale(spr, 1);
-          }
-          spr.setAlpha(this._getGroupOpacityForSprite(spr));
-        }
-      }
-      return;
-    }
     const _0x221c93 = 400;
     const _0xa24372 = 140;
     const _0x5e9f2a = 200;
@@ -7653,8 +7636,10 @@ window.LevelObject = class LevelObject {
         }
         const _0xeded99 = effectSprite._eeWorldX;
         const _0x1b2883 = _0xeded99 > _0x49c6d8;
+        const _eeSideEffect = _0x1b2883 ? this._activeEnterEffect : this._activeExitEffect;
         let _0x289aa2;
-        _0x289aa2 = _0x1b2883 ? Math.max(0, Math.min(1, (_0x548004 - _0xeded99) / _0xa24372)) : Math.max(0, Math.min(1, (_0xeded99 - _0x29a51b) / _0xa24372));
+        // No enter/exit effect set (0) means objects do not fade or move at the screen edges.
+        _0x289aa2 = _eeSideEffect ? (_0x1b2883 ? Math.max(0, Math.min(1, (_0x548004 - _0xeded99) / _0xa24372)) : Math.max(0, Math.min(1, (_0xeded99 - _0x29a51b) / _0xa24372))) : 1;
         const _eeFadeK = effectSprite._eeDontFade ? 1 : _0x289aa2;
         const _eeEnterK = effectSprite._eeDontEnter ? 1 : _0x289aa2;
         if (_eeFadeK >= 1 && _eeEnterK >= 1) {
@@ -7676,7 +7661,7 @@ window.LevelObject = class LevelObject {
           continue;
         }
         effectSprite._eeActive = true;
-        const _0x453353 = _0x1b2883 ? this._activeEnterEffect : this._activeExitEffect;
+        const _0x453353 = _eeSideEffect;
         const _0x20804e = 1 - _eeEnterK;
         const visOffX = effectSprite._eeVisOffX || 0;
         const visOffY = effectSprite._eeVisOffY || 0;
