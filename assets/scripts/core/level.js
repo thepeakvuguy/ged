@@ -252,7 +252,6 @@ function getGroundTextureId(groundSetting) {
 }
  
 const PERSP_LINE_FRAME_OFFSET_Y = { block008_topcolor_15: -9.5 };
-const PERSP_LINE_OBJECT_OFFSET_Y = { 507: 0, 508: 0 };
 function hasInvisibleObjectVisual(objectDef) {
   if (!objectDef) return false;
   const hasInvisibleFrame = frame => typeof frame === "string"
@@ -2196,29 +2195,17 @@ window.LevelObject = class LevelObject {
           dy: -(customData.gjSpriteOffset.y || 0)
         };
       }
-      let realWidth = frame.realWidth;
-      let realHeight = frame.realHeight;
-      let frameWidth = frame.width;
-      let frameHeight = frame.height;
-      let sourceX = 0;
-      let sourceY = 0;
-      if (customData.spriteSourceSize) {
-        sourceX = customData.spriteSourceSize.x || 0;
-        sourceY = customData.spriteSourceSize.y || 0;
-      }
+      // Trimmed frames are already drawn at their spriteSourceSize offset inside
+      // the source rect (the sprite origin uses realWidth/realHeight), so adding
+      // the trim offset here would shift them twice.
       return {
-        dx: realWidth / 2 - (sourceX + frameWidth / 2),
-        dy: realHeight / 2 - (sourceY + frameHeight / 2)
+        dx: 0,
+        dy: 0
       };
     }(scene, frameName);
     const lineFrameKey = frameName.replace(/(_glow)?_001\.png$/, "");
-    let isPerspLine = false;
     if (PERSP_LINE_FRAME_OFFSET_Y[lineFrameKey] !== undefined) {
       offsetY = PERSP_LINE_FRAME_OFFSET_Y[lineFrameKey];
-      isPerspLine = true;
-    } else if ((frameName === "persp_outline_03_001.png" || frameName === "persp_outline_02_001.png") && PERSP_LINE_OBJECT_OFFSET_Y[objectData.id] !== undefined) {
-      offsetY = PERSP_LINE_OBJECT_OFFSET_Y[objectData.id];
-      isPerspLine = true;
     }
     if (objectData.flipX) {
       sprite.setFlipX(true);
@@ -2240,10 +2227,8 @@ window.LevelObject = class LevelObject {
       offsetX = placed.x;
       offsetY = placed.y;
     }
-    if (isPerspLine) {
-      sprite._eeVisOffX = offsetX;
-      sprite._eeVisOffY = offsetY;
-    }
+    sprite._eeVisOffX = offsetX;
+    sprite._eeVisOffY = offsetY;
     sprite.x += offsetX;
     sprite.y += offsetY;
     applyGDObjectTransform(sprite, totalRotation, objectScale.x, objectScale.y, objectWarp);
@@ -3387,51 +3372,6 @@ window.LevelObject = class LevelObject {
       }
 
       registerAnimatedSprite(sprite, objectDef);
-
-      // Blast Processing (level 17) fixes: ids 61/243/244 (pit_04 bumps) and 368 (pit_04_low)
-      // are the black spiky platforms; block003 part04 tiles (642) have transparent cell centres.
-      const _spikyId = parseInt(levelObj.id, 10);
-      const _isBlastProcessing = !!(window.currentlevel && (window.currentlevel[0] === "blast_processing" || window.currentlevel[2] === "level_17"));
-
-      // Flat white line ("xstep") along the outer edge of each black spiky platform,
-      // drawn in front so it stays visible on black. The art edge comes from the frame trim.
-      if (_isBlastProcessing && (_spikyId === 61 || _spikyId === 243 || _spikyId === 244 || _spikyId === 368) && frameName) {
-        const _fr = sprite.frame || {};
-        const _platH = Math.max(1, sprite.displayHeight || 35);
-        const _artH = Number(_fr.h ?? _fr.height) || 0;
-        const _trimTop = Number(_fr.y) || 0;
-        const _artOff = _trimTop > 0 && _artH > 0 ? _trimTop * (_platH / (_trimTop + _artH)) : 0;
-        const _rotDeg = ((Number(levelObj.rot) || 0) % 360 + 360) % 360;
-        const _flipped = !!(levelObj.flipY || Math.abs(_rotDeg - 180) < 1);
-        const _lineY = _flipped ? baseY + _platH / 2 - _artOff - 1.5 : baseY - _platH / 2 + _artOff + 1.5;
-        const _lineSpr = addImageToScene(scene, spriteWorldX, _lineY, "blockOutline_02_001.png");
-        if (_lineSpr) {
-          _lineSpr.setTint(0xffffff);
-          _lineSpr.setAlpha(1);
-          _lineSpr._eeWorldX = worldX;
-          _lineSpr._eeBaseY = _lineY;
-          _lineSpr._eeZDepth = objZDepth + 0.05;
-          _lineSpr._eeOrigAlpha = 1;
-          this._addVisualSprite(_lineSpr, null);
-          this._addToSection(_lineSpr);
-        }
-      }
-
-      // Dark backing behind block003 part04 tiles so the cells show dark brown
-      // instead of the background colour showing through the transparent centres.
-      if (_isBlastProcessing && _spikyId === 642) {
-        const _bk = addImageToScene(scene, spriteWorldX, baseY, "whiteSquare60_001.png");
-        if (_bk) {
-          _bk.setTint(0x000000);
-          _bk.setAlpha(0.8);
-          _bk._eeWorldX = worldX;
-          _bk._eeBaseY = baseY;
-          _bk._eeZDepth = objZDepth - 0.02;
-          _bk._eeOrigAlpha = 0.8;
-          this._addVisualSprite(_bk, null);
-          this._addToSection(_bk);
-        }
-      }
 
       if (objectDef && objectDef.type === padType) {
         if (this.objects && this.objects.length) {
