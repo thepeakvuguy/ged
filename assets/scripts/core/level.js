@@ -3657,7 +3657,8 @@ window.LevelObject = class LevelObject {
             childSprite._Rodobjectid = objectId;
           }
           const childZ = childDef.z !== undefined ? childDef.z : -1;
-          if (childZ < 0) {
+          const outlineOnTop = childDef.frame === "blockOutline_14_001.png" && childDef.Cant_Color === true;
+          if (childZ < 0 && !outlineOnTop) {
             childSprite._eeLayer = 1;
             childSprite._eeBehindParent = true;
             if (childVisualSource.blend === "additive") {
@@ -3670,7 +3671,7 @@ window.LevelObject = class LevelObject {
           childSprite._eeWorldX = childWorldX;
           childSprite._eeBaseY = childBaseY;
           const guidelayer = childDef.portalGuide ? 0 : ((childDef.z !== undefined ? childDef.z : -1));
-          childSprite._eeZDepth = objZDepth + Math.max(-10, Math.min(10, guidelayer)) * 0.0008;
+          childSprite._eeZDepth = outlineOnTop ? objZDepth + 0.005 : objZDepth + Math.max(-10, Math.min(10, guidelayer)) * 0.0008;
           childSprite._eeOrigAlpha = objectDef?.alpha ?? 1;
           if (childSprite._eeOrigAlpha !== 1) childSprite.setAlpha(childSprite._eeOrigAlpha);
           if (isSawObjectId) {
