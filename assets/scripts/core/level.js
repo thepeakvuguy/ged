@@ -3388,6 +3388,46 @@ window.LevelObject = class LevelObject {
 
       registerAnimatedSprite(sprite, objectDef);
 
+      // Flat white line ("xstep") along the outer top edge of black spiky platforms,
+      // drawn in front so it stays visible on black.
+      const _spikyId = parseInt(levelObj.id, 10);
+      if ((_spikyId === 61 || _spikyId === 368) && frameName) {
+        const _platH = Math.max(1, sprite.displayHeight || 35);
+        const _rotDeg = ((Number(levelObj.rot) || 0) % 360 + 360) % 360;
+        const _flipped = !!(levelObj.flipY || Math.abs(_rotDeg - 180) < 1);
+        const _lineY = _flipped ? baseY + _platH / 2 - 1.5 : baseY - _platH / 2 + 1.5;
+        const _lineSpr = addImageToScene(scene, spriteWorldX, _lineY, "blockOutline_02_001.png");
+        if (_lineSpr) {
+          _lineSpr.setTint(0xffffff);
+          _lineSpr.setAlpha(1);
+          _lineSpr._eeWorldX = worldX;
+          _lineSpr._eeBaseY = _lineY;
+          _lineSpr._eeZDepth = objZDepth + 0.05;
+          _lineSpr._eeOrigAlpha = 1;
+          _lineSpr._eeDontFade = true;
+          this._addVisualSprite(_lineSpr, { z: 6 });
+          this._addToSection(_lineSpr);
+          registerObjectSprite(_lineSpr);
+        }
+      }
+
+      // Block003 part04 tiles have transparent cell centres: put a dark backing
+      // behind them so the cells show dark brown instead of the background colour.
+      if (_spikyId === 642) {
+        const _bk = addImageToScene(scene, spriteWorldX, baseY, "whiteSquare60_001.png");
+        if (_bk) {
+          _bk.setTint(0x000000);
+          _bk.setAlpha(0.8);
+          _bk._eeWorldX = worldX;
+          _bk._eeBaseY = baseY;
+          _bk._eeZDepth = objZDepth - 0.02;
+          _bk._eeOrigAlpha = 0.8;
+          _bk._eeDontFade = true;
+          this._addVisualSprite(_bk, { z: 1 });
+          this._addToSection(_bk);
+        }
+      }
+
       if (objectDef && objectDef.type === padType) {
         if (this.objects && this.objects.length) {
           const lastCollider = this.objects[this.objects.length - 1];
@@ -7550,6 +7590,28 @@ window.LevelObject = class LevelObject {
 
   applyEnterEffects(_0x2f36ed) {
     this._updateInvisibleBlockOpacity();
+    if (!this._enterEffectTriggers || this._enterEffectTriggers.length === 0) {
+      for (let s = 0; s < this._sections.length; s++) {
+        const sec = this._sections[s];
+        if (!sec) continue;
+        for (let j = 0; j < sec.length; j++) {
+          const spr = sec[j];
+          if (!spr || !spr._eeActive) continue;
+          spr._eeActive = false;
+          if (spr._beastManaged) {
+            spr._eeEffectOffsetX = 0;
+            spr._eeEffectOffsetY = 0;
+            spr._eeEffectScale = 1;
+          } else {
+            spr.y = spr._eeBaseY + (spr._eeVisOffY || 0);
+            spr.x = spr._eeWorldX + (spr._eeVisOffX || 0);
+            if (!spr._eeAudioScale && spr._eeEffectMult !== 1) this._setEffectScale(spr, 1);
+          }
+          spr.setAlpha(this._getGroupOpacityForSprite(spr));
+        }
+      }
+      return;
+    }
     const _0x221c93 = 400;
     const _0xa24372 = 140;
     const _0x5e9f2a = 200;
