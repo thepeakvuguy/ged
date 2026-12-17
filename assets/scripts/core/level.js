@@ -2308,7 +2308,7 @@ window.LevelObject = class LevelObject {
           glow.setVisible(glowVisible);
       }
   };
-  _addGlowSprite(scene, x, y, frameName, objectData, worldX, colorData = null, objectDef = null, forceUnique = false, doublePass = false) {
+  _addGlowSprite(scene, x, y, frameName, objectData, worldX, colorData = null, objectDef = null, forceUnique = false) {
     let glowFrameName = this._getGlowFrameName(frameName, objectData, objectDef);
     if (!glowFrameName || glowFrameName === frameName) {
       return;
@@ -2354,30 +2354,6 @@ window.LevelObject = class LevelObject {
         glowSprite._eeBaseY = y;
         this._addToSection(glowSprite);
       }
-      if (doublePass && glowSprite._eeBlackGlow) {
-        const pass = addImageToScene(scene, x, y, glowFrameName);
-        if (pass) {
-          this._applyVisualProps(scene, pass, glowFrameName, objectData);
-          pass.setTint(0xffffff);
-          pass.setBlendMode(TTGEngine.BlendModes.ADD);
-          pass.setAlpha(1);
-          pass._eeOrigAlpha = 1;
-          pass._eeLayer = 0;
-          pass._eeIsGlowSprite = true;
-          pass._eeBlackGlow = true;
-          pass._eeBlackPass = true;
-          pass._isBlack = true;
-          pass._canColor = glowSprite._canColor;
-          pass._blackDefault = glowSprite._blackDefault;
-          this._glowSprites.push(pass);
-          pass.setVisible(this._isGlowVisible());
-          if (worldX !== undefined) {
-            pass._eeWorldX = worldX;
-            pass._eeBaseY = y;
-            this._addToSection(pass);
-          }
-        }
-      }
       return glowSprite;
     }
     return null;
@@ -2385,7 +2361,15 @@ window.LevelObject = class LevelObject {
   _syncGlowColor(glowSprite, objectSprite) {
     if (!glowSprite || !objectSprite) return;
     const blackOutline = objectSprite._isBlack === true && (objectSprite._blackDefault === true || objectSprite._canColor !== true);
-    glowSprite.setTint(blackOutline ? 0xffffff : objectSprite.tintTopLeft);
+    if (glowSprite._eeBlackGlow) {
+      // Black objects draw their glow in the base colour channel (white in xStep, the level colour in Blast Processing).
+      const cm = this._scene && this._scene._colorManager;
+      let hex = glowSprite._eeColorChannel && cm ? cm.getHex(glowSprite._eeColorChannel) : 0xffffff;
+      if (!(hex & 0xffffff)) hex = 0xffffff;
+      glowSprite.setTint(hex);
+    } else {
+      glowSprite.setTint(blackOutline ? 0xffffff : objectSprite.tintTopLeft);
+    }
     glowSprite._isBlack = objectSprite._isBlack === true;
     glowSprite._canColor = objectSprite._canColor === true;
     glowSprite._blackDefault = objectSprite._blackDefault === true;
@@ -3260,7 +3244,7 @@ window.LevelObject = class LevelObject {
     const objHsv1 = String(objRaw[41] ?? "0") === "1" && objRaw[43] ? parseChannelHsv(objRaw[43]) : null;
     const objHsv2 = String(objRaw[42] ?? "0") === "1" && objRaw[44] ? parseChannelHsv(objRaw[44]) : null;
     const registerColor = (spr, ch, forceParentColor = false) => {
-      if (!spr || spr._cantColor || (spr._isBlack && !spr._canColor)) return;
+      if (!spr || spr._cantColor || (spr._isBlack && !spr._canColor && !spr._eeBlackGlow)) return;
       if (ch > 0 && (canColor || spr._canColor)) {
         const sprHsv = (hasDetailChannel && Number(ch) === Number(col2) && Number(col2) !== Number(col1)) ? objHsv2 : (Number(ch) === Number(col1) ? objHsv1 : null);
         if (Number(ch) === 1012 && Number(col1) > 0 && Number(col1) !== 1012) {
@@ -3326,7 +3310,7 @@ window.LevelObject = class LevelObject {
 
     let orbGlow = null;
     if (this._hasGlow(objectDef, levelObj)) {
-      orbGlow = this._addGlowSprite(scene, spriteWorldX, baseY, frameName, levelObj, worldX, null, objectDef, false, true);
+      orbGlow = this._addGlowSprite(scene, spriteWorldX, baseY, frameName, levelObj, worldX, null, objectDef);
       if (orbGlow) {
         orbGlow._eeZDepth = objZDepth - 0.003;
         orbGlow._eeOrigAlpha = orbGlow.alpha ?? 1;
@@ -3657,7 +3641,7 @@ window.LevelObject = class LevelObject {
             childSprite._Rodobjectid = objectId;
           }
           const childZ = childDef.z !== undefined ? childDef.z : -1;
-          const outlineOnTop = childDef.frame === "blockOutline_14_001.png" && childDef.Cant_Color === true;
+          const outlineOnTop = childDef.Cant_Color === true;
           if (childZ < 0 && !outlineOnTop) {
             childSprite._eeLayer = 1;
             childSprite._eeBehindParent = true;
@@ -7164,14 +7148,14 @@ window.LevelObject = class LevelObject {
     if (spr._cantColor) return;
     if (spr._eePulsed) return;
     if (spr._eeAudioScale && !spr._eeAudioTintable) return;
-    if (spr._isBlack && !spr._canColor) return;
-    if (spr._blackDefault) return;
+    if (spr._isBlack && !spr._canColor && !spr._eeBlackGlow) return;
+    if (spr._blackDefault && !spr._eeBlackGlow) return;
     if (spr._isSaw && spr._SawColor !== undefined) {
       const sawHex = colorManager.getHex(spr._SawColor);
       if (typeof spr.setTint === "function" && spr.tintTopLeft !== sawHex) spr.setTint(sawHex);
       return;
     }
-    if (spr._isSaw) return;
+    if (spr._isSaw && !spr._eeBlackGlow) return;
     if (spr._eeLighter) hex = this._lighterHex(hex);
     if (spr._eeHsv) hex = this._applyObjectHsv(spr, hex);
     if (spr._eeBlackGlow && (hex & 0xffffff) === 0) hex = 0xffffff;
@@ -7491,7 +7475,7 @@ window.LevelObject = class LevelObject {
       op *= chCm.getOpacity(spr._eeColorChannel);
     }
     if (spr && spr._eeIsGlowSprite) {
-      op *= this._getGlowAlphaMultiplier();
+      if (!spr._eeBlackGlow) op *= this._getGlowAlphaMultiplier();
     } else if (spr && spr._eeOrigAlpha !== undefined && spr._eeOrigAlpha !== 1) {
       op *= spr._eeOrigAlpha;
     }
