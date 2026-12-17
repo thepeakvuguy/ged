@@ -2381,6 +2381,15 @@ class GameScene extends UIScene {
       this._renderQualitySize(false);
       if (!this._autoQualityBaseW || !this._autoQualityBaseH) return;
     }
+    // Dynamic textures (for example the death explosion) reset the renderer
+    // projection to the canvas size. In 480p mode put the full game projection
+    // back so the view stays the same and is not cropped.
+    if (this._lowFps480pActive) {
+      const renderer = game.renderer;
+      if (renderer && typeof renderer.setProjectionMatrix === "function" && (renderer.projectionWidth !== this._autoQualityBaseW || renderer.projectionHeight !== this._autoQualityBaseH)) {
+        renderer.setProjectionMatrix(this._autoQualityBaseW, this._autoQualityBaseH);
+      }
+    }
     if (typeof document !== "undefined" && document.hidden) {
       this._fpsProbeLast = undefined;
       this._fpsProbeAccum = 0;
