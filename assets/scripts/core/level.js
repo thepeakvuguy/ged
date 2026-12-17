@@ -2308,7 +2308,7 @@ window.LevelObject = class LevelObject {
           glow.setVisible(glowVisible);
       }
   };
-  _addGlowSprite(scene, x, y, frameName, objectData, worldX, colorData = null, objectDef = null, forceUnique = false) {
+  _addGlowSprite(scene, x, y, frameName, objectData, worldX, colorData = null, objectDef = null, forceUnique = false, doublePass = false) {
     let glowFrameName = this._getGlowFrameName(frameName, objectData, objectDef);
     if (!glowFrameName || glowFrameName === frameName) {
       return;
@@ -2333,13 +2333,14 @@ window.LevelObject = class LevelObject {
         glowSprite.setTint(colorSource.tint);
       }
       if (blackDefault) {
-        glowSprite.setTint(0);
+        glowSprite.setTint(0xffffff);
         glowSprite._isBlack = true;
         glowSprite._canColor = colorSource.can_color === true;
         glowSprite._blackDefault = glowSprite._canColor && !(Number(objectData?.color1) > 0);
+        glowSprite._eeBlackGlow = true;
       }
       glowSprite.setBlendMode(TTGEngine.BlendModes.ADD);
-      glowSprite.setAlpha(this._getGlowAlphaMultiplier());
+      glowSprite.setAlpha(glowSprite._eeBlackGlow ? 1 : this._getGlowAlphaMultiplier());
       glowSprite._eeOrigAlpha = glowSprite.alpha;
       glowSprite._eeLayer = 0;
       if (!this._glowSprites) {
@@ -2353,13 +2354,38 @@ window.LevelObject = class LevelObject {
         glowSprite._eeBaseY = y;
         this._addToSection(glowSprite);
       }
+      if (doublePass && glowSprite._eeBlackGlow) {
+        const pass = addImageToScene(scene, x, y, glowFrameName);
+        if (pass) {
+          this._applyVisualProps(scene, pass, glowFrameName, objectData);
+          pass.setTint(0xffffff);
+          pass.setBlendMode(TTGEngine.BlendModes.ADD);
+          pass.setAlpha(1);
+          pass._eeOrigAlpha = 1;
+          pass._eeLayer = 0;
+          pass._eeIsGlowSprite = true;
+          pass._eeBlackGlow = true;
+          pass._eeBlackPass = true;
+          pass._isBlack = true;
+          pass._canColor = glowSprite._canColor;
+          pass._blackDefault = glowSprite._blackDefault;
+          this._glowSprites.push(pass);
+          pass.setVisible(this._isGlowVisible());
+          if (worldX !== undefined) {
+            pass._eeWorldX = worldX;
+            pass._eeBaseY = y;
+            this._addToSection(pass);
+          }
+        }
+      }
       return glowSprite;
     }
     return null;
   }
   _syncGlowColor(glowSprite, objectSprite) {
     if (!glowSprite || !objectSprite) return;
-    glowSprite.setTint(objectSprite.tintTopLeft);
+    const blackOutline = objectSprite._isBlack === true && (objectSprite._blackDefault === true || objectSprite._canColor !== true);
+    glowSprite.setTint(blackOutline ? 0xffffff : objectSprite.tintTopLeft);
     glowSprite._isBlack = objectSprite._isBlack === true;
     glowSprite._canColor = objectSprite._canColor === true;
     glowSprite._blackDefault = objectSprite._blackDefault === true;
@@ -3300,7 +3326,7 @@ window.LevelObject = class LevelObject {
 
     let orbGlow = null;
     if (this._hasGlow(objectDef, levelObj)) {
-      orbGlow = this._addGlowSprite(scene, spriteWorldX, baseY, frameName, levelObj, worldX, null, objectDef);
+      orbGlow = this._addGlowSprite(scene, spriteWorldX, baseY, frameName, levelObj, worldX, null, objectDef, false, true);
       if (orbGlow) {
         orbGlow._eeZDepth = objZDepth - 0.003;
         orbGlow._eeOrigAlpha = orbGlow.alpha ?? 1;
@@ -5906,7 +5932,7 @@ window.LevelObject = class LevelObject {
           if (top >= 0) op = opacities[top];
         }
         const baseAlpha = spr._eeOrigAlpha ?? 1;
-        const targetAlpha = baseAlpha * op * (spr._eeIsGlowSprite ? glowMultiplier : 1) * (spr._eeApproachAlpha ?? 1);
+        const targetAlpha = baseAlpha * op * (spr._eeIsGlowSprite ? (spr._eeBlackGlow ? 1 : glowMultiplier) : 1) * (spr._eeApproachAlpha ?? 1);
         if (typeof spr.setAlpha === "function") spr.setAlpha(targetAlpha);
         if (spr._padParticleEmitter) {
           if (typeof spr._padParticleEmitter.setAlpha === "function") spr._padParticleEmitter.setAlpha(targetAlpha);
@@ -5927,7 +5953,7 @@ window.LevelObject = class LevelObject {
         if (!spr || !spr.active) continue;
         if (spr._eeActive) continue;
         const baseAlpha = spr._eeOrigAlpha ?? 1;
-        const targetAlpha = baseAlpha * (spr._eeIsGlowSprite ? this._getGlowAlphaMultiplier() : 1) * (spr._eeApproachAlpha ?? 1);
+        const targetAlpha = baseAlpha * (spr._eeIsGlowSprite ? (spr._eeBlackGlow ? 1 : this._getGlowAlphaMultiplier()) : 1) * (spr._eeApproachAlpha ?? 1);
         if (typeof spr.setAlpha === "function") spr.setAlpha(targetAlpha);
         if (spr._padParticleEmitter) {
           if (typeof spr._padParticleEmitter.setAlpha === "function") spr._padParticleEmitter.setAlpha(1);
@@ -7147,6 +7173,7 @@ window.LevelObject = class LevelObject {
     if (spr._isSaw) return;
     if (spr._eeLighter) hex = this._lighterHex(hex);
     if (spr._eeHsv) hex = this._applyObjectHsv(spr, hex);
+    if (spr._eeBlackGlow && (hex & 0xffffff) === 0) hex = 0xffffff;
     if (typeof spr.setTint === "function" && spr.tintTopLeft !== hex) spr.setTint(hex);
   }
 
