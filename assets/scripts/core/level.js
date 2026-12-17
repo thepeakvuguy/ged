@@ -3238,6 +3238,13 @@ window.LevelObject = class LevelObject {
     const isDetailChild = (childDef) => hasDetailChannel && childDef && childDef.black !== true
       && ((childDef.tint !== undefined && childDef.tint !== 0 && childDef.tint !== 65280)
         || (childDef.tint === undefined && /_color_/.test(childDef.frame || "")));
+    // Some objects (for example 645, block003_color_06) use a _color_ frame as
+    // the main frame. That frame is the detail-coloured plus sign, and the
+    // base-coloured parts are the 0xFF00-tinted children. The main sprite must
+    // follow the detail channel, not the base channel.
+    const mainFrameUsesDetail = hasDetailChannel && /_color_/.test(frameName || "")
+      && (objectDef.children || []).some(c => c && c.frame === frameName && c.tint !== undefined && c.tint !== 0 && c.tint !== 65280);
+    const mainColorChannel = mainFrameUsesDetail ? col2 : col1;
     const explicitCol1 = Number(levelObj.color1) > 0;
     const canColor = objectDef.can_color !== false || explicitCol1;
     const objRaw = levelObj._raw || {};
@@ -3314,7 +3321,7 @@ window.LevelObject = class LevelObject {
       if (orbGlow) {
         orbGlow._eeZDepth = objZDepth - 0.003;
         orbGlow._eeOrigAlpha = orbGlow.alpha ?? 1;
-        registerColor(orbGlow, col1, !!isSawObjectId);
+        registerColor(orbGlow, mainColorChannel, !!isSawObjectId);
         registerToGroups(orbGlow, worldX, baseY);
         registerObjectSprite(orbGlow);
       }
@@ -3352,7 +3359,7 @@ window.LevelObject = class LevelObject {
         sprite._Sawoffset = 0;
         issawsprite(sprite);
       }
-      registerColor(sprite, col1, !!isSawObjectId);
+      registerColor(sprite, mainColorChannel, !!isSawObjectId);
       this._addToSection(sprite);
       registerObjectSprite(sprite);
 
