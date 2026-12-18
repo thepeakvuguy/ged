@@ -1469,14 +1469,13 @@ window.LevelObject = class LevelObject {
       const trig = this._rotateTriggers[this._rotateTriggerIdx];
       if (trig.x > targetX) break;
       this._rotateTriggerIdx++;
-      if (trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
-      if (!this._groupRotations[trig.targetGroup]) {
-        this._groupRotations[trig.targetGroup] = { totalRad: 0, centerGroupId: trig.centerGroup || 0, lockRotation: !!trig.lockRotation };
-      }
-      const rotState = this._groupRotations[trig.targetGroup];
-      rotState.totalRad += (trig.degrees + trig.times360 * 360) * Math.PI / 180;
-      rotState.centerGroupId = trig.centerGroup || 0;
-      rotState.lockRotation = !!trig.lockRotation;
+      if (trig.spawnTriggered || trig.touchTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
+      const rotState = this._getGroupRotationState(trig.targetGroup);
+      rotState.steps.push({
+        rad: (trig.degrees + trig.times360 * 360) * Math.PI / 180,
+        centerGroupId: trig.centerGroup || 0,
+        lockRotation: !!trig.lockRotation
+      });
       dirty.add(trig.targetGroup);
     }
 
@@ -1491,11 +1490,11 @@ window.LevelObject = class LevelObject {
 
     this.flushGroupTransformBatch();
   }
-  loadLevel(levelData) {
+  loadLevel(levelData, preParsed = null) {
     let {
       objects: levelObjects,
       settings: settingslist
-    } = parseLevel(levelData);
+    } = preParsed && Array.isArray(preParsed.objects) ? preParsed : parseLevel(levelData);
     levelObjects = this._normalizeTeleportPortals(levelObjects);
     let secretCoinCount = 0;
     let userCoinCount = 0;
@@ -2934,6 +2933,8 @@ window.LevelObject = class LevelObject {
       this._rotateTriggers.push({
         ...triggerBase,
         x: levelObj.x * 2,
+        y: levelObj.y * 2,
+        touchTriggered: String(_raw[11] ?? _raw["11"] ?? "0") === "1",
         targetGroup: rotateGroups.targetGroup,
         degrees: parseFloat(_raw[68] ?? 0),
         duration: parseFloat(_raw[10] ?? 0),
@@ -3496,6 +3497,7 @@ window.LevelObject = class LevelObject {
       registerColor(sprite, mainColorChannel, !!isSawObjectId);
       this._addToSection(sprite);
       registerObjectSprite(sprite);
+      sprite._eeIsMainObjectSprite = true;
 
       if (objGids && objGids.length) {
         sprite._eeGroups = objGids;
@@ -3794,6 +3796,7 @@ window.LevelObject = class LevelObject {
           registerColor(childSprite, childColorChannel, !!isSawObjectId);
           this._addToSection(childSprite);
           registerToGroups(childSprite, childWorldX, childBaseY);
+          childSprite._eeIsChildSprite = true;
           registerObjectSprite(childSprite);
           const childGlowEnabled = this._hasGlow(childDef, childObjectData) || this._hasGlow(objectDef, levelObj);
           if (childGlowEnabled) {
@@ -5454,6 +5457,16 @@ window.LevelObject = class LevelObject {
       this._enterEffectTriggerIdx++;
     }
   }
+  _getGroupRotationState(targetGroup) {
+    this._groupRotations ||= {};
+    let state = this._groupRotations[targetGroup];
+    if (!state || !Array.isArray(state.steps)) {
+      state = { steps: [] };
+      this._groupRotations[targetGroup] = state;
+    }
+    return state;
+  }
+
   _getMoveTriggerPlayerPosition() {
     const scene = this._scene || {};
     const playerX = Number(scene._playerWorldX ?? this._cameraXRef?._v ?? 0) || 0;
@@ -5629,16 +5642,37 @@ window.LevelObject = class LevelObject {
         mx += Number(off.x) || 0;
         my += Number(off.y) || 0;
       }
+    }
+    for (let i = 0; i < ids.length; i++) {
+      const gid = ids[i];
       const rot = rotations ? rotations[gid] : null;
-      if (!rot || rot.totalRad === 0) continue;
-      spin = true;
-      if (!rot.lockRotation) {
-        rotAdd += rot.totalRad;
-        rotAddDeg += rot.totalRad * 180 / Math.PI;
-      }
-      if (rot.centerGroupId > 0) {
-        const center = this._getGroupCenter(rot.centerGroupId);
-        steps.push(center.cx, center.cy, rot.totalRad, Math.cos(rot.totalRad), Math.sin(rot.totalRad));
+      if (!rot || !Array.isArray(rot.steps)) continue;
+      for (let s = 0; s < rot.steps.length; s++) {
+        const step = rot.steps[s];
+        const rad = Number(step && step.rad) || 0;
+        if (!rad) continue;
+        const centerGroupId = step.centerGroupId || 0;
+        const lockRotation = !!step.lockRotation;
+        const cos = Math.cos(rad);
+        const sin = Math.sin(rad);
+        if (centerGroupId > 0) {
+          const center = this._getGroupCenter(centerGroupId);
+          if (center) {
+            spin = true;
+            if (!lockRotation) {
+              rotAdd += rad;
+              rotAddDeg += rad * 180 / Math.PI;
+            }
+            steps.push(center.cx, center.cy, rad, cos, sin, 1);
+            continue;
+          }
+        }
+        if (!lockRotation) {
+          spin = true;
+          rotAdd += rad;
+          rotAddDeg += rad * 180 / Math.PI;
+          steps.push(0, 0, rad, cos, sin, 0);
+        }
       }
     }
     combo.mx = mx;
@@ -5665,11 +5699,21 @@ window.LevelObject = class LevelObject {
       const startY = spr._eeInitialBaseY !== undefined ? spr._eeInitialBaseY : (spr._origBaseY ?? spr.y);
       let finalX = startX + mx;
       let finalY = startY + my;
-      for (let k = 0; k < stepEnd; k += 5) {
-        const dx = finalX - steps[k];
-        const dy = finalY - steps[k + 1];
-        finalX = steps[k] + dx * steps[k + 3] - dy * steps[k + 4];
-        finalY = steps[k + 1] + dx * steps[k + 4] + dy * steps[k + 3];
+      for (let k = 0; k < stepEnd; k += 6) {
+        let px;
+        let py;
+        if (steps[k + 5] === 0) {
+          const anchor = this._getObjectAnchorForSprite(spr);
+          px = (anchor ? anchor.x : startX) + mx;
+          py = (anchor ? anchor.y : startY) + my;
+        } else {
+          px = steps[k];
+          py = steps[k + 1];
+        }
+        const dx = finalX - px;
+        const dy = finalY - py;
+        finalX = px + dx * steps[k + 3] - dy * steps[k + 4];
+        finalY = py + dx * steps[k + 4] + dy * steps[k + 3];
       }
       if (!spr._beastManaged) {
         let visX = spr._eeVisOffX || 0;
@@ -5700,8 +5744,16 @@ window.LevelObject = class LevelObject {
     const my = combo.my;
     const flipped = this._comboColliderSteps || (this._comboColliderSteps = []);
     flipped.length = 0;
-    for (let k = 0; k < stepEnd; k += 5) {
-      flipped.push(steps[k], this._screenYToCollisionY(steps[k + 1]), Math.cos(-steps[k + 2]), Math.sin(-steps[k + 2]));
+    for (let k = 0; k < stepEnd; k += 6) {
+      const external = steps[k + 5] !== 0;
+      flipped.push(
+        external ? steps[k] : 0,
+        external ? this._screenYToCollisionY(steps[k + 1]) : 0,
+        steps[k + 2],
+        steps[k + 3],
+        -steps[k + 4],
+        external ? 1 : 0
+      );
     }
     const flippedEnd = flipped.length;
     for (let i = 0; i < list.length; i++) {
@@ -5711,11 +5763,21 @@ window.LevelObject = class LevelObject {
       const startY = col._eeInitialBaseY !== undefined ? col._eeInitialBaseY : (col._origBaseY ?? col.y);
       let finalX = startX + mx;
       let finalY = startY - my;
-      for (let k = 0; k < flippedEnd; k += 4) {
-        const dx = finalX - flipped[k];
-        const dy = finalY - flipped[k + 1];
-        finalX = flipped[k] + dx * flipped[k + 2] - dy * flipped[k + 3];
-        finalY = flipped[k + 1] + dx * flipped[k + 3] + dy * flipped[k + 2];
+      for (let k = 0; k < flippedEnd; k += 6) {
+        let px;
+        let py;
+        if (flipped[k + 5]) {
+          px = flipped[k];
+          py = flipped[k + 1];
+        } else {
+          const anchor = this._getObjectAnchorForId(col._eeObjectId);
+          px = anchor ? anchor.x + mx : startX;
+          py = anchor ? this._screenYToCollisionY(anchor.y) - my : startY;
+        }
+        const dx = finalX - px;
+        const dy = finalY - py;
+        finalX = px + dx * flipped[k + 3] - dy * flipped[k + 4];
+        finalY = py + dx * flipped[k + 4] + dy * flipped[k + 3];
       }
       col.x = finalX;
       col.y = finalY;
@@ -5766,22 +5828,72 @@ window.LevelObject = class LevelObject {
     return result;
   }
 
+  _getObjectAnchorForId(objectId) {
+    if (objectId === undefined || objectId === null) return null;
+    const list = this.objectSprites ? this.objectSprites[objectId] : null;
+    if (!Array.isArray(list) || !list.length) return null;
+    let main = null;
+    for (let i = 0; i < list.length; i++) {
+      const spr = list[i];
+      if (spr && spr._eeIsMainObjectSprite && spr._eeInitialWorldX !== undefined) { main = spr; break; }
+    }
+    if (!main) {
+      for (let i = 0; i < list.length; i++) {
+        const spr = list[i];
+        if (spr && !spr._eeIsGlowSprite && spr._eeIsChildSprite !== true && spr._eeInitialWorldX !== undefined) { main = spr; break; }
+      }
+    }
+    if (!main) {
+      for (let i = 0; i < list.length; i++) {
+        const spr = list[i];
+        if (spr && spr._eeInitialWorldX !== undefined) { main = spr; break; }
+      }
+    }
+    if (!main) return null;
+    return { x: main._eeInitialWorldX, y: main._eeInitialBaseY };
+  }
+  _getObjectAnchorForSprite(spr) {
+    if (!spr) return null;
+    if (spr._eeOwnAnchorX !== undefined) return { x: spr._eeOwnAnchorX, y: spr._eeOwnAnchorY };
+    const anchor = this._getObjectAnchorForId(spr._eeObjectId)
+      || (spr._eeInitialWorldX !== undefined ? { x: spr._eeInitialWorldX, y: spr._eeInitialBaseY } : null);
+    if (anchor) {
+      spr._eeOwnAnchorX = anchor.x;
+      spr._eeOwnAnchorY = anchor.y;
+    }
+    return anchor;
+  }
   _getGroupCenter(groupId) {
     const cache = this._groupCenterCache;
-    if (cache) {
-      const cached = cache.get(groupId);
-      if (cached) return cached;
-    }
+    if (cache && cache.has(groupId)) return cache.get(groupId);
     const sprites = this._dedupeGroupList("_groupSpriteDedupe", this._groupSprites?.[groupId]) || [];
-    let cx = 0, cy = 0, n = 0;
-    for (const cs of sprites) {
+    let singleSprite = null;
+    let singleObjectId;
+    let hasObject = false;
+    for (let i = 0; i < sprites.length; i++) {
+      const cs = sprites[i];
       if (!cs || !cs.active) continue;
-      const off = this._getCombinedGroupOffset(cs, this._groupOffsetScratch || (this._groupOffsetScratch = { x: 0, y: 0 }));
-      cx += (cs._eeInitialWorldX !== undefined ? cs._eeInitialWorldX : (cs._eeWorldX ?? cs.x)) + off.x;
-      cy += (cs._eeInitialBaseY !== undefined ? cs._eeInitialBaseY : (cs._eeBaseY ?? cs.y)) + off.y;
-      n++;
+      const oid = cs._eeObjectId !== undefined && cs._eeObjectId !== null ? cs._eeObjectId : cs;
+      if (!hasObject) {
+        hasObject = true;
+        singleObjectId = oid;
+        singleSprite = cs;
+      } else if (oid !== singleObjectId) {
+        if (cache) cache.set(groupId, null);
+        return null;
+      }
     }
-    const center = n > 0 ? { cx: cx / n, cy: cy / n } : { cx: 0, cy: 0 };
+    if (!hasObject) {
+      if (cache) cache.set(groupId, null);
+      return null;
+    }
+    const anchor = this._getObjectAnchorForSprite(singleSprite);
+    if (!anchor) {
+      if (cache) cache.set(groupId, null);
+      return null;
+    }
+    const off = this._getCombinedGroupOffset(singleSprite, this._groupOffsetScratch || (this._groupOffsetScratch = { x: 0, y: 0 }));
+    const center = { cx: anchor.x + off.x, cy: anchor.y + off.y };
     if (cache) cache.set(groupId, center);
     return center;
   }
@@ -5809,24 +5921,44 @@ window.LevelObject = class LevelObject {
     for (let i = 0; rotations && i < ids.length; i++) {
       const gid = ids[i];
       const rotData = rotations[gid];
-      if (!rotData || rotData.totalRad === 0) continue;
-      hasRotation = true;
-      if (!rotData.lockRotation) finalRot += rotData.totalRad;
-      if (rotData.centerGroupId > 0) {
-        const { cx, cy } = this._getGroupCenter(rotData.centerGroupId);
-        const dx = finalX - cx;
-        const dy = finalY - cy;
-        if (rotData._dashAngle !== rotData.totalRad) {
-          rotData._dashAngle = rotData.totalRad;
-          rotData._dashCos = Math.cos(rotData.totalRad);
-          rotData._dashSin = Math.sin(rotData.totalRad);
-          rotData._dashNegCos = Math.cos(-rotData.totalRad);
-          rotData._dashNegSin = Math.sin(-rotData.totalRad);
+      if (!rotData || !Array.isArray(rotData.steps)) continue;
+      for (let s = 0; s < rotData.steps.length; s++) {
+        const step = rotData.steps[s];
+        const rad = Number(step && step.rad) || 0;
+        if (!rad) continue;
+        const centerGroupId = step.centerGroupId || 0;
+        const lockRotation = !!step.lockRotation;
+        const cosR = Math.cos(rad);
+        const sinR = Math.sin(rad);
+        let cx = 0;
+        let cy = 0;
+        let external = false;
+        if (centerGroupId > 0) {
+          const center = this._getGroupCenter(centerGroupId);
+          if (center) {
+            cx = center.cx;
+            cy = center.cy;
+            external = true;
+          }
         }
-        const cosR = rotData._dashCos;
-        const sinR = rotData._dashSin;
-        finalX = cx + dx * cosR - dy * sinR;
-        finalY = cy + dx * sinR + dy * cosR;
+        if (external) {
+          hasRotation = true;
+          if (!lockRotation) finalRot += rad;
+          const dx = finalX - cx;
+          const dy = finalY - cy;
+          finalX = cx + dx * cosR - dy * sinR;
+          finalY = cy + dx * sinR + dy * cosR;
+        } else if (!lockRotation) {
+          hasRotation = true;
+          finalRot += rad;
+          const anchor = this._getObjectAnchorForSprite(spr);
+          const px = (anchor ? anchor.x : initialX) + moveX;
+          const py = (anchor ? anchor.y : initialY) + moveY;
+          const dx = finalX - px;
+          const dy = finalY - py;
+          finalX = px + dx * cosR - dy * sinR;
+          finalY = py + dx * sinR + dy * cosR;
+        }
       }
     }
     if (!spr._beastManaged) {
@@ -5875,25 +6007,48 @@ window.LevelObject = class LevelObject {
     for (let i = 0; rotations && i < ids.length; i++) {
       const gid = ids[i];
       const rotData = rotations[gid];
-      if (!rotData || rotData.totalRad === 0) continue;
-      hasRotation = true;
-      if (!rotData.lockRotation) finalRotDeg += rotData.totalRad * 180 / Math.PI;
-      if (rotData.centerGroupId > 0) {
-        const { cx, cy } = this._getGroupCenter(rotData.centerGroupId);
-        const collisionCy = this._screenYToCollisionY(cy);
-        const dx = finalX - cx;
-        const dy = finalY - collisionCy;
-        if (rotData._dashAngle !== rotData.totalRad) {
-          rotData._dashAngle = rotData.totalRad;
-          rotData._dashCos = Math.cos(rotData.totalRad);
-          rotData._dashSin = Math.sin(rotData.totalRad);
-          rotData._dashNegCos = Math.cos(-rotData.totalRad);
-          rotData._dashNegSin = Math.sin(-rotData.totalRad);
+      if (!rotData || !Array.isArray(rotData.steps)) continue;
+      for (let s = 0; s < rotData.steps.length; s++) {
+        const step = rotData.steps[s];
+        const rad = Number(step && step.rad) || 0;
+        if (!rad) continue;
+        const centerGroupId = step.centerGroupId || 0;
+        const lockRotation = !!step.lockRotation;
+        let cx = 0;
+        let cy = 0;
+        let external = false;
+        if (centerGroupId > 0) {
+          const center = this._getGroupCenter(centerGroupId);
+          if (center) {
+            cx = center.cx;
+            cy = this._screenYToCollisionY(center.cy);
+            external = true;
+          }
         }
-        const cosR = rotData._dashNegCos;
-        const sinR = rotData._dashNegSin;
-        finalX = cx + dx * cosR - dy * sinR;
-        finalY = collisionCy + dx * sinR + dy * cosR;
+        if (external) {
+          hasRotation = true;
+          if (!lockRotation) finalRotDeg += rad * 180 / Math.PI;
+          const collisionDelta = -rad;
+          const cosR = Math.cos(collisionDelta);
+          const sinR = Math.sin(collisionDelta);
+          const dx = finalX - cx;
+          const dy = finalY - cy;
+          finalX = cx + dx * cosR - dy * sinR;
+          finalY = cy + dx * sinR + dy * cosR;
+        } else if (!lockRotation) {
+          hasRotation = true;
+          finalRotDeg += rad * 180 / Math.PI;
+          const anchor = this._getObjectAnchorForId(col._eeObjectId);
+          const px = anchor ? anchor.x + moveX : initialX;
+          const py = anchor ? this._screenYToCollisionY(anchor.y) - moveY : initialY;
+          const collisionDelta = -rad;
+          const cosR = Math.cos(collisionDelta);
+          const sinR = Math.sin(collisionDelta);
+          const dx = finalX - px;
+          const dy = finalY - py;
+          finalX = px + dx * cosR - dy * sinR;
+          finalY = py + dx * sinR + dy * cosR;
+        }
       }
     }
     col.x = finalX;
@@ -6097,8 +6252,16 @@ window.LevelObject = class LevelObject {
   _startRotateTriggerTween(trig) {
     if (!trig || !this._isTriggerSaveObjectLive(trig.uid)) return;
     const totalDeg = trig.degrees + (trig.times360 * 360);
+    const rotState = this._getGroupRotationState(trig.targetGroup);
+    const op = {
+      rad: 0,
+      centerGroupId: trig.centerGroup || 0,
+      lockRotation: !!trig.lockRotation
+    };
+    rotState.steps.push(op);
     this._activeRotateTweens.push({
       trig,
+      op,
       elapsed: 0,
       prevProgress: 0,
       totalRad: totalDeg * Math.PI / 180,
@@ -6391,8 +6554,26 @@ window.LevelObject = class LevelObject {
     while (this._rotateTriggerIdx < this._rotateTriggers.length) {
       const trig = this._rotateTriggers[this._rotateTriggerIdx];
       if (trig.x > playerX) break;
-      if (!trig.spawnTriggered) this._startRotateTriggerTween(trig);
+      if (!trig.spawnTriggered && !trig.touchTriggered) this._startRotateTriggerTween(trig);
       this._rotateTriggerIdx++;
+    }
+  }
+
+  checkTouchRotateTriggers(playerX, playerY) {
+    const px = Number(playerX) || 0;
+    const py = Number(playerY) || 0;
+    this._touchRotateTriggerActivated ||= new Set();
+    const playerHalfSize = (typeof playerSize === "number" ? playerSize : 20);
+    const halfHitbox = 30 + playerHalfSize;
+    for (const trig of this._nearTrigs(this._rotateTriggers, px, halfHitbox)) {
+      if (!trig || !trig.touchTriggered || trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
+      const uid = trig.uid ?? `${trig.x},${trig.y},${trig.targetGroup}`;
+      if (this._touchRotateTriggerActivated.has(uid)) continue;
+      if (this._isTriggerToggledOff && this._isTriggerToggledOff(trig)) continue;
+      if (Math.abs(px - trig.x) <= halfHitbox && Math.abs(py - (trig.y ?? 0)) <= halfHitbox) {
+        this._touchRotateTriggerActivated.add(uid);
+        this._startRotateTriggerTween(trig);
+      }
     }
   }
 
@@ -6402,6 +6583,11 @@ window.LevelObject = class LevelObject {
     while (i < this._activeRotateTweens.length) {
       const anim = this._activeRotateTweens[i];
       const { trig } = anim;
+      const op = anim.op;
+      if (!op) {
+        i++;
+        continue;
+      }
       const dur = trig.duration > 0 ? trig.duration : 0;
       anim.elapsed += dt;
       const progress = dur > 0 ? Math.min(anim.elapsed / dur, 1) : 1;
@@ -6409,14 +6595,7 @@ window.LevelObject = class LevelObject {
       const prevSample = Easing.sample(trig.easingType, trig.easingRate, anim.prevProgress);
       const deltaRot = (curSample - prevSample) * anim.totalRad;
       anim.prevProgress = progress;
-
-      if (!this._groupRotations[trig.targetGroup]) {
-        this._groupRotations[trig.targetGroup] = { totalRad: 0, centerGroupId: trig.centerGroup || 0, lockRotation: !!trig.lockRotation };
-      }
-      const rotState = this._groupRotations[trig.targetGroup];
-      rotState.totalRad += deltaRot;
-      rotState.centerGroupId = trig.centerGroup || 0;
-      rotState.lockRotation = !!trig.lockRotation;
+      op.rad += deltaRot;
       dirtyGroups.add(trig.targetGroup);
 
       if (progress >= 1) {
@@ -7340,6 +7519,7 @@ window.LevelObject = class LevelObject {
   resetRotateTriggers() {
     this._rotateTriggerIdx = 0;
     this._activeRotateTweens = [];
+    this._touchRotateTriggerActivated = new Set();
     this._groupRotations = {};
     const seenSprites = new Set();
     for (const gid in this._groupSprites) {

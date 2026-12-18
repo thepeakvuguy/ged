@@ -2,9 +2,16 @@
   "use strict";
 
   const DB_NAME = "ttgdash_imported_levels";
+  const DB_VERSION = 2;
   const STORE_NAME = "levels";
+  const PREPARED_STORE_NAME = "prepared";
+  const PREPARED_VERSION = 1;
+  const AUDIO_KEY_PREFIX = "imported_audio_";
+  const AUDIO_META_PREFIX = "imported_audio_meta_";
   const FALLBACK_KEY = "ttgdash_imported_levels";
   const ID_PREFIX = "imp_";
+  const AUDIO_CHUNK_SIZE = 4 * 1024 * 1024;
+  const AUDIO_PROXY_BASE = "https://proxy.cors.dev/";
 
   const MUSIC_LIBRARY_API = "https://gd-libraries-api.m336.workers.dev/api/music";
   let _musicLibraryPromise = null;
@@ -22,6 +29,8 @@
   let _objectDefs = null;
   let _openDbPromise = null;
   let _readyPromise = null;
+  const _memoryAudio = new Map();
+  const _audioPromises = new Map();
 
   function getObjectDefs() {
     if (!_objectDefs) {
@@ -50,11 +59,14 @@
         reject(new Error("IndexedDB is not available"));
         return;
       }
-      const req = window.indexedDB.open(DB_NAME, 1);
+      const req = window.indexedDB.open(DB_NAME, DB_VERSION);
       req.onupgradeneeded = () => {
         const db = req.result;
         if (!db.objectStoreNames.contains(STORE_NAME)) {
           db.createObjectStore(STORE_NAME, { keyPath: "id" });
+        }
+        if (!db.objectStoreNames.contains(PREPARED_STORE_NAME)) {
+          db.createObjectStore(PREPARED_STORE_NAME, { keyPath: "id" });
         }
       };
       req.onsuccess = () => resolve(req.result);
@@ -92,6 +104,210 @@
       tx.onerror = () => reject(tx.error || new Error("Could not delete the imported level"));
       tx.onabort = () => reject(tx.error || new Error("Could not delete the imported level"));
     });
+  }
+
+  function readPreparedFromDb(db, id) {
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(PREPARED_STORE_NAME, "readonly");
+      const store = tx.objectStore(PREPARED_STORE_NAME);
+      const req = store.get(String(id));
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error || new Error("Could not read the prepared level"));
+    });
+  }
+
+  function putPreparedInDb(db, prepared) {
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(PREPARED_STORE_NAME, "readwrite");
+      tx.objectStore(PREPARED_STORE_NAME).put(prepared);
+      tx.oncomplete = () => resolve(prepared);
+      tx.onerror = () => reject(tx.error || new Error("Could not save the prepared level"));
+      tx.onabort = () => reject(tx.error || new Error("Could not save the prepared level"));
+    });
+  }
+
+  function deletePreparedFromDb(db, id) {
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(PREPARED_STORE_NAME, "readwrite");
+      tx.objectStore(PREPARED_STORE_NAME).delete(String(id));
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error("Could not delete the prepared level"));
+    });
+  }
+
+  function readRawField(objectString, wantedKey) {
+    const parts = String(objectString || "").split(",");
+    for (let i = 0; i + 1 < parts.length; i += 2) {
+      if (parts[i] === wantedKey) return parts[i + 1];
+    }
+    return "";
+  }
+
+  function buildPreparedIndex(record) {
+    const levelString = String(record && record.levelString || "");
+    const parts = levelString.split(";");
+    const settings = parts.length > 0 ? parts[0] : "";
+    const objects = [];
+    let maxX = 0;
+    let sectionCount = 0;
+    const sectionCounts = [];
+    for (let i = 1; i < parts.length; i++) {
+      const raw = parts[i];
+      if (!raw) continue;
+      objects.push(raw);
+      const x = Number(readRawField(raw, "2")) || 0;
+      if (x > maxX) maxX = x;
+      const section = Math.max(0, Math.floor(x / 400));
+      if (section + 1 > sectionCount) sectionCount = section + 1;
+      sectionCounts[section] = (sectionCounts[section] || 0) + 1;
+    }
+    for (let s = 0; s < sectionCount; s++) sectionCounts[s] = sectionCounts[s] || 0;
+    return {
+      version: PREPARED_VERSION,
+      id: String(record.id),
+      sourceLength: levelString.length,
+      objectCount: objects.length,
+      settings,
+      objects,
+      maxX,
+      sectionCount,
+      sectionCounts,
+      builtAt: Date.now()
+    };
+  }
+
+  function preparedMatchesRecord(prepared, record) {
+    return !!(prepared
+      && prepared.version === PREPARED_VERSION
+      && String(prepared.id) === String(record.id)
+      && prepared.sourceLength === String(record.levelString || "").length
+      && Array.isArray(prepared.objects)
+      && prepared.objects.length === prepared.objectCount);
+  }
+
+  function parsePreparedIndex(prepared) {
+    const objects = [];
+    const parser = typeof window.parseObject === "function" ? window.parseObject : null;
+    if (!parser) throw new Error("Level parser is not ready");
+    for (let i = 0; i < prepared.objects.length; i++) {
+      const obj = parser(prepared.objects[i]);
+      if (obj) objects.push(obj);
+    }
+    return { settings: prepared.settings, objects };
+  }
+
+  function audioDataKey(id) {
+    return AUDIO_KEY_PREFIX + String(id || "");
+  }
+
+  function audioMetaKey(id) {
+    return AUDIO_META_PREFIX + String(id || "");
+  }
+
+  function looksLikeAudio(bytes, contentType) {
+    if (!bytes || !bytes.byteLength) return false;
+    const ct = String(contentType || "").toLowerCase();
+    if (ct.includes("text/html") || ct.includes("json") || ct.includes("text/plain")) return false;
+    if (ct.startsWith("audio/") || ct.includes("octet-stream")) return true;
+    const head = Array.from(bytes.slice(0, 4));
+    if (head[0] === 0x49 && head[1] === 0x44 && head[2] === 0x33) return true; // ID3
+    if (head[0] === 0x4f && head[1] === 0x67 && head[2] === 0x67 && head[3] === 0x53) return true; // OggS
+    if (head[0] === 0x52 && head[1] === 0x49 && head[2] === 0x46 && head[3] === 0x46) return true; // RIFF
+    if (head[0] === 0xff && (head[1] & 0xe0) === 0xe0) return true; // MP3 frame
+    return false;
+  }
+
+  async function readCachedAudio(record) {
+    if (!record || !record.songUrl || !window.SongDB) return null;
+    try {
+      const [meta, bytes] = await Promise.all([
+        window.SongDB.load(audioMetaKey(record.id)),
+        window.SongDB.load(audioDataKey(record.id))
+      ]);
+      if (!meta || !bytes || !bytes.byteLength) return null;
+      if (String(meta.songUrl || "") !== String(record.songUrl || "")) return null;
+      if (!looksLikeAudio(bytes, meta.contentType)) return null;
+      return { buffer: bytes, contentType: meta.contentType || "audio/mpeg" };
+    } catch (_error) {
+      return null;
+    }
+  }
+
+  async function fetchDirectAudio(songUrl) {
+    const response = await fetchWithTimeout(songUrl, { method: "GET", referrerPolicy: "no-referrer" }, 30000);
+    if (!response || !response.ok) throw new Error("HTTP " + (response ? response.status : "error"));
+    const contentType = response.headers.get("content-type") || "";
+    const buffer = await response.arrayBuffer();
+    if (!looksLikeAudio(buffer, contentType)) throw new Error("Response is not audio");
+    return { buffer, contentType: contentType || "audio/mpeg" };
+  }
+
+  async function fetchExistingAudioProxy(songUrl) {
+    const proxyBase = String(window._gdProxyUrl || "").replace(/\/$/, "");
+    if (!proxyBase) throw new Error("No audio proxy configured");
+    const url = proxyBase + "/audio-proxy?url=" + encodeURIComponent(songUrl);
+    const response = await fetchWithTimeout(url, { method: "GET", referrerPolicy: "no-referrer" }, 45000);
+    if (!response || !response.ok) throw new Error("HTTP " + (response ? response.status : "error"));
+    const contentType = response.headers.get("content-type") || "";
+    const buffer = await response.arrayBuffer();
+    if (!looksLikeAudio(buffer, contentType)) throw new Error("Audio proxy did not return audio");
+    return { buffer, contentType: contentType || "audio/mpeg" };
+  }
+
+  async function fetchProxyChunkedAudio(songUrl) {
+    if (!/^https?:\/\//i.test(songUrl)) throw new Error("Song URL is not remote");
+    const proxyUrl = AUDIO_PROXY_BASE + songUrl;
+    const chunks = [];
+    let start = 0;
+    let total = null;
+    let contentType = "audio/mpeg";
+    for (let guard = 0; guard < 32; guard++) {
+      const headers = { Range: "bytes=" + start + "-" + (start + AUDIO_CHUNK_SIZE - 1) };
+      const response = await fetchWithTimeout(proxyUrl, { method: "GET", headers, referrerPolicy: "no-referrer" }, 30000);
+      if (!response || (response.status !== 200 && response.status !== 206)) {
+        throw new Error("Audio proxy HTTP " + (response ? response.status : "error"));
+      }
+      const responseType = response.headers.get("content-type") || "";
+      if (responseType) contentType = responseType;
+      const range = response.headers.get("content-range") || "";
+      const totalMatch = range.match(/\/(\d+)\s*$/);
+      if (totalMatch) total = parseInt(totalMatch[1], 10) || null;
+      const buffer = await response.arrayBuffer();
+      if (!buffer.byteLength) break;
+      chunks.push(new Uint8Array(buffer));
+      start += buffer.byteLength;
+      if (response.status === 200) { total = start; break; }
+      if (total !== null && start >= total) break;
+      if (total === null && buffer.byteLength < AUDIO_CHUNK_SIZE) break;
+    }
+    if (!chunks.length) throw new Error("Audio proxy returned no data");
+    if (total !== null && start < total) throw new Error("Audio download was incomplete");
+    const merged = new Uint8Array(start);
+    let offset = 0;
+    for (const chunk of chunks) {
+      merged.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    const buffer = merged.buffer;
+    if (!looksLikeAudio(buffer, contentType)) throw new Error("Audio proxy did not return audio");
+    return { buffer, contentType: contentType || "audio/mpeg" };
+  }
+
+  async function downloadAudioBytes(songUrl) {
+    const attempts = [
+      () => fetchDirectAudio(songUrl),
+      () => fetchExistingAudioProxy(songUrl),
+      () => fetchProxyChunkedAudio(songUrl)
+    ];
+    let lastError = null;
+    for (const attempt of attempts) {
+      try {
+        return await attempt();
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    throw lastError || new Error("Could not download the song audio");
   }
 
   function decodeXmlEntities(text) {
@@ -735,7 +951,133 @@
         if (existing) this._levels = sortRecords(this._levels.concat([existing]));
         throw error;
       }
+      this._discardMemoryAudio(key);
+      _audioPromises.delete(key);
+      if (this._db) {
+        try { await deletePreparedFromDb(this._db, key); } catch (_error) {}
+      }
+      if (window.SongDB) {
+        try { await window.SongDB.delete(audioDataKey(key)); } catch (_error) {}
+        try { await window.SongDB.delete(audioMetaKey(key)); } catch (_error) {}
+      }
       return true;
+    },
+
+    async ensurePreparedIndex(record, options = {}) {
+      await this.init();
+      if (!record || !record.id || !record.levelString) throw new Error("The imported level record is not valid.");
+      const id = String(record.id);
+      if (!options.force && this._db) {
+        try {
+          const stored = await readPreparedFromDb(this._db, id);
+          if (preparedMatchesRecord(stored, record)) return stored;
+        } catch (_error) {}
+      }
+      const built = buildPreparedIndex(record);
+      if (this._db) {
+        try { await putPreparedInDb(this._db, built); } catch (_error) {}
+      }
+      return built;
+    },
+
+    ensureAudioCached(record) {
+      if (!record || !record.id) return Promise.resolve({ cached: false, reason: "invalid-record" });
+      if (!record.songUrl) return Promise.resolve({ cached: false, reason: "no-song" });
+      if (!window.SongDB) return Promise.resolve({ cached: false, reason: "no-song-db" });
+      const key = String(record.id);
+      if (_audioPromises.has(key)) return _audioPromises.get(key);
+      const promise = (async () => {
+        await this.init();
+        const cached = await readCachedAudio(record);
+        if (cached) {
+          return { cached: true, fromCache: true, buffer: cached.buffer, contentType: cached.contentType, bytes: cached.buffer.byteLength };
+        }
+        try {
+          const downloaded = await downloadAudioBytes(record.songUrl);
+          try {
+            await window.SongDB.save(audioDataKey(key), downloaded.buffer);
+            await window.SongDB.save(audioMetaKey(key), {
+              songUrl: String(record.songUrl || ""),
+              contentType: downloaded.contentType || "audio/mpeg",
+              bytes: downloaded.buffer.byteLength,
+              savedAt: Date.now()
+            });
+          } catch (error) {
+            console.warn("Could not save imported song audio for offline use", error);
+          }
+          return { cached: true, fromCache: false, buffer: downloaded.buffer, contentType: downloaded.contentType || "audio/mpeg", bytes: downloaded.buffer.byteLength };
+        } catch (error) {
+          console.warn("Could not preload imported song audio", error);
+          return { cached: false, error: String(error && error.message || error || "download failed") };
+        }
+      })();
+      _audioPromises.set(key, promise);
+      promise.finally(() => { if (_audioPromises.get(key) === promise) _audioPromises.delete(key); });
+      return promise;
+    },
+
+    async prepareLevelForPlay(recordOrId) {
+      await this.init();
+      const record = typeof recordOrId === "object" ? recordOrId : this.get(recordOrId);
+      if (!record || !record.id || !record.levelString) throw new Error("Imported level not found");
+      const t0 = performance.now();
+      const index = await this.ensurePreparedIndex(record);
+      const t1 = performance.now();
+      const parsed = parsePreparedIndex(index);
+      const t2 = performance.now();
+      const audio = await this.ensureAudioCached(record);
+      const t3 = performance.now();
+      let audioUrl = "";
+      this._discardMemoryAudio(record.id);
+      if (audio.cached && audio.buffer) {
+        try {
+          const blob = new Blob([audio.buffer], { type: audio.contentType || "audio/mpeg" });
+          audioUrl = URL.createObjectURL(blob);
+          _memoryAudio.set(String(record.id), { url: audioUrl, bytes: blob.size, fromCache: !!audio.fromCache });
+        } catch (_error) {
+          audioUrl = "";
+        }
+      }
+      const t4 = performance.now();
+      return {
+        recordId: String(record.id),
+        parsed,
+        objectCount: parsed.objects.length,
+        sectionCount: index.sectionCount || 0,
+        maxX: index.maxX || 0,
+        audio: {
+          cached: !!audioUrl,
+          fromCache: !!audio.fromCache,
+          contentType: audio.contentType || "",
+          bytes: audio.bytes || 0,
+          url: audioUrl,
+          error: audio.error || ""
+        },
+        timings: {
+          indexMs: Math.round((t1 - t0) * 10) / 10,
+          parseMs: Math.round((t2 - t1) * 10) / 10,
+          audioMs: Math.round((t3 - t2) * 10) / 10,
+          blobMs: Math.round((t4 - t3) * 10) / 10,
+          totalMs: Math.round((t4 - t0) * 10) / 10
+        }
+      };
+    },
+
+    getPlaybackUrl(id) {
+      const entry = _memoryAudio.get(String(id || ""));
+      return entry ? entry.url : "";
+    },
+
+    _discardMemoryAudio(id) {
+      const key = String(id || "");
+      const entry = _memoryAudio.get(key);
+      if (!entry) return;
+      _memoryAudio.delete(key);
+      try { if (entry.url) URL.revokeObjectURL(entry.url); } catch (_error) {}
+    },
+
+    releaseMemory() {
+      for (const key of Array.from(_memoryAudio.keys())) this._discardMemoryAudio(key);
     },
 
     makeLevelEntry: toLevelEntry,

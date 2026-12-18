@@ -4352,6 +4352,16 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       });
       return;
     }
+    if (window.ImportedLevels && typeof window.ImportedLevels.ensurePreparedIndex === "function") {
+      try {
+        await window.ImportedLevels.ensurePreparedIndex(record);
+      } catch (prepError) {
+        console.warn("Could not cache the imported level index", prepError);
+      }
+      try {
+        window.ImportedLevels.ensureAudioCached(record).catch(() => {});
+      } catch (_preloadError) {}
+    }
     const lines = [
       record.name,
       "Mapped " + record.mappedObjects + " of " + record.totalObjects + " objects.",
@@ -4450,9 +4460,158 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
     const entriesAfter = this._getLevelSelectVisibleLevels();
     const targetIndex = Math.max(0, Math.min(removedIndex < 0 ? 0 : removedIndex, entriesAfter.length - 1));
     const targetEntry = entriesAfter[targetIndex] || entriesAfter[entriesAfter.length - 1];
+    const hadPreparedLevel = !!this._preparedImported;
     this._closeLevelSelect(true);
     if (targetEntry) window.currentlevel = [...targetEntry];
+    if (hadPreparedLevel) {
+      this._preparedImported = null;
+      this.scene.restart();
+      return;
+    }
     this._openLevelSelect();
+  }
+  _isImportedLevelPreparedReady(levelId) {
+    return !!(this._preparedImported
+      && this._preparedImported.id === String(levelId)
+      && this._preparedImported.status === "ready"
+      && this._preparedImported.levelLoaded);
+  }
+  _applyPreparedImportedPresentation() {
+    const level = this._level;
+    if (!level) return;
+    const resolveGdArtId = (key, fallback = 1) => {
+      const raw = window.settingsMap?.[key];
+      const parsed = parseInt(raw ?? fallback, 10);
+      return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+    };
+    const bgGdId = resolveGdArtId("kA6", parseInt(window._backgroundId || "01", 10) || 1);
+    window._backgroundId = String(bgGdId).padStart(2, "0");
+    const groundRaw = window.settingsMap?.["kA7"] ?? ((parseInt(window._groundId || "00", 10) || 0) + 1);
+    window._groundId = getGroundTextureId(groundRaw);
+    const bgKey = "game_bg_" + getBackgroundTextureIndex(bgGdId);
+    if (this.textures.exists(bgKey)) this._applyMirroredBackgroundTexture(bgKey);
+    level.applyGroundTexture();
+    if (level._initialColors) {
+      for (const chId in level._initialColors) {
+        this._colorManager.setInitialColor(parseInt(chId, 10), level._initialColors[chId]);
+      }
+    }
+    if (level._initialCopies) {
+      for (const chId in level._initialCopies) {
+        this._colorManager.setInitialCopy(parseInt(chId, 10), level._initialCopies[chId]);
+      }
+    }
+    if (level._initialOpacity) {
+      for (const chId in level._initialOpacity) {
+        this._colorManager.setInitialOpacity(parseInt(chId, 10), level._initialOpacity[chId]);
+      }
+    }
+    try { if (level._endPortalContainer) level._endPortalContainer.destroy(true); } catch (_error) {}
+    try { if (level._endPortalShine) level._endPortalShine.destroy(); } catch (_error) {}
+    try { if (level._endPortalEmitter) level._endPortalEmitter.destroy(); } catch (_error) {}
+    level._endPortalContainer = null;
+    level._endPortalShine = null;
+    level._endPortalEmitter = null;
+    level.createEndPortal(this);
+    if (this._bg) {
+      const bgTint = this._colorManager.getHex(fs);
+      if (this._bg.tintTopLeft !== bgTint || !this._bg.isTinted) this._bg.setTint(bgTint);
+    }
+    level.setGroundColor(this._colorManager.getHex(gs));
+    level.setGround2Color?.(this._colorManager.getHex(1009));
+    level.additiveContainer.setVisible(false);
+    level.container.setVisible(false);
+    level.topContainer.setVisible(false);
+  }
+  _prepareImportedLevelForScene(levelEntry) {
+    if (!levelEntry || !window.ImportedLevels || !this._isImportedLevelEntry(levelEntry)) return Promise.resolve(null);
+    const levelId = String(levelEntry[2]);
+    const record = window.ImportedLevels.get(levelId);
+    if (!record) return Promise.resolve(null);
+    if (this._preparedImported && this._preparedImported.id === levelId) {
+      if (this._preparedImported.status === "ready" && this._preparedImported.levelLoaded) return Promise.resolve(this._preparedImported);
+      if (this._preparedImported.status === "preparing" && this._preparedImported.promise) return this._preparedImported.promise;
+    }
+    if (this._preparedImported && this._preparedImported.levelLoaded && this._preparedImported.id !== levelId) {
+      this._restartingForPreparedLevel = true;
+      this.scene.restart();
+      return Promise.resolve(null);
+    }
+    const state = {
+      id: levelId,
+      status: "preparing",
+      levelLoaded: false,
+      levelRef: this._level,
+      startedAt: performance.now(),
+      promise: null,
+      audio: null,
+      timings: null
+    };
+    this._preparedImported = state;
+    const work = (async () => {
+      const prepared = await window.ImportedLevels.prepareLevelForPlay(record);
+      const sceneActive = !this.sys || typeof this.sys.isActive !== "function" || this.sys.isActive();
+      if (!sceneActive || this._preparedImported !== state || this._level !== state.levelRef) return null;
+      if (!window.currentlevel || String(window.currentlevel[2]) !== levelId) {
+        if (this._preparedImported === state) this._preparedImported = null;
+        return null;
+      }
+      const loadStart = performance.now();
+      this._level.loadLevel(record.levelString, prepared.parsed);
+      this._applyPreparedImportedPresentation();
+      const loadEnd = performance.now();
+      state.audio = prepared.audio;
+      state.timings = {
+        ...prepared.timings,
+        loadMs: Math.round((loadEnd - loadStart) * 10) / 10,
+        totalMs: Math.round((loadEnd - state.startedAt) * 10) / 10
+      };
+      state.objectCount = prepared.objectCount;
+      state.sectionCount = prepared.sectionCount;
+      state.status = "ready";
+      state.levelLoaded = true;
+      state.promise = null;
+      try {
+        console.log("[TTG] imported level prepared", JSON.stringify({
+          id: levelId,
+          objects: state.objectCount,
+          sections: state.sectionCount,
+          audioCached: !!(prepared.audio && prepared.audio.cached),
+          audioFromCache: !!(prepared.audio && prepared.audio.fromCache),
+          audioBytes: prepared.audio ? prepared.audio.bytes : 0,
+          timings: state.timings
+        }));
+      } catch (_logError) {}
+      return state;
+    })().catch(error => {
+      if (this._preparedImported === state) {
+        state.status = "error";
+        state.error = String(error && error.message || error);
+        state.promise = null;
+      }
+      throw error;
+    });
+    state.promise = work;
+    return work;
+  }
+  _scheduleImportedLevelPrepare(levelEntry) {
+    if (!levelEntry || !this._isImportedLevelEntry(levelEntry)) return;
+    try {
+      const pending = this._prepareImportedLevelForScene(levelEntry);
+      if (pending && typeof pending.catch === "function") {
+        pending.catch(error => {
+          console.warn("Could not prepare imported level", error);
+        });
+      }
+    } catch (error) {
+      console.warn("Could not prepare imported level", error);
+    }
+  }
+  _releasePreparedImportedLevel() {
+    this._preparedImported = null;
+    if (window.ImportedLevels && typeof window.ImportedLevels.releaseMemory === "function") {
+      window.ImportedLevels.releaseMemory();
+    }
   }
   async _startImportedLevelFromList(levelEntry) {
     if (!levelEntry || !window.ImportedLevels) return false;
@@ -4493,6 +4652,22 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
         }
       }
     }
+    window.currentlevel = [...levelEntry];
+    let prepared = null;
+    try {
+      prepared = await this._prepareImportedLevelForScene(levelEntry);
+    } catch (error) {
+      console.warn("Could not prepare imported level for play", error);
+    }
+    if (this._restartingForPreparedLevel) {
+      this._restartingForPreparedLevel = false;
+      return true;
+    }
+    const readyForScene = !!(prepared
+      && prepared.status === "ready"
+      && prepared.levelLoaded
+      && this._preparedImported === prepared
+      && prepared.levelRef === this._level);
     this._closeImportMessageDialog();
     this._closeLevelSelect(true);
     window._onlineLevelString = record.levelString;
@@ -4501,11 +4676,16 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
     window._onlineSongBuffer = null;
     window._onlineSongKey = null;
     window._onlineSongOffset = 0;
-    window.currentlevel = [...levelEntry];
     window.isEditor = false;
     this._audio.playEffect("playSound_01", { volume: 1 });
     this._audio.stopMusic();
     this.input.enabled = true;
+    if (readyForScene) {
+      this.game.registry.remove("autoStartGame");
+      this._instantLevelStart = true;
+      this._startGame();
+      return true;
+    }
     this.game.registry.set("autoStartGame", true);
     this.scene.restart();
     return true;
@@ -5141,6 +5321,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  };
  buildCardContent();
  buildBar();
+ this._scheduleImportedLevelPrepare(window.currentlevel);
  let _currentAnimUpdate = null;
  const switchLevel = (dir, startX = null, dragVel = 0) => {
  if (pageCount <= 0) return;
@@ -5182,6 +5363,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  drawCardBg(newColors.bgHex, dark, isComingSoonPage());
  buildCardContent();
  buildBar();
+ this._scheduleImportedLevelPrepare(window.currentlevel);
  drawOverlay(overlay, newColors.bgHex, dark);
  for (const gt of staticGroundTiles) gt.setTint(groundTintHex(newColors.groundHex));
  for (const gt of staticGround2Tiles) gt.setTint(groundTintHex(newColors.groundHex));
@@ -5221,6 +5403,12 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  }
  _closeLevelSelect(silent = false) {
  if (!this._levelSelectOverlay) return;
+ if (!silent && this._preparedImported) {
+   window._menuSkipLevelSelectOnce = true;
+   this._closeLevelSelect(true);
+   this.scene.restart();
+   return;
+ }
  const destroy = () => {
  const all = [
  ...(this._levelSelectStaticObjs || []),

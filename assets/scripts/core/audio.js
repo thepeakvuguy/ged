@@ -90,7 +90,10 @@ class AudioManager {
   }
   _getImportedSongUrl() {
     if (!this._isImportedLevel()) return "";
-    const record = window.ImportedLevels.get(window.currentlevel?.[2]);
+    const levelId = window.currentlevel?.[2];
+    const localUrl = window.ImportedLevels.getPlaybackUrl ? window.ImportedLevels.getPlaybackUrl(levelId) : "";
+    if (localUrl) return localUrl;
+    const record = window.ImportedLevels.get(levelId);
     return record && record.songUrl ? String(record.songUrl) : "";
   }
   _playImportedSongUrl(songUrl, startPosOffset = 0, fadeDuration = null, allowRecovery = true) {

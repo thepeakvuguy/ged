@@ -583,8 +583,16 @@ class GameScene extends UIScene {
       window._mainLevelReturnToSelect
     );
     this._menuOpeningFromBlack = !!returningToMenuOverlay;
+    this._preparedImported = null;
+    this._restartingForPreparedLevel = false;
     window.kbResetHandlers();
-    this.events.once("shutdown", () => window.kbResetHandlers());
+    this.events.once("shutdown", () => {
+      window.kbResetHandlers();
+      this._preparedImported = null;
+      if (window.ImportedLevels && typeof window.ImportedLevels.releaseMemory === "function") {
+        window.ImportedLevels.releaseMemory();
+      }
+    });
     const returningFromSecretChallenge = window._mainLevelReturnToSelect && window.currentlevel?.[2] === "level_67";
     if (returningFromSecretChallenge) {
       this.game.registry.remove("autoStartGame");
@@ -647,7 +655,9 @@ class GameScene extends UIScene {
     if (!_0x591888 && window._onlineLevelString && window.currentlevel[2] === window._onlineLevelId) {
       _0x591888 = window._onlineLevelString;
     }
-    if (_0x591888 && !returningFromSecretChallenge) {
+    const _currentIsImported = !!(window.ImportedLevels && window.ImportedLevels.isImportedId(window.currentlevel?.[2]));
+    const _autoStartRequested = !!this.game.registry.get("autoStartGame");
+    if (_0x591888 && !returningFromSecretChallenge && !(_currentIsImported && !_autoStartRequested)) {
       this._level.loadLevel(_0x591888);
     }
     const _resolveGdArtId = (key, fallback = 1) => {
@@ -960,6 +970,8 @@ class GameScene extends UIScene {
         const _firstLevel = (window.allLevels || []).find(l => l && l[2] !== "level_67" && l[2] !== "level_22");
        if (_firstLevel) window.currentlevel = [..._firstLevel];
       this._openSecretVault();
+    } else if (window._menuSkipLevelSelectOnce) {
+      window._menuSkipLevelSelectOnce = false;
     } else {
       this._openLevelSelect();
     }
@@ -3165,6 +3177,10 @@ class GameScene extends UIScene {
         }
         this._level.stepAlphaTriggers(subStepDelta / 60);
         this._level.checkRotateTriggers(playerX);
+        if (this._level.checkTouchRotateTriggers) {
+          this._level.checkTouchRotateTriggers(playerX, this._state.y);
+          if (this._isDual && !this._state2.isDead) this._level.checkTouchRotateTriggers(playerX, this._state2.y);
+        }
         this._level.stepRotateTriggers(subStepDelta / 60);
         this._level.checkStopTriggers?.(playerX);
         if (this._level.checkTouchStopTriggers) {
