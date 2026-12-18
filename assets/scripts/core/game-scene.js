@@ -755,7 +755,7 @@ class GameScene extends UIScene {
       if (this._paused) {
         this._audio.playEffect("quitSound_01");
         this._queueGameplayLevelViewReturn();
-        if (this._isMainLevelForCoinDisplay() || window.currentlevel?.[2] === "level_67") {
+        if (this._shouldReturnToLevelSelect()) {
           window._mainLevelReturnToSelect = true;
         }
         this.game.registry.remove("autoStartGame");

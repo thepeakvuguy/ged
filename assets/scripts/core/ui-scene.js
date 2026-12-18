@@ -4007,7 +4007,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
   }
   _closeTopOverlay() {
     if (this._importMessageDialog) {
-      this._closeImportMessageDialog();
+      this._closeImportMessageDialog(true);
       return true;
     }
     if (this._keybindsPopup) {
@@ -4176,6 +4176,10 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
   _isImportedLevelEntry(level) {
     return !!(window.ImportedLevels && window.ImportedLevels.isImportedId(level && level[2]));
   }
+  _shouldReturnToLevelSelect() {
+    const levelId = window.currentlevel?.[2];
+    return this._isMainLevelForCoinDisplay() || levelId === "level_67" || this._isImportedLevelEntry(window.currentlevel);
+  }
   _getLevelSelectVisibleLevels() {
     const allLevels = window.allLevels || [];
     const hiddenLevels = ["level_22", "level_67"];
@@ -4185,12 +4189,15 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       : [];
     return visible.concat(imported);
   }
-  _closeImportMessageDialog() {
+  _closeImportMessageDialog(runDismiss = false) {
     if (!this._importMessageDialog) return;
+    const dismiss = this._importMessageDialogDismiss;
+    this._importMessageDialogDismiss = null;
     if (this._importMessageDialogPanel) this.tweens.killTweensOf(this._importMessageDialogPanel);
     this._importMessageDialog.destroy(true);
     this._importMessageDialog = null;
     this._importMessageDialogPanel = null;
+    if (runDismiss && typeof dismiss === "function") dismiss();
   }
   _showImportDialog(options) {
     this._closeImportMessageDialog();
@@ -4244,6 +4251,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
     this.tweens.add({ targets: panel, scale: 1, duration: 280, ease: "Back.Out" });
     this._importMessageDialog = root;
     this._importMessageDialogPanel = panel;
+    this._importMessageDialogDismiss = typeof (options && options.dismiss) === "function" ? options.dismiss : null;
   }
   _openLevelImportPicker() {
     if (this._levelImportInput) {
@@ -4340,24 +4348,23 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       lines.push("Skipped IDs: " + ids + (record.skippedObjectIds.length > 10 ? "..." : ""));
     }
     if (record.songUrl) {
-      lines.push("Music: plays the song URL you gave.");
+      lines.push("Music: uses the song URL you gave.");
     } else if (record.hasSongId) {
       lines.push("Music: silent. The file has only a song ID, no audio.");
     } else {
       lines.push("Music: silent. No song URL was given.");
     }
     if (badUrl) lines.push("The song URL was not valid, so the level will be silent.");
+    const openImportedPage = () => {
+      this._closeLevelSelect(true);
+      window.currentlevel = window.ImportedLevels.toLevelEntry(record);
+      this._openLevelSelect();
+    };
     this._showImportDialog({
       title: "Level Imported",
       lines,
-      buttons: [{
-        label: "OK",
-        onClick: () => {
-          this._closeLevelSelect(true);
-          window.currentlevel = window.ImportedLevels.toLevelEntry(record);
-          this._openLevelSelect();
-        }
-      }]
+      dismiss: openImportedPage,
+      buttons: [{ label: "OK", onClick: openImportedPage }]
     });
   }
   _confirmDeleteImportedLevel(levelId) {
@@ -4579,8 +4586,12 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  const refreshDots = () => {
  for (const d of dotObjs) d.destroy();
  dotObjs.length = 0;
+ const dotWindowStart = pageCount > maxDots
+ ? Math.max(0, Math.min(pageCount - maxDots, currentPageIndex - Math.floor(maxDots / 2)))
+ : 0;
  for (let di = 0; di < maxDots; di++) {
- const active = di === currentPageIndex;
+ const pageIndex = dotWindowStart + di;
+ const active = pageIndex === currentPageIndex;
  const d = this.add.graphics().setScrollFactor(0).setDepth(153);
  d.fillStyle(0xffffff, active ? 1 : 0.3);
  d.fillCircle(dotStartX + di * dotSpacing, dotY, 8.5);
@@ -5296,7 +5307,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
           { frame: "GJ_menuBtn_001.png", atlas: "GJ_WebSheet", action: () => {
               this._audio.playEffect("quitSound_01");
               this._queueGameplayLevelViewReturn();
-              if (this._isMainLevelForCoinDisplay() || window.currentlevel?.[2] === "level_67") {
+              if (this._shouldReturnToLevelSelect()) {
                 window._mainLevelReturnToSelect = true;
               }
               this.game.registry.remove("autoStartGame");
@@ -8228,7 +8239,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       action: () => {
         this._audio.playEffect("quitSound_01");
         this._queueGameplayLevelViewReturn();
-        if (this._isMainLevelForCoinDisplay() || window.currentlevel?.[2] === "level_67") {
+        if (this._shouldReturnToLevelSelect()) {
           window._mainLevelReturnToSelect = true;
         }
         this.game.registry.remove("autoStartGame");

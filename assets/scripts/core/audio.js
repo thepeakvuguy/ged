@@ -117,7 +117,6 @@ class AudioManager {
         }
       };
       audio.addEventListener("loadedmetadata", applyOffset, { once: true });
-      const self = this;
       const musicObj = {
         get isPlaying() { return !audio.paused && !audio.ended; },
         get isPaused() { return audio.paused && !audio.ended; },
@@ -134,23 +133,22 @@ class AudioManager {
         set volume(value) {
           const next = Number(value);
           audio.volume = Math.max(0, Math.min(1, Number.isFinite(next) ? next : 0));
-          if (fadeObj.fade) fadeObj.fade = next;
         }
       };
-      const fadeObj = { fade: 0 };
       this._music = musicObj;
       this._musicPlaying = true;
       const playPromise = audio.play();
       if (playPromise && typeof playPromise.catch === "function") {
-        playPromise.catch(error => console.warn("Could not play the imported song URL", error));
+        playPromise.catch(error => {
+          console.warn("Could not play the imported song URL", error);
+          this._musicPlaying = false;
+        });
       }
       if (hasFade) {
-        fadeObj.fade = 1;
         this._scene.tweens.add({
           targets: musicObj,
           volume: Math.max(0, Math.min(1, baseVolume)),
-          duration: fadeDuration,
-          onComplete: () => { fadeObj.fade = 0; }
+          duration: fadeDuration
         });
       }
       this._setupAnalyser();

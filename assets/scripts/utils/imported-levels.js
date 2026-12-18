@@ -258,7 +258,10 @@
   function sanitizeLevelString(levelString) {
     const defs = getObjectDefs();
     const parts = String(levelString || "").split(";");
-    const settings = parts[0] || "";
+    const firstPart = String(parts[0] || "").trim();
+    const hasSettingsHeader = firstPart === "" || /^k[A-Za-z0-9]+,/.test(firstPart);
+    const settings = hasSettingsHeader ? firstPart : "";
+    const firstObjectIndex = hasSettingsHeader ? 1 : 0;
     const kept = [];
     const skippedObjectIds = new Set();
     const skippedTriggerIds = new Set();
@@ -270,7 +273,7 @@
     let skippedExtraUserCoins = 0;
     let userCoinCount = 0;
 
-    for (let i = 1; i < parts.length; i++) {
+    for (let i = firstObjectIndex; i < parts.length; i++) {
       const objectString = parts[i];
       if (!objectString) continue;
       totalObjects++;
