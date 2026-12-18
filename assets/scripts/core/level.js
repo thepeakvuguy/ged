@@ -4921,6 +4921,7 @@ window.LevelObject = class LevelObject {
     this._scene._playerBackgroundEffectsDisabled = isDisabled;
     this._scene._player?.setBackgroundEffectsDisabled?.(isDisabled);
     this._scene._player2?.setBackgroundEffectsDisabled?.(isDisabled);
+    if (isDisabled) this._scene.toggleGlitter?.(false);
   }
 
   checkBackgroundEffectTriggers(playerX) {

@@ -1009,7 +1009,7 @@ class GameScene extends UIScene {
         this._restartLevel();
   }
   toggleGlitter(_0x34c21a) {
-    if (this._editorPlaytestActive) {
+    if (this._editorPlaytestActive || this._playerBackgroundEffectsDisabled) {
       this._glitterEmitter.stop();
       return;
     }
