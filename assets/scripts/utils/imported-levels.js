@@ -389,9 +389,10 @@
     return _musicLibraryPromise;
   }
 
-  function probeAudioUrl(url, timeoutMs = 4500) {
-    if (typeof Audio === "undefined") return Promise.resolve(true);
-    if (!normalizeSongUrl(url)) return Promise.resolve(false);
+  function probeAudioUrl(url, timeoutMs = 6000) {
+    const normalized = normalizeSongUrl(url);
+    if (typeof Audio === "undefined") return Promise.resolve(!!normalized);
+    if (!normalized) return Promise.resolve(false);
     return new Promise(resolve => {
       const audio = new Audio();
       let settled = false;
@@ -404,23 +405,41 @@
         resolve(ok);
       };
       const timer = setTimeout(() => finish(false), timeoutMs);
+      const checkDuration = () => Number.isFinite(audio.duration) && audio.duration > 0;
       audio.preload = "metadata";
-      audio.addEventListener("loadedmetadata", () => finish(true), { once: true });
-      audio.addEventListener("canplay", () => finish(true), { once: true });
+      audio.referrerPolicy = "no-referrer";
+      audio.addEventListener("loadedmetadata", () => finish(checkDuration()), { once: true });
+      audio.addEventListener("canplay", () => finish(checkDuration()), { once: true });
       audio.addEventListener("error", () => finish(false), { once: true });
-      audio.src = url;
+      audio.src = normalized;
       try { audio.load(); } catch (_error) { finish(false); }
     });
+  }
+
+  async function pickPlayableCandidate(candidates, timeoutMs = 6000) {
+    let lastUrl = "";
+    for (const candidate of candidates) {
+      if (!candidate || !candidate.url) continue;
+      const normalized = normalizeSongUrl(candidate.url);
+      if (!normalized || normalized === lastUrl) continue;
+      lastUrl = normalized;
+      if (await probeAudioUrl(normalized, timeoutMs)) {
+        return { ...candidate, url: normalized };
+      }
+    }
+    return null;
   }
 
   async function resolveCustomSong(songId) {
     const id = Number(songId);
     if (!Number.isInteger(id) || id <= 0) return null;
-    const lookup = await fetchSongInfoLookup(id);
-    if (lookup && lookup.url) return lookup;
     if (id < 10000000) {
+      const lookup = await fetchSongInfoLookup(id);
+      const lookupPlayable = await pickPlayableCandidate([lookup], 7000);
+      if (lookupPlayable) return lookupPlayable;
       const newgroundsInfo = await fetchNewgroundsReaderLookup(id);
-      if (newgroundsInfo && newgroundsInfo.url) return newgroundsInfo;
+      const fallbackPlayable = await pickPlayableCandidate([newgroundsInfo], 7000);
+      if (fallbackPlayable) return fallbackPlayable;
       return null;
     }
     let libraryEntry = null;
@@ -429,23 +448,16 @@
       libraryEntry = library.find(entry => entry && Number(entry.id) === id) || null;
     }
     const directCdnUrl = "https://geometrydashfiles.b-cdn.net/music/" + id + ".ogg";
-    const candidates = [directCdnUrl];
-    if (libraryEntry && libraryEntry.url) candidates.push(libraryEntry.url);
-    for (const candidate of candidates) {
-      const normalized = normalizeSongUrl(candidate);
-      if (!normalized) continue;
-      if (await probeAudioUrl(normalized)) {
-        const artists = libraryEntry && Array.isArray(libraryEntry.artists) ? libraryEntry.artists : [];
-        return {
-          id,
-          name: libraryEntry && libraryEntry.name ? String(libraryEntry.name) : "Song #" + id,
-          artist: artists.length && artists[0] && artists[0].name ? String(artists[0].name) : "",
-          url: normalized,
-          source: "GD Music Library"
-        };
-      }
-    }
-    return null;
+    const artists = libraryEntry && Array.isArray(libraryEntry.artists) ? libraryEntry.artists : [];
+    const songInfo = {
+      id,
+      name: libraryEntry && libraryEntry.name ? String(libraryEntry.name) : "Song #" + id,
+      artist: artists.length && artists[0] && artists[0].name ? String(artists[0].name) : "",
+      source: "GD Music Library"
+    };
+    const candidates = [{ ...songInfo, url: directCdnUrl }];
+    if (libraryEntry && libraryEntry.url) candidates.push({ ...songInfo, url: libraryEntry.url });
+    return pickPlayableCandidate(candidates, 7000);
   }
 
   function makeSongResolution(songUrl, songName, songArtist, songSource, unresolvedSongId = "", unresolvedSongType = "") {
