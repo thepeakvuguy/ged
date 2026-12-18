@@ -4949,21 +4949,35 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  const importW = Math.min(440, cardW - 60);
  const importH = 92;
  const importY = barAreaY + 28;
- const importBg = this.add.nineslice(cx, importY, "GJ_button01", null, importW, importH, 26, 26, 26, 26)
- .setScrollFactor(0).setDepth(155).setInteractive();
- const importIcon = this.add.image(cx - importW / 2 + 58, importY, "GD_import_icon")
- .setScrollFactor(0).setDepth(156).setOrigin(0.5, 0.5);
+ const importVisual = this.add.container(cx, importY).setScrollFactor(0).setDepth(155);
+ const importBg = this.add.nineslice(0, 0, "GJ_button01", null, importW, importH, 26, 26, 26, 26);
+ const importIcon = this.add.image(-importW / 2 + 58, 0, "GD_import_icon").setOrigin(0.5, 0.5);
  const importFrame = this.textures.getFrame("GD_import_icon");
  if (importFrame) importIcon.setScale(Math.min(64 / importFrame.height, 64 / importFrame.width));
  else importIcon.setScale(0.28);
- const importLabel = this.add.bitmapText(cx + 24, importY - 2, "goldFont", "Import Level", 44)
- .setScrollFactor(0).setDepth(156).setOrigin(0.5, 0.5);
+ const importLabel = this.add.bitmapText(24, -2, "goldFont", "Import Level", 44).setOrigin(0.5, 0.5);
+ importVisual.add([importBg, importIcon, importLabel]);
+ const importHit = this.add.rectangle(cx, importY, importW, importH, 0xffffff, 0.001)
+ .setScrollFactor(0).setDepth(158).setInteractive({ useHandCursor: true });
  const importHelp = this.add.bitmapText(cx, importY + importH / 2 + 32, "bigFont", "Load a Geometry Dash .gmd or .txt file from this device.", 24)
  .setScrollFactor(0).setDepth(155).setOrigin(0.5, 0.5).setAlpha(0.85);
  if (importHelp.width > cardW - 30) importHelp.setScale((cardW - 30) / importHelp.width);
- this._makeCompositeBouncyButton(importBg, [importBg, importIcon, importLabel], 0.95, () => this._openLevelImportPicker());
- barObjs.push(importBg, importIcon, importLabel, importHelp);
- cardContainer.add([importBg, importIcon, importLabel, importHelp]);
+ const tweenImportScale = (scale, duration) => {
+   this.tweens.killTweensOf(importVisual);
+   this.tweens.add({ targets: importVisual, scaleX: scale, scaleY: scale, duration, ease: "Bounce.Out" });
+ };
+ importHit.on("pointerover", () => { if (!importHit._pressed) tweenImportScale(1.12, 300); });
+ importHit.on("pointerdown", () => { importHit._pressed = true; tweenImportScale(1.26, 300); });
+ importHit.on("pointerout", () => { importHit._pressed = false; tweenImportScale(1, 400); });
+ importHit.on("pointerupoutside", () => { importHit._pressed = false; tweenImportScale(1, 400); });
+ importHit.on("pointerup", () => {
+   if (!importHit._pressed) return;
+   importHit._pressed = false;
+   tweenImportScale(1, 300);
+   this._openLevelImportPicker();
+ });
+ barObjs.push(importVisual, importHit, importHelp);
+ cardContainer.add([importVisual, importHit, importHelp]);
  return;
  }
  const bestNormal = parseFloat(localStorage.getItem("bestPercent_" + (window.currentlevel[2] || "level_1")) || "0");
