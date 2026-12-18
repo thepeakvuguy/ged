@@ -3641,9 +3641,6 @@ _applyMirrorEffect() {
     applyScreenObj(this._level._ceilingShadowR, sw + 1);
     const bg = this._bg;
     if (bg) {
-      bg.setFlipX(isMirrored);
-      bg.setPosition(cx - (cx * cos - cy * sin), cy - (cx * sin + cy * cos));
-      bg.rotation = th;
       let cover = 1;
       if (th !== 0) {
         cover = Math.max(
@@ -3651,6 +3648,9 @@ _applyMirrorEffect() {
           (Math.abs(sw * sin) + Math.abs(sh * cos)) / sh
         );
       }
+      bg.setFlipX(isMirrored);
+      bg.setPosition(cx - cover * (cx * cos - cy * sin), cy - cover * (cx * sin + cy * cos));
+      bg.rotation = th;
       bg.setScale(cover);
       bg.tileScaleX = z / cover;
       bg.tileScaleY = z / cover;
