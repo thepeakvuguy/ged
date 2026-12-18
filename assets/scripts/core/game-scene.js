@@ -1427,6 +1427,7 @@ class GameScene extends UIScene {
         this._levelEditor._initEditorLogic();
         return;
     }
+    this._camFxRender = null;
     this._cameraX = -centerX;
     this._cameraY = 0;
     this._cameraXRef._v = this._cameraX;
@@ -1692,6 +1693,7 @@ class GameScene extends UIScene {
     fileInput.click();
   }
   _resetGameplayState() {
+    this._camFxRender = null;
     this._cameraX = -centerX;
     this._cameraY = 0;
     this._cameraXRef._v = -centerX;
@@ -1944,6 +1946,7 @@ class GameScene extends UIScene {
     this._resetRenderQuality();
     this._practicedMode.resetAutoTracking();
     this._playerWorldX = checkpoint.x;
+    this._restoreCameraFxRender();
     this._cameraX = checkpoint.cameraX;
     this._cameraY = checkpoint.cameraY;
     this._cameraXRef._v = this._cameraX;
@@ -2177,6 +2180,7 @@ class GameScene extends UIScene {
     this._level.checkTouchTriggers?.(checkpoint.x);
     this._level.resetVisibility();
     this._level.applyShakeToOffsets?.(this.time.now);
+    this._applyCameraTriggerFx();
     this._level.additiveContainer.x = -this._cameraX + (this._level.shakeOffsetX || 0);
     this._level.additiveContainer.y = this._cameraY + (this._level.shakeOffsetY || 0);
     this._level.container.x = -this._cameraX + (this._level.shakeOffsetX || 0);
@@ -2186,7 +2190,6 @@ class GameScene extends UIScene {
     this._level.updateVisibility(this._cameraX);
     this._level.updateObjectDebugIds();
     this._updateBackground();
-    this._applyCameraTriggerFx();
     this._applyMirrorEffect();
     this._practiceBypassPending = false;
     if (window.practiceMusicSync) {
@@ -2776,6 +2779,7 @@ class GameScene extends UIScene {
     }
     if (this._levelWon) {
       this._deltaBuffer = 0;
+      this._restoreCameraFxRender();
       if (this._endCamTween) {
         const visMaxSection = this._endCamTween;
         this._cameraX = visMaxSection.fromX + (visMaxSection.toX - visMaxSection.fromX) * visMaxSection.p;
@@ -3266,6 +3270,7 @@ class GameScene extends UIScene {
     if (this._isDual) this._state2.lastY = initialY2;
     this._state.ignorePortals = false;
     this._state2.ignorePortals = false;
+    this._restoreCameraFxRender();
     if (!this._endCameraOverride) {
       const cameraOffsetX = this._playerWorldX - centerX;
       if (this._level.endXPos > 0) {
@@ -3495,6 +3500,13 @@ _applyMirrorEffect() {
   }
   if (this._bg.flipX) this._bg.setFlipX(false);
 }
+  _restoreCameraFxRender() {
+    const prev = this._camFxRender;
+    if (!prev) return;
+    this._cameraX -= prev.dx || 0;
+    this._cameraY -= prev.dy || 0;
+    this._camFxRender = null;
+  }
   _applyCameraTriggerFx() {
     const fx = this._level?._camFx;
     if (!fx) return;
@@ -3513,8 +3525,11 @@ _applyMirrorEffect() {
     }
     camX += fx.offX || 0;
     camY += fx.offY || 0;
+    const dx = camX - this._cameraX;
+    const dy = camY - this._cameraY;
     this._cameraX = camX;
     this._cameraY = camY;
+    this._camFxRender = { dx, dy };
     this._cameraXRef._v = camX;
   }
   _resetCameraFxTransforms() {
