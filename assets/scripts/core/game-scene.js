@@ -178,6 +178,7 @@ class PracticeMode {
       dualY: scene._state2?.y,
       dualYVelocity: scene._state2?.yVelocity,
       dualGravityFlipped: scene._state2?.gravityFlipped,
+      dualGravity: scene._state2?.gravity ?? null,
       dualOnGround: scene._state2?.onGround,
       dualOnCeiling: scene._state2?.onCeiling,
       dualCanJump: scene._state2?.canJump,
@@ -1494,6 +1495,9 @@ class GameScene extends UIScene {
 
     this._level.resetObjects();
     this._level.resetColorTriggers();
+    this._level.resetCameraTriggers?.();
+    this._level.resetGravityTriggers?.();
+    this._level.resetBackgroundEffectTriggers?.();
     this._level.resetAlphaTriggers();
     this._level.resetRotateTriggers();
     this._level.resetPulseTriggers();
@@ -1760,6 +1764,9 @@ class GameScene extends UIScene {
     this._level.shiftGroundTiles(this._cameraX - _0x2ba78a);
     this._level.resetGroundState();
     this._level.resetColorTriggers();
+    this._level.resetCameraTriggers?.();
+    this._level.resetGravityTriggers?.();
+    this._level.resetBackgroundEffectTriggers?.();
     this._level.resetAlphaTriggers();
     this._level.resetRotateTriggers();
     this._level.resetPulseTriggers();
@@ -2101,6 +2108,7 @@ class GameScene extends UIScene {
       if (Number.isFinite(Number(checkpoint.dualY))) this._state2.y = Number(checkpoint.dualY);
       if (Number.isFinite(Number(checkpoint.dualYVelocity))) this._state2.yVelocity = Number(checkpoint.dualYVelocity);
       if (checkpoint.dualIsMini !== undefined) this._state2.isMini = !!checkpoint.dualIsMini;
+      this._state2.gravity = checkpoint.dualGravity !== undefined ? checkpoint.dualGravity : null;
       if (checkpoint.dualGameMode) this._setPlayerGamemode(this._player2, this._state2, checkpoint.dualGameMode, true);
       if (this._state2.isSwing) {
         this._state2._swingFlipPending = !!checkpoint.dualSwingFlipPending;
@@ -2131,6 +2139,9 @@ class GameScene extends UIScene {
       if (this._player2) this._player2._hitboxTrail = [];
     }
     this._level.resetColorTriggers();
+    this._level.resetCameraTriggers?.();
+    this._level.resetGravityTriggers?.();
+    this._level.resetBackgroundEffectTriggers?.();
     this._level.resetAlphaTriggers();
     this._level.resetRotateTriggers();
     this._level.resetPulseTriggers();
@@ -2159,6 +2170,10 @@ class GameScene extends UIScene {
     this._level.checkCollisionTriggers?.(checkpoint.x);
     this._level.checkInstantCountTriggers?.(checkpoint.x, this._colorManager);
     this._level.checkOnDeathTriggers?.(checkpoint.x);
+    this._level.checkGravityTriggers?.(checkpoint.x);
+    this._level.checkBackgroundEffectTriggers?.(checkpoint.x);
+    this._level.checkCameraTriggers?.(checkpoint.x);
+    this._level.stepCameraTriggers?.(1000);
     this._level.checkTouchTriggers?.(checkpoint.x);
     this._level.resetVisibility();
     this._level.applyShakeToOffsets?.(this.time.now);
@@ -2171,6 +2186,7 @@ class GameScene extends UIScene {
     this._level.updateVisibility(this._cameraX);
     this._level.updateObjectDebugIds();
     this._updateBackground();
+    this._applyCameraTriggerFx();
     this._applyMirrorEffect();
     this._practiceBypassPending = false;
     if (window.practiceMusicSync) {
@@ -2765,6 +2781,7 @@ class GameScene extends UIScene {
         this._cameraX = visMaxSection.fromX + (visMaxSection.toX - visMaxSection.fromX) * visMaxSection.p;
         this._cameraY = visMaxSection.fromY + (visMaxSection.toY - visMaxSection.fromY) * visMaxSection.p;
       }
+      this._applyCameraTriggerFx();
       this._cameraXRef._v = this._cameraX;
       this._level.additiveContainer.x = -this._cameraX + (this._level.shakeOffsetX || 0);
       this._level.additiveContainer.y = this._cameraY + (this._level.shakeOffsetY || 0);
@@ -3074,6 +3091,16 @@ class GameScene extends UIScene {
       }
       if (!this._state.isDead) {
         let playerX = this._playerWorldX;
+        this._level.checkGravityTriggers?.(playerX);
+        this._level.checkTouchGravityTriggers?.(playerX, this._state.y, 1);
+        if (this._isDual && !this._state2.isDead) {
+          this._level.checkTouchGravityTriggers?.(playerX, this._state2.y, 2);
+        }
+        this._level.checkBackgroundEffectTriggers?.(playerX);
+        this._level.checkTouchBackgroundEffectTriggers?.(playerX, this._state.y);
+        if (this._isDual && !this._state2.isDead) {
+          this._level.checkTouchBackgroundEffectTriggers?.(playerX, this._state2.y);
+        }
         if (!this._applyColorTriggerFn) {
           this._applyColorTriggerFn = (colorTrigger) => {
           this._colorManager.triggerColor(colorTrigger.index, colorTrigger.color, colorTrigger.duration, colorTrigger.copy, colorTrigger.opacity);
@@ -3278,6 +3305,17 @@ class GameScene extends UIScene {
     if (!this._endCameraOverride) {
       this._updateCameraY(quantizedDelta);
     }
+    if (!this._state.isDead) {
+      this._level.checkCameraTriggers?.(this._playerWorldX);
+      if (this._level.checkTouchCameraTriggers) {
+        this._level.checkTouchCameraTriggers(this._playerWorldX, this._state.y);
+        if (this._isDual && !this._state2.isDead) {
+          this._level.checkTouchCameraTriggers(this._playerWorldX, this._state2.y);
+        }
+      }
+      this._level.stepCameraTriggers?.(quantizedDelta / 60);
+    }
+    this._applyCameraTriggerFx();
     this._level.additiveContainer.x = -this._cameraX + (this._level.shakeOffsetX || 0);
     this._level.additiveContainer.y = this._cameraY + (this._level.shakeOffsetY || 0);
     this._level.container.x = -this._cameraX + (this._level.shakeOffsetX || 0);
@@ -3426,6 +3464,19 @@ _mirrorTransformObjects(p) {
   if (saved.length) this.events.once("render", this._restoreMirrorTransforms, this);
 }
 _applyMirrorEffect() {
+    const fx = this._level?._camFx;
+    const zoomVal = Number(fx?.zoom);
+    const z = Number.isFinite(zoomVal) && zoomVal > 0.05 ? Math.min(zoomVal, 8) : 1;
+    const th = Number(fx?.rot) || 0;
+    if (z !== 1 || Math.abs(th) > 1e-6) {
+      this._camFxApplied = true;
+      this._applyWorldCameraFx();
+      return;
+    }
+    if (this._camFxApplied) {
+      this._resetCameraFxTransforms();
+      this._camFxApplied = false;
+    }
    const p = this._mirrorProgress();
     const containers = [this._level.additiveContainer, this._level.container, this._level.topContainer];
     if (p >= 1) {
@@ -3444,6 +3495,185 @@ _applyMirrorEffect() {
   }
   if (this._bg.flipX) this._bg.setFlipX(false);
 }
+  _applyCameraTriggerFx() {
+    const fx = this._level?._camFx;
+    if (!fx) return;
+    let camX = this._cameraX;
+    let camY = this._cameraY;
+    const locks = fx.locks;
+    const lockX = locks && locks.X;
+    const lockY = locks && locks.Y;
+    if (lockX && lockX.blend > 0) {
+      const staticCamX = lockX.x - screenWidth / 2;
+      camX = camX + (staticCamX - camX) * Math.min(1, lockX.blend);
+    }
+    if (lockY && lockY.blend > 0) {
+      const staticCamY = screenHeight / 2 - lockY.y;
+      camY = camY + (staticCamY - camY) * Math.min(1, lockY.blend);
+    }
+    camX += fx.offX || 0;
+    camY += fx.offY || 0;
+    this._cameraX = camX;
+    this._cameraY = camY;
+    this._cameraXRef._v = camX;
+  }
+  _resetCameraFxTransforms() {
+    for (const tile of [
+      ...(this._level._groundTiles || []),
+      ...(this._level._ceilingTiles || []),
+      ...(this._level._ground2Tiles || []),
+      ...(this._level._ceiling2Tiles || [])
+    ]) {
+      if (!tile) continue;
+      tile.scaleX = 1;
+      tile.scaleY = 1;
+      tile.rotation = 0;
+      tile.setFlipX(false);
+    }
+    for (const obj of [
+      this._level._groundLine, this._level._ceilingLine,
+      this._level._groundShadowL, this._level._groundShadowR,
+      this._level._ceilingShadowL, this._level._ceilingShadowR
+    ]) {
+      if (obj) obj.rotation = 0;
+    }
+    if (this._level._groundShadowL) this._level._groundShadowL.x = -1;
+    if (this._level._groundShadowR) this._level._groundShadowR.x = screenWidth + 1;
+    if (this._level._ceilingShadowL) this._level._ceilingShadowL.x = -1;
+    if (this._level._ceilingShadowR) this._level._ceilingShadowR.x = screenWidth + 1;
+    if (this._level._groundLine) this._level._groundLine.x = screenWidth / 2;
+    if (this._level._ceilingLine) this._level._ceilingLine.x = screenWidth / 2;
+    const bg = this._bg;
+    if (bg) {
+      bg.setPosition(0, 0);
+      bg.rotation = 0;
+      bg.scaleX = 1;
+      bg.scaleY = 1;
+      const baseScale = this._bgTileScale || 1;
+      if (bg.tileScaleX !== baseScale) bg.tileScaleX = baseScale;
+      if (bg.tileScaleY !== baseScale) bg.tileScaleY = baseScale;
+      if (bg.flipX) bg.setFlipX(false);
+    }
+  }
+  _applyWorldCameraFx() {
+    const fx = this._level?._camFx || { zoom: 1, rot: 0 };
+    const zoomVal = Number(fx.zoom);
+    const z = Number.isFinite(zoomVal) && zoomVal > 0.05 ? Math.min(zoomVal, 8) : 1;
+    const th = Number(fx.rot) || 0;
+    const isMirrored = !!this._state.mirrored;
+    const sw = screenWidth;
+    const sh = screenHeight;
+    const cx = sw / 2;
+    const cy = sh / 2;
+    const cos = Math.cos(th);
+    const sin = Math.sin(th);
+    const tx = isMirrored ? sw + this._cameraX : -this._cameraX;
+    const ty = this._cameraY;
+    const dx = (tx - cx) * z;
+    const dy = (ty - cy) * z;
+    const posX = cx + dx * cos - dy * sin;
+    const posY = cy + dx * sin + dy * cos;
+    const scaleX = isMirrored ? -z : z;
+    for (const c of [this._level.additiveContainer, this._level.container, this._level.topContainer]) {
+      c.x = posX;
+      c.y = posY;
+      c.scaleX = scaleX;
+      c.scaleY = z;
+      c.rotation = th;
+    }
+    const tileW = this._level._tileW || 0;
+    const fxPoint = (ux, uy) => {
+      const ddx = (ux - cx) * z;
+      const ddy = (uy - cy) * z;
+      return { x: cx + ddx * cos - ddy * sin, y: cy + ddx * sin + ddy * cos };
+    };
+    const applyTile = (tile, isCeiling) => {
+      if (!tile) return;
+      let ux = tile._worldX - this._cameraX;
+      if (isMirrored) ux = sw - ux - tileW;
+      const p = fxPoint(ux, tile.y);
+      tile.x = p.x;
+      tile.y = p.y;
+      tile.scaleX = z;
+      let scaleY = z;
+      if (z < 1 && Math.abs(sin) < 0.001 && cos > 0) {
+        const h = tile.height || 256;
+        if (h > 0) {
+          const need = isCeiling ? p.y / h : (sh - p.y) / h;
+          if (need > scaleY) scaleY = Math.max(need, 0);
+        }
+      }
+      tile.scaleY = scaleY;
+      tile.rotation = th;
+      tile.setFlipX(isMirrored);
+    };
+    for (const tile of this._level._groundTiles || []) applyTile(tile, false);
+    for (const tile of this._level._ceilingTiles || []) applyTile(tile, true);
+    for (const tile of this._level._ground2Tiles || []) applyTile(tile, false);
+    for (const tile of this._level._ceiling2Tiles || []) applyTile(tile, true);
+    const applyScreenObj = (obj, baseX) => {
+      if (!obj) return;
+      const p = fxPoint(baseX, obj.y);
+      obj.x = p.x;
+      obj.y = p.y;
+      obj.rotation = th;
+    };
+    applyScreenObj(this._level._groundLine, sw / 2);
+    applyScreenObj(this._level._ceilingLine, sw / 2);
+    applyScreenObj(this._level._groundShadowL, -1);
+    applyScreenObj(this._level._groundShadowR, sw + 1);
+    applyScreenObj(this._level._ceilingShadowL, -1);
+    applyScreenObj(this._level._ceilingShadowR, sw + 1);
+    const bg = this._bg;
+    if (bg) {
+      bg.setFlipX(isMirrored);
+      bg.setPosition(cx - (cx * cos - cy * sin), cy - (cx * sin + cy * cos));
+      bg.rotation = th;
+      let cover = 1;
+      if (th !== 0) {
+        cover = Math.max(
+          (Math.abs(sw * cos) + Math.abs(sh * sin)) / sw,
+          (Math.abs(sw * sin) + Math.abs(sh * cos)) / sh
+        );
+      }
+      bg.setScale(cover);
+      bg.tileScaleX = z / cover;
+      bg.tileScaleY = z / cover;
+    }
+    this._applyPlayerFx();
+  }
+  _applyPlayerFx() {
+    const fx = this._level?._camFx;
+    const zoomVal = fx ? Number(fx.zoom) : 1;
+    const z = Number.isFinite(zoomVal) && zoomVal > 0.05 ? Math.min(zoomVal, 8) : 1;
+    const th = fx ? (Number(fx.rot) || 0) : 0;
+    if (z === 1 && Math.abs(th) < 1e-6) {
+      for (const pl of [this._player, this._player2]) if (pl) pl._fxNeedsApply = false;
+      return;
+    }
+    const cx = screenWidth / 2;
+    const cy = screenHeight / 2;
+    const cos = Math.cos(th);
+    const sin = Math.sin(th);
+    const applySprite = (spr) => {
+      if (!spr || !spr.visible) return;
+      const dx = (spr.x - cx) * z;
+      const dy = (spr.y - cy) * z;
+      spr.x = cx + dx * cos - dy * sin;
+      spr.y = cy + dx * sin + dy * cos;
+      spr.scaleX *= z;
+      spr.scaleY *= z;
+      spr.rotation += th;
+    };
+    for (const pl of [this._player, this._player2]) {
+      if (!pl || !pl._fxNeedsApply) continue;
+      pl._fxNeedsApply = false;
+      for (const layer of pl._allLayers || []) applySprite(layer && layer.sprite);
+      applySprite(pl._dashAnimationSprite);
+      applySprite(pl._shipFireSprite);
+      applySprite(pl._robotJumpFlameSprite);
+    }
+  }
   _pushHitboxTrail(trail, x, y, rotation, size, isWave) {
     const entry = trail.length >= 180 ? trail.shift() : {};
     entry.x = x;

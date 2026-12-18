@@ -945,6 +945,22 @@ window.LevelObject = class LevelObject {
     this._spawnTriggers = [];
     this._spawnTriggerIdx = 0;
     this._activeSpawnDelays = [];
+    // Camera trigger family: 1913 Zoom / 1914 Static / 1916 Offset / 2015 Rotate.
+    this._cameraTriggers = [];
+    this._cameraTriggerIdx = 0;
+    this._cameraTriggersSorted = false;
+    this._touchCameraTriggerActivated = new Set();
+    this._activeCameraTweens = [];
+    this._camFx = { zoom: 1, rot: 0, offX: 0, offY: 0, locks: { X: null, Y: null } };
+    // 2016 Camera Guide markers: invisible group positions used by Static locks.
+    this._cameraGuides = {};
+    this._gravityTriggers = [];
+    this._gravityTriggerIdx = 0;
+    this._gravityTriggersSorted = false;
+    this._touchGravityTriggerActivated = new Set();
+    this._backgroundEffectTriggers = [];
+    this._backgroundEffectTriggerIdx = 0;
+    this._touchBackgroundEffectActivated = new Set();
     this._colorChannelSprites = {};
     this._ground2Tint = 0xffffff;
     this._groupSprites = {};
@@ -1264,6 +1280,36 @@ window.LevelObject = class LevelObject {
     addRawGroups(levelObj?.groups);
 
     return [...new Set(values)];
+  }
+
+  _getTeleportGroupTarget(levelObj) {
+    const targetGroup = this._parseSingleTriggerGroupId(
+      levelObj?._raw?.[51] ?? levelObj?._raw?.["51"] ?? 0
+    );
+    if (!targetGroup) return null;
+
+    const levelObjects = Array.isArray(this._sourceLevelObjects)
+      ? this._sourceLevelObjects
+      : (Array.isArray(window.levelObjects) ? window.levelObjects : []);
+    const groupedObjects = levelObjects.filter(candidate =>
+      candidate &&
+      candidate !== levelObj &&
+      this._getLevelObjectGroupIds(candidate).includes(targetGroup)
+    );
+
+    // Geometry Dash 2.2 uses object 2064 as the visible orange destination.
+    // Fall back to another grouped object so portals authored against a plain
+    // target object still have usable coordinates.
+    const targetObject = groupedObjects.find(candidate => parseInt(candidate.id ?? 0, 10) === 2064)
+      || groupedObjects.find(candidate => parseInt(candidate.id ?? 0, 10) !== 2902)
+      || groupedObjects[0];
+    if (!targetObject) return null;
+
+    const x = Number(targetObject.x ?? targetObject._raw?.[2] ?? targetObject._raw?.["2"]);
+    const y = Number(targetObject.y ?? targetObject._raw?.[3] ?? targetObject._raw?.["3"]);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+
+    return { targetGroup, x: x * 2, y: y * 2 };
   }
 
   _parseSingleTriggerGroupId(value, fallback = 0) {
@@ -1982,7 +2028,14 @@ window.LevelObject = class LevelObject {
     const hasGround2 = this._scene.textures.exists(ground2TexKey);
     const tileCount = this._groundTiles.length;
     const groundShift = this._groundShift || 0;
-    const firstColumn = Math.floor((cameraX - SHAKE_MAX_OFFSET - groundShift) / tileWidth);
+    const _fx = this._camFx;
+    let _leftEdgeMargin = 0;
+    if (_fx) {
+      const _z = _fx.zoom > 0 ? _fx.zoom : 1;
+      if (_z < 1) _leftEdgeMargin = (screenWidth / 2) * (1 / _z - 1);
+      _leftEdgeMargin += (screenHeight / 2) * Math.abs(Math.sin(_fx.rot || 0));
+    }
+    const firstColumn = Math.floor((cameraX - SHAKE_MAX_OFFSET - groundShift - _leftEdgeMargin) / tileWidth);
     for (let i = 0; i < tileCount; i++) {
       let groundTile = this._groundTiles[i];
       let ceilingTile = this._ceilingTiles[i];
@@ -2924,6 +2977,87 @@ window.LevelObject = class LevelObject {
         targetGroup: parseInt(_raw[51] ?? 0, 10),
         delay: Math.max(0, parseFloat(_raw[63] ?? 0) || 0),
         randomDelay: Math.max(0, parseFloat(_raw[556] ?? _raw["556"] ?? 0) || 0)
+      });
+    }
+
+    // Camera Guide (2016): invisible marker group used as the Static/zoom target.
+    if (levelObj.id === 2016) {
+      const guideGids = this._getLevelObjectGroupIds(levelObj);
+      const guideY = typeof b === "function" ? b(levelObj.y * 2) : levelObj.y * 2;
+      for (const gid of guideGids) {
+        if (!this._cameraGuides[gid]) this._cameraGuides[gid] = [];
+        this._cameraGuides[gid].push({ x: levelObj.x * 2, y: guideY });
+      }
+    }
+
+    // Camera trigger family: 1913 Zoom, 1914 Static, 1916 Camera Offset,
+    // 2015 Camera Rotate. 2925 (camera mode) stays skipped.
+    if ([1913, 1914, 1916, 2015].includes(levelObj.id)) {
+      const _raw = levelObj._raw || {};
+      const _num = (key, dflt) => {
+        const v = parseFloat(_raw?.[key] ?? _raw?.[String(key)] ?? "");
+        return Number.isFinite(v) ? v : dflt;
+      };
+      const _int = (key, dflt) => {
+        const v = parseInt(_raw?.[key] ?? _raw?.[String(key)] ?? "", 10);
+        return Number.isFinite(v) ? v : dflt;
+      };
+      const _flag = (key) => String(_raw?.[key] ?? _raw?.[String(key)] ?? "0") === "1";
+      const cameraTrig = {
+        ...triggerBase,
+        kind: levelObj.id,
+        x: levelObj.x * 2,
+        y: levelObj.y * 2,
+        touchTriggered: _flag(11),
+        duration: _num(10, 0.5),
+        easingType: _int(30, 0),
+        easingRate: _num(85, 2)
+      };
+      if (levelObj.id === 1913) {
+        cameraTrig.zoom = _num(371, 1);
+      } else if (levelObj.id === 1916) {
+        cameraTrig.offsetX = _num(28, 0) * 2;
+        cameraTrig.offsetY = _num(29, 0) * 2;
+        cameraTrig.axis = _int(101, 0);
+      } else if (levelObj.id === 1914) {
+        cameraTrig.targetGroup = _int(71, 0);
+        cameraTrig.exitStatic = _flag(110);
+        cameraTrig.exitInstant = _flag(212);
+        cameraTrig.follow = _flag(453);
+        cameraTrig.axis = _int(101, 0);
+      } else if (levelObj.id === 2015) {
+        cameraTrig.degrees = _num(68, 0);
+        cameraTrig.add = _flag(394);
+      }
+      this._cameraTriggers.push(cameraTrig);
+    }
+
+    // 2.2 Gravity trigger (2066): sets gravity force for the target player(s).
+    if (levelObj.id === 2066) {
+      const raw = levelObj._raw || {};
+      const force = Number.parseFloat(raw[148] ?? raw["148"]);
+      if (Number.isFinite(force)) {
+        this._gravityTriggers.push({
+          ...triggerBase,
+          x: levelObj.x * 2,
+          y: levelObj.y * 2,
+          force,
+          touchTriggered: String(raw[11] ?? raw["11"] ?? "0") === "1",
+          targetPlayer1: String(raw[138] ?? raw["138"] ?? "0") === "1",
+          targetPlayer2: String(raw[200] ?? raw["200"] ?? "0") === "1",
+          targetTouch: String(raw[201] ?? raw["201"] ?? "0") === "1"
+        });
+      }
+    }
+
+    // 2.2 BG Effect trigger (1819): turns off background particle/trail effects.
+    if (levelObj.id === 1819) {
+      const _raw = levelObj._raw || {};
+      this._backgroundEffectTriggers.push({
+        ...triggerBase,
+        x: levelObj.x * 2,
+        y: levelObj.y * 2,
+        touchTriggered: String(_raw[11] ?? _raw["11"] ?? "0") === "1"
       });
     }
 
@@ -3997,6 +4131,7 @@ window.LevelObject = class LevelObject {
         1331: "spider",
         1933: "swing",
         747: "teleport",
+        2902: "teleport_group",
         286: "dual_on",
         287: "dual_off"
       }[levelObj.id];
@@ -4016,6 +4151,7 @@ window.LevelObject = class LevelObject {
         spider: "portal_spider",
         swing: "portal_swing",
         teleport: "portal_teleport",
+        teleport_group: "portal_teleport",
         mirrora: "portal_mirror_on",
         mirrorb: "portal_mirror_off",
         shrink: "portal_mini_on",
@@ -4037,10 +4173,21 @@ window.LevelObject = class LevelObject {
         collider.portalY = worldY;
         collider.freeMode = String(levelObj._raw?.[111] ?? "0") === "1";
         if (isTeleportPortal) {
-          const yOffset = this._getTeleportPortalYOffset(levelObj);
-          collider.teleportTargetX = worldX;
-          collider.teleportTargetY = worldY + yOffset * 2;
-          collider.teleportYOffset = yOffset * 2;
+          const targetGroup = this._parseSingleTriggerGroupId(levelObj._raw?.[51] ?? levelObj._raw?.["51"] ?? 0);
+          const useGroupTarget = portalSub === "teleport_group" || (portalSub === "teleport" && targetGroup > 0);
+          const target = useGroupTarget ? this._getTeleportGroupTarget(levelObj) : null;
+          if (target) {
+            collider.teleportTargetGroup = target.targetGroup;
+            collider.teleportTargetX = target.x;
+            collider.teleportTargetY = target.y;
+          } else if (portalSub === "teleport_group") {
+            collider.teleportTargetGroup = 0;
+          } else {
+            const yOffset = this._getTeleportPortalYOffset(levelObj);
+            collider.teleportTargetX = worldX;
+            collider.teleportTargetY = worldY + yOffset * 2;
+            collider.teleportYOffset = yOffset * 2;
+          }
         }
         registerCollider(collider);
         this.objects.push(collider);
@@ -4271,6 +4418,9 @@ window.LevelObject = class LevelObject {
 
     this._timeWarpTriggers.sort((a, b) => a.x - b.x);
     this._colorTriggers.sort((a, b) => a.x - b.x);
+    this._cameraTriggers.sort((a, b) => a.x - b.x);
+    this._gravityTriggers.sort((a, b) => a.x - b.x);
+    this._backgroundEffectTriggers.sort((a, b) => a.x - b.x);
     this._enterEffectTriggers.sort((a, b) => a.x - b.x);
     this._moveTriggers.sort((a, b) => a.x - b.x);
     this._alphaTriggers.sort((a, b) => a.x - b.x);
@@ -4523,6 +4673,286 @@ window.LevelObject = class LevelObject {
     this._colorDirty = true;
     this._colorTriggerIdx = 0;
     this._touchColorTriggerActivated = new Set();
+  }
+
+  _getCameraStaticTarget(groupId) {
+    const sprites = this._getUniqueGroupSprites(groupId);
+    const guides = this._cameraGuides?.[groupId];
+    if ((!sprites || !sprites.length) && (!guides || !guides.length)) return null;
+    let sx = 0;
+    let sy = 0;
+    let n = 0;
+    for (const spr of sprites || []) {
+      sx += spr.x;
+      sy += spr.y;
+      n++;
+    }
+    for (const guide of guides || []) {
+      sx += guide.x;
+      sy += guide.y;
+      n++;
+    }
+    return { x: sx / n, y: sy / n };
+  }
+
+  _startCameraTrigger(trig) {
+    if (!trig || !this._isTriggerSaveObjectLive(trig.uid)) return;
+    const fx = this._camFx;
+    const dur = Math.max(0, Number(trig.duration) || 0);
+    const anim = {
+      trig,
+      elapsed: 0,
+      dur,
+      easingType: trig.easingType | 0,
+      easingRate: trig.easingRate || 2
+    };
+    if (trig.kind === 1913) {
+      anim.prop = "zoom";
+      anim.from = fx.zoom;
+      anim.delta = trig.zoom - fx.zoom;
+      this._activeCameraTweens = this._activeCameraTweens.filter(a => a.prop !== "zoom");
+      this._activeCameraTweens.push(anim);
+    } else if (trig.kind === 1916) {
+      anim.prop = "off";
+      anim.fromX = fx.offX;
+      anim.fromY = fx.offY;
+      anim.dx = (trig.axis === 2 ? fx.offX : trig.offsetX) - fx.offX;
+      anim.dy = (trig.axis === 1 ? fx.offY : trig.offsetY) - fx.offY;
+      this._activeCameraTweens = this._activeCameraTweens.filter(a => a.prop !== "off");
+      this._activeCameraTweens.push(anim);
+    } else if (trig.kind === 2015) {
+      anim.prop = "rot";
+      anim.from = fx.rot;
+      const targetRot = ((trig.degrees || 0) * Math.PI) / 180;
+      anim.delta = (trig.add ? fx.rot + targetRot : targetRot) - fx.rot;
+      this._activeCameraTweens = this._activeCameraTweens.filter(a => a.prop !== "rot");
+      this._activeCameraTweens.push(anim);
+    } else if (trig.kind === 1914) {
+      const locks = fx.locks;
+      const slotOf = (axis) => (axis === 1 ? ["X"] : axis === 2 ? ["Y"] : ["X", "Y"]);
+      const dropTweens = (slot, prop) => {
+        this._activeCameraTweens = this._activeCameraTweens.filter(a => !(a.prop === prop && a.slot === slot));
+      };
+      if (trig.exitStatic) {
+        const targets = ["X", "Y"].filter(
+          s => locks[s] && (!trig.targetGroup || locks[s].targetGroup === trig.targetGroup)
+        );
+        if (!targets.length) return;
+        for (const s of targets) {
+          dropTweens(s, "staticBlend");
+          if (trig.exitInstant || dur <= 0) {
+            dropTweens(s, "staticExit");
+            locks[s] = null;
+          } else {
+            dropTweens(s, "staticExit");
+            this._activeCameraTweens.push({
+              trig, slot: s, elapsed: 0, dur,
+              easingType: anim.easingType, easingRate: anim.easingRate,
+              prop: "staticExit", fromBlend: locks[s].blend
+            });
+          }
+        }
+      } else {
+        const target = this._getCameraStaticTarget(trig.targetGroup);
+        if (!target) return;
+        for (const s of slotOf(trig.axis)) {
+          let lock = locks[s];
+          if (!lock) {
+            lock = { blend: 0, x: target.x, y: target.y, follow: false, targetGroup: 0 };
+            locks[s] = lock;
+          }
+          lock.x = target.x;
+          lock.y = target.y;
+          lock.follow = !!trig.follow;
+          lock.targetGroup = trig.targetGroup || 0;
+          dropTweens(s, "staticBlend");
+          dropTweens(s, "staticExit");
+          this._activeCameraTweens.push({
+            trig, slot: s, elapsed: 0, dur,
+            easingType: anim.easingType, easingRate: anim.easingRate,
+            prop: "staticBlend", from: lock.blend, delta: 1 - lock.blend
+          });
+        }
+      }
+    }
+  }
+
+  checkCameraTriggers(playerX) {
+    if (!this._cameraTriggersSorted) {
+      this._cameraTriggers.sort((a, b) => a.x - b.x);
+      this._cameraTriggersSorted = true;
+    }
+    while (this._cameraTriggerIdx < this._cameraTriggers.length) {
+      const trig = this._cameraTriggers[this._cameraTriggerIdx];
+      if (trig.x > playerX) break;
+      if (!trig.spawnTriggered && !trig.touchTriggered) this._startCameraTrigger(trig);
+      this._cameraTriggerIdx++;
+    }
+  }
+
+  checkTouchCameraTriggers(playerX, playerY) {
+    const px = Number(playerX) || 0;
+    const py = Number(playerY) || 0;
+    this._touchCameraTriggerActivated ||= new Set();
+    const playerHalfSize = (typeof playerSize === "number" ? playerSize : 20);
+    const halfHitbox = 30 + playerHalfSize;
+    for (const trig of this._cameraTriggers) {
+      if (!trig || !trig.touchTriggered || trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
+      const uid = trig.uid ?? `${trig.x},${trig.y},${trig.kind}`;
+      if (this._touchCameraTriggerActivated.has(uid)) continue;
+      if (Math.abs(px - trig.x) <= halfHitbox && Math.abs(py - (trig.y ?? 0)) <= halfHitbox) {
+        this._touchCameraTriggerActivated.add(uid);
+        this._startCameraTrigger(trig);
+      }
+    }
+  }
+
+  stepCameraTriggers(dt) {
+    const fx = this._camFx;
+    let i = 0;
+    while (i < this._activeCameraTweens.length) {
+      const anim = this._activeCameraTweens[i];
+      anim.elapsed += dt;
+      const progress = anim.dur > 0 ? Math.min(anim.elapsed / anim.dur, 1) : 1;
+      const sample = Easing.sample(anim.easingType, anim.easingRate, progress);
+      if (anim.prop === "zoom") {
+        fx.zoom = anim.from + anim.delta * sample;
+      } else if (anim.prop === "rot") {
+        fx.rot = anim.from + anim.delta * sample;
+      } else if (anim.prop === "off") {
+        fx.offX = anim.fromX + anim.dx * sample;
+        fx.offY = anim.fromY + anim.dy * sample;
+      } else if (anim.prop === "staticBlend") {
+        const lock = fx.locks[anim.slot];
+        if (lock) lock.blend = anim.from + anim.delta * sample;
+      } else if (anim.prop === "staticExit") {
+        const lock = fx.locks[anim.slot];
+        if (lock) lock.blend = anim.fromBlend * (1 - sample);
+      }
+      if (progress >= 1) {
+        if (anim.prop === "staticExit") {
+          const lock = fx.locks[anim.slot];
+          if (lock && lock.blend <= 0.0001) fx.locks[anim.slot] = null;
+        }
+        if (anim.prop === "staticBlend") {
+          const lock = fx.locks[anim.slot];
+          if (lock) lock.blend = 1;
+        }
+        this._activeCameraTweens.splice(i, 1);
+      } else {
+        i++;
+      }
+    }
+    for (const slotName of ["X", "Y"]) {
+      const lock = fx.locks[slotName];
+      if (lock && lock.follow) {
+        const target = this._getCameraStaticTarget(lock.targetGroup);
+        if (target) {
+          lock.x = target.x;
+          lock.y = target.y;
+        }
+      }
+    }
+  }
+
+  resetCameraTriggers() {
+    this._cameraTriggerIdx = 0;
+    this._cameraTriggersSorted = false;
+    this._touchCameraTriggerActivated = new Set();
+    this._activeCameraTweens = [];
+    this._camFx = { zoom: 1, rot: 0, offX: 0, offY: 0, locks: { X: null, Y: null } };
+  }
+
+  _applyGravityTrigger(trig, touchedPlayer = null) {
+    if (!trig || !Number.isFinite(Number(trig.force)) || !this._scene) return false;
+    const targetPlayer1 = !!trig.targetPlayer1;
+    const targetPlayer2 = !!trig.targetPlayer2;
+    const targetTouch = !!trig.targetTouch;
+    const hasTarget = targetPlayer1 || targetPlayer2 || targetTouch;
+    const force = Math.max(0, Math.min(2, Number(trig.force)));
+    const applyToPlayer1 = !hasTarget || targetPlayer1 || (targetTouch && touchedPlayer === 1);
+    const applyToPlayer2 = !hasTarget || targetPlayer2 || (targetTouch && touchedPlayer === 2);
+    if (applyToPlayer1 && this._scene._state) this._scene._state.gravity = force;
+    if (applyToPlayer2 && this._scene._state2) this._scene._state2.gravity = force;
+    return applyToPlayer1 || applyToPlayer2;
+  }
+
+  checkGravityTriggers(playerX) {
+    const x = Number(playerX) || 0;
+    if (!this._gravityTriggersSorted) {
+      this._gravityTriggers.sort((a, b) => a.x - b.x);
+      this._gravityTriggersSorted = true;
+    }
+    while (this._gravityTriggerIdx < this._gravityTriggers.length) {
+      const trig = this._gravityTriggers[this._gravityTriggerIdx];
+      if (trig.x > x) break;
+      if (!trig.touchTriggered && !trig.spawnTriggered && !this._isTriggerToggledOff(trig) && this._isTriggerSaveObjectLive(trig.uid)) {
+        this._applyGravityTrigger(trig);
+      }
+      this._gravityTriggerIdx++;
+    }
+  }
+
+  checkTouchGravityTriggers(playerX, playerY, playerIndex = 1) {
+    const px = Number(playerX) || 0;
+    const py = Number(playerY) || 0;
+    const playerHalfSize = typeof playerSize === "number" ? playerSize : 20;
+    const halfHitbox = 30 + playerHalfSize;
+    for (const trig of this._gravityTriggers) {
+      if (!trig || !trig.touchTriggered || trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
+      const uid = trig.uid ?? `${trig.x},${trig.y},${trig.force}`;
+      if (this._touchGravityTriggerActivated.has(uid)) continue;
+      if (Math.abs(px - trig.x) <= halfHitbox && Math.abs(py - (trig.y ?? 0)) <= halfHitbox) {
+        this._touchGravityTriggerActivated.add(uid);
+        this._applyGravityTrigger(trig, playerIndex);
+      }
+    }
+  }
+
+  resetGravityTriggers() {
+    this._gravityTriggerIdx = 0;
+    this._gravityTriggersSorted = false;
+    this._touchGravityTriggerActivated = new Set();
+  }
+
+  _setBackgroundEffectsDisabled(disabled) {
+    if (!this._scene) return;
+    const isDisabled = !!disabled;
+    this._scene._playerBackgroundEffectsDisabled = isDisabled;
+    this._scene._player?.setBackgroundEffectsDisabled?.(isDisabled);
+    this._scene._player2?.setBackgroundEffectsDisabled?.(isDisabled);
+  }
+
+  checkBackgroundEffectTriggers(playerX) {
+    while (this._backgroundEffectTriggerIdx < this._backgroundEffectTriggers.length) {
+      const trig = this._backgroundEffectTriggers[this._backgroundEffectTriggerIdx];
+      if (trig.x > playerX) break;
+      if (!trig.spawnTriggered && !trig.touchTriggered && this._isTriggerSaveObjectLive(trig.uid)) {
+        this._setBackgroundEffectsDisabled(true);
+      }
+      this._backgroundEffectTriggerIdx++;
+    }
+  }
+
+  checkTouchBackgroundEffectTriggers(playerX, playerY) {
+    const px = Number(playerX) || 0;
+    const py = Number(playerY) || 0;
+    const halfHitbox = 30 + (typeof playerSize === "number" ? playerSize : 20);
+    for (const trig of this._backgroundEffectTriggers) {
+      if (!trig?.touchTriggered || trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
+      const uid = trig.uid ?? `${trig.x},${trig.y}`;
+      if (this._touchBackgroundEffectActivated.has(uid)) continue;
+      if (Math.abs(px - trig.x) <= halfHitbox && Math.abs(py - (trig.y ?? 0)) <= halfHitbox) {
+        this._touchBackgroundEffectActivated.add(uid);
+        this._setBackgroundEffectsDisabled(true);
+      }
+    }
+  }
+
+  resetBackgroundEffectTriggers() {
+    this._backgroundEffectTriggerIdx = 0;
+    this._touchBackgroundEffectActivated = new Set();
+    this._setBackgroundEffectsDisabled(false);
   }
   _getSectionIndexForWorldX(worldX) {
     return Math.max(0, Math.floor((Number(worldX) || 0) / 400));
@@ -4883,17 +5313,33 @@ window.LevelObject = class LevelObject {
     if (!Number.isFinite(cd)) cd = 3;
     cd = Math.max(0, Math.min(3, Math.floor(cd)));
 
+    let _visL = _0xa5f1e1;
+    let _visR = _0xa5f1e1 + screenWidth;
+    const _camFx = this._camFx;
+    if (_camFx && (_camFx.zoom < 0.999 || Math.abs(_camFx.rot || 0) > 0.001)) {
+      const _z = _camFx.zoom > 0 ? _camFx.zoom : 1;
+      const _sin = Math.abs(Math.sin(_camFx.rot || 0));
+      const _cos = Math.abs(Math.cos(_camFx.rot || 0));
+      let _grow = Math.max(0, (screenWidth / 2) * (1 / _z - 1));
+      _grow += Math.max(0, (screenWidth * _cos + screenHeight * _sin - screenWidth) / 2);
+      _grow += Math.max(0, (screenHeight * _cos + screenWidth * _sin - screenHeight) / 2);
+      if (_grow > 0) {
+        _visL -= _grow;
+        _visR += _grow;
+      }
+    }
+
     let particleScale, sliderHeight;
     if (cd === 3) {
-      particleScale = Math.max(0, Math.floor((_0xa5f1e1 - 200) / 400));
-      sliderHeight = Math.min(_0x1dce22, Math.floor((_0xa5f1e1 + screenWidth + 200) / 400));
+      particleScale = Math.max(0, Math.floor((_visL - 200) / 400));
+      sliderHeight = Math.min(_0x1dce22, Math.floor((_visR + 200) / 400));
     } else if (cd === 0) {
       particleScale = _0x1dce22 + 1;
       sliderHeight = -1;
     } else {
       const margin = cd === 2 ? 100 : 0;
-      particleScale = Math.max(0, Math.floor((_0xa5f1e1 - margin) / 400));
-      sliderHeight = Math.min(_0x1dce22, Math.floor((_0xa5f1e1 + screenWidth + margin) / 400));
+      particleScale = Math.max(0, Math.floor((_visL - margin) / 400));
+      sliderHeight = Math.min(_0x1dce22, Math.floor((_visR + margin) / 400));
     }
     const _0x1800fc = this._visMinSec;
     const _0xc31046 = this._visMaxSec;
@@ -5767,6 +6213,9 @@ window.LevelObject = class LevelObject {
       this._activeExitEffect = trig.effect;
     }
     for (const trig of spawnMatches(this._moveTriggers)) this._startMoveTriggerTween(trig);
+    for (const trig of spawnMatches(this._cameraTriggers)) this._startCameraTrigger(trig);
+    for (const trig of spawnMatches(this._gravityTriggers)) this._applyGravityTrigger(trig);
+    for (const trig of spawnMatches(this._backgroundEffectTriggers)) this._setBackgroundEffectsDisabled(true);
     for (const trig of spawnMatches(this._alphaTriggers)) this._startAlphaTriggerTween(trig);
     for (const trig of spawnMatches(this._rotateTriggers)) this._startRotateTriggerTween(trig);
     for (const trig of spawnMatches(this._stopTriggers)) this._executeStopTrigger(trig);
