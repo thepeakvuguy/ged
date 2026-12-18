@@ -1,0 +1,475 @@
+(function () {
+  "use strict";
+
+  const DB_NAME = "ttgdash_imported_levels";
+  const STORE_NAME = "levels";
+  const FALLBACK_KEY = "ttgdash_imported_levels";
+  const ID_PREFIX = "imp_";
+
+  const SUPPORTED_TRIGGER_IDS = new Set([
+    22, 23, 24, 25, 26, 27, 28,
+    29, 30, 31, 34,
+    55, 56, 57, 58, 59,
+    104, 105, 221, 717, 718, 743, 744, 899, 900, 901, 915,
+    1006, 1007, 1049, 1268, 1346, 1347, 1520, 1585, 1595,
+    1611, 1612, 1613, 1616, 1811, 1812, 1814, 1815, 1816, 1817, 1935
+  ]);
+
+  let _objectDefs = null;
+  let _openDbPromise = null;
+  let _readyPromise = null;
+
+  function getObjectDefs() {
+    if (!_objectDefs) {
+      try {
+        _objectDefs = typeof window.allobjects === "function" ? (window.allobjects() || {}) : {};
+      } catch (_error) {
+        _objectDefs = {};
+      }
+    }
+    return _objectDefs;
+  }
+
+  function sortRecords(records) {
+    return records.slice().sort((a, b) => {
+      const timeA = Number(a && a.importedAt) || 0;
+      const timeB = Number(b && b.importedAt) || 0;
+      if (timeA !== timeB) return timeA - timeB;
+      return String(a && a.id || "").localeCompare(String(b && b.id || ""));
+    });
+  }
+
+  function openDatabase() {
+    if (_openDbPromise) return _openDbPromise;
+    _openDbPromise = new Promise((resolve, reject) => {
+      if (!("indexedDB" in window) || !window.indexedDB) {
+        reject(new Error("IndexedDB is not available"));
+        return;
+      }
+      const req = window.indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(STORE_NAME)) {
+          db.createObjectStore(STORE_NAME, { keyPath: "id" });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error("Could not open imported level storage"));
+      req.onblocked = () => reject(new Error("Imported level storage is blocked"));
+    });
+    return _openDbPromise;
+  }
+
+  function readAllFromDb(db) {
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, "readonly");
+      const store = tx.objectStore(STORE_NAME);
+      const req = store.getAll();
+      req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+      req.onerror = () => reject(req.error || new Error("Could not read imported levels"));
+    });
+  }
+
+  function putInDb(db, record) {
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, "readwrite");
+      tx.objectStore(STORE_NAME).put(record);
+      tx.oncomplete = () => resolve(record);
+      tx.onerror = () => reject(tx.error || new Error("Could not save the imported level"));
+      tx.onabort = () => reject(tx.error || new Error("Could not save the imported level"));
+    });
+  }
+
+  function deleteFromDb(db, id) {
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, "readwrite");
+      tx.objectStore(STORE_NAME).delete(id);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error("Could not delete the imported level"));
+      tx.onabort = () => reject(tx.error || new Error("Could not delete the imported level"));
+    });
+  }
+
+  function decodeXmlEntities(text) {
+    return String(text || "")
+      .replace(/&#x([0-9a-f]+);/gi, (_m, hex) => String.fromCodePoint(parseInt(hex, 16)))
+      .replace(/&#(\d+);/g, (_m, num) => String.fromCodePoint(parseInt(num, 10)))
+      .replace(/&quot;/g, "\"")
+      .replace(/&apos;/g, "'")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&amp;/g, "&");
+  }
+
+  function readPlistValue(el) {
+    if (!el) return "";
+    const tag = String(el.tagName || "").toLowerCase();
+    if (tag === "dict" || tag === "d") {
+      const out = {};
+      const kids = Array.from(el.children || []);
+      for (let i = 0; i + 1 < kids.length; i += 2) {
+        const keyTag = String(kids[i].tagName || "").toLowerCase();
+        if (keyTag !== "k" && keyTag !== "key") {
+          i -= 1;
+          continue;
+        }
+        out[kids[i].textContent] = readPlistValue(kids[i + 1]);
+      }
+      return out;
+    }
+    if (tag === "array") {
+      return Array.from(el.children || []).map(readPlistValue);
+    }
+    if (tag === "true" || tag === "t") return true;
+    if (tag === "false" || tag === "f") return false;
+    if (tag === "integer" || tag === "i") {
+      const n = parseInt(el.textContent, 10);
+      return Number.isFinite(n) ? n : 0;
+    }
+    if (tag === "real" || tag === "r") {
+      const n = parseFloat(el.textContent);
+      return Number.isFinite(n) ? n : 0;
+    }
+    return el.textContent;
+  }
+
+  function parsePlist(xmlText) {
+    const text = String(xmlText || "").replace(/^\uFEFF/, "").replace(/\0+$/g, "").trim();
+    if (!text) throw new Error("The file is empty.");
+    if (typeof DOMParser !== "undefined") {
+      try {
+        const doc = new DOMParser().parseFromString(text, "application/xml");
+        const errorNode = doc.getElementsByTagName("parsererror")[0];
+        const root = doc.documentElement;
+        if (!errorNode && root && String(root.tagName || "").toLowerCase() === "plist") {
+          const first = Array.from(root.children || []).find(el => {
+            const tag = String(el.tagName || "").toLowerCase();
+            return tag === "dict" || tag === "d";
+          });
+          if (first) return readPlistValue(first);
+        }
+      } catch (_error) {}
+    }
+    const props = {};
+    const re = /<(k|key)>\s*([^<]+?)\s*<\/\1>\s*<(string|s|integer|i|real|r|true|t|false|f|dict|d|array)\b[^>]*?(?:\/>|>([\s\S]*?)<\/\3>)/gi;
+    let match;
+    while ((match = re.exec(text))) {
+      const key = decodeXmlEntities(match[2]).trim();
+      const tag = match[3].toLowerCase();
+      const rawValue = match[4] || "";
+      if (tag === "integer" || tag === "i") props[key] = parseInt(rawValue, 10) || 0;
+      else if (tag === "real" || tag === "r") props[key] = parseFloat(rawValue) || 0;
+      else if (tag === "true" || tag === "t") props[key] = true;
+      else if (tag === "false" || tag === "f") props[key] = false;
+      else props[key] = decodeXmlEntities(rawValue);
+    }
+    if (!Object.keys(props).length) throw new Error("This is not a valid Geometry Dash plist file.");
+    return props;
+  }
+
+  function decodeBase64Text(raw) {
+    try {
+      let value = String(raw || "").trim().replace(/\s+/g, "").replace(/-/g, "+").replace(/_/g, "/");
+      if (!value) return "";
+      while (value.length % 4 !== 0) value += "=";
+      const binary = atob(value);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      return new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+    } catch (_error) {
+      return "";
+    }
+  }
+
+  function decodeRawLevelString(raw) {
+    const text = String(raw || "").replace(/^\uFEFF/, "").replace(/\0+$/g, "").trim();
+    if (!text) throw new Error("The level data is empty.");
+    if (text.includes(";")) return text;
+    try {
+      let value = text.replace(/\s+/g, "").replace(/-/g, "+").replace(/_/g, "/");
+      while (value.length % 4 !== 0) value += "=";
+      const binary = atob(value);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      const inflated = window.pako.inflate(bytes);
+      const decoded = new TextDecoder("utf-8", { fatal: false }).decode(inflated);
+      if (decoded && decoded.includes(";")) return decoded;
+    } catch (_error) {}
+    if (text.includes(",") || text.startsWith("kS")) {
+      throw new Error("The level string has no objects or settings.");
+    }
+    throw new Error("The level data is not gzip-compressed base64 or a plain level string.");
+  }
+
+  function readDescription(value) {
+    if (value === undefined || value === null) return "";
+    const raw = String(value).trim();
+    if (!raw) return "";
+    if (/^[A-Za-z0-9+/_=-]+$/.test(raw)) {
+      const decoded = decodeBase64Text(raw);
+      if (decoded && /^[\x20-\x7E\u00A0-\uFFFF\r\n\t]*$/.test(decoded)) return decoded;
+    }
+    return raw;
+  }
+
+  function findSongUrl(props) {
+    const entries = Object.entries(props || {});
+    for (const [key, value] of entries) {
+      if (typeof value !== "string") continue;
+      const trimmed = value.trim();
+      if (!/^https?:\/\//i.test(trimmed)) continue;
+      if (/url/i.test(key) || /song|music|audio/i.test(key)) {
+        const normalized = normalizeSongUrl(trimmed);
+        if (normalized) return normalized;
+      }
+    }
+    for (const [, value] of entries) {
+      if (typeof value !== "string") continue;
+      const trimmed = value.trim();
+      if (!/^https?:\/\//i.test(trimmed)) continue;
+      if (/\.(mp3|ogg|wav|m4a|aac|opus)(\?|#|$)/i.test(trimmed)) {
+        const normalized = normalizeSongUrl(trimmed);
+        if (normalized) return normalized;
+      }
+    }
+    return "";
+  }
+
+  function normalizeSongUrl(value) {
+    const raw = String(value || "").trim();
+    if (!raw) return "";
+    try {
+      const parsed = new URL(raw, window.location.href);
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return "";
+      return raw;
+    } catch (_error) {
+      return "";
+    }
+  }
+
+  function readObjectId(objectString) {
+    const parts = String(objectString || "").split(",");
+    for (let i = 0; i + 1 < parts.length; i += 2) {
+      if (parts[i] === "1") return parseInt(parts[i + 1], 10) || 0;
+    }
+    return 0;
+  }
+
+  function sanitizeLevelString(levelString) {
+    const defs = getObjectDefs();
+    const parts = String(levelString || "").split(";");
+    const settings = parts[0] || "";
+    const kept = [];
+    const skippedObjectIds = new Set();
+    const skippedTriggerIds = new Set();
+    let totalObjects = 0;
+    let mappedObjects = 0;
+    let skippedUnknown = 0;
+    let skippedTriggers = 0;
+
+    for (let i = 1; i < parts.length; i++) {
+      const objectString = parts[i];
+      if (!objectString) continue;
+      totalObjects++;
+      const id = readObjectId(objectString);
+      const def = id > 0 ? defs[String(id)] : null;
+      if (!def) {
+        skippedUnknown++;
+        if (id) skippedObjectIds.add(id);
+        continue;
+      }
+      if (def.type === "trigger" && !SUPPORTED_TRIGGER_IDS.has(id)) {
+        skippedTriggers++;
+        skippedTriggerIds.add(id);
+        continue;
+      }
+      kept.push(objectString);
+      mappedObjects++;
+    }
+
+    const skippedObjects = skippedUnknown + skippedTriggers;
+    return {
+      levelString: [settings, ...kept].join(";"),
+      totalObjects,
+      mappedObjects,
+      skippedObjects,
+      skippedUnknown,
+      skippedTriggers,
+      skippedObjectIds: Array.from(skippedTriggerIds).concat(Array.from(skippedObjectIds)),
+      skippedTriggerIds: Array.from(skippedTriggerIds)
+    };
+  }
+
+  function parseFileContent(fileName, content) {
+    const name = String(fileName || "Imported Level");
+    const text = String(content || "").replace(/^\uFEFF/, "").replace(/\0+$/g, "").trim();
+    if (!text) throw new Error("The file is empty.");
+
+    const looksLikePlist = /^<\?xml|^<plist\b/i.test(text) || /\.gmd$/i.test(name);
+    let props = null;
+    let rawLevelData = "";
+    let metadata = {};
+
+    if (looksLikePlist) {
+      props = parsePlist(text);
+      rawLevelData = props.k4 !== undefined ? props.k4 : (props.levelString !== undefined ? props.levelString : "");
+      if (typeof rawLevelData !== "string" || !rawLevelData.trim()) {
+        throw new Error("No level data (k4) was found in this .gmd file.");
+      }
+      metadata = {
+        name: String(props.k2 || props.kName || props.title || name.replace(/\.[^.]+$/, "") || "Imported Level").trim().slice(0, 80),
+        author: String(props.k5 || props.kCreator || props.author || "Unknown").trim().slice(0, 60),
+        description: readDescription(props.k3).slice(0, 300),
+        officialSongId: parseInt(props.k8 ?? props.officialSong ?? 0, 10) || 0,
+        customSongId: parseInt(props.k45 ?? props.customSongId ?? 0, 10) || 0,
+        songUrl: findSongUrl(props)
+      };
+    } else if (/^<plist\b/i.test(text) || /<k>k4<\/k>/i.test(text) || /<key>k4<\/key>/i.test(text)) {
+      props = parsePlist(text);
+      rawLevelData = props.k4 !== undefined ? props.k4 : "";
+      if (typeof rawLevelData !== "string" || !rawLevelData.trim()) {
+        throw new Error("No level data (k4) was found in this file.");
+      }
+      metadata = {
+        name: String(props.k2 || name.replace(/\.[^.]+$/, "") || "Imported Level").trim().slice(0, 80),
+        author: String(props.k5 || "Unknown").trim().slice(0, 60),
+        description: readDescription(props.k3).slice(0, 300),
+        officialSongId: parseInt(props.k8 ?? 0, 10) || 0,
+        customSongId: parseInt(props.k45 ?? 0, 10) || 0,
+        songUrl: findSongUrl(props)
+      };
+    } else {
+      rawLevelData = text;
+      metadata = {
+        name: name.replace(/\.[^.]+$/, "").trim().slice(0, 80) || "Imported Level",
+        author: "Unknown",
+        description: "",
+        officialSongId: 0,
+        customSongId: 0,
+        songUrl: ""
+      };
+    }
+
+    const decodedLevelString = decodeRawLevelString(rawLevelData);
+    const sanitized = sanitizeLevelString(decodedLevelString);
+    if (!metadata.name) metadata.name = "Imported Level";
+    if (!metadata.author) metadata.author = "Unknown";
+    return {
+      ...metadata,
+      hasSongId: !!(metadata.officialSongId || metadata.customSongId),
+      ...sanitized
+    };
+  }
+
+  function generateId() {
+    return ID_PREFIX + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8);
+  }
+
+  function toLevelEntry(record) {
+    if (!record) return null;
+    return [
+      "imported_song_" + record.id,
+      record.name || "Imported Level",
+      record.id,
+      ["Imported", record.author || "Unknown"]
+    ];
+  }
+
+  const ImportedLevels = {
+    DB_NAME,
+    STORE_NAME,
+    SUPPORTED_TRIGGER_IDS,
+    _levels: [],
+    _db: null,
+    _fallback: false,
+    _readyPromise: null,
+
+    init() {
+      if (!this._readyPromise) {
+        this._readyPromise = (async () => {
+          try {
+            const db = await openDatabase();
+            this._db = db;
+            const records = await readAllFromDb(db);
+            this._levels = sortRecords(records.filter(record => record && record.id && record.levelString));
+          } catch (error) {
+            console.warn("Imported level database unavailable, using localStorage", error);
+            this._fallback = true;
+            this._db = null;
+            try {
+              const saved = JSON.parse(localStorage.getItem(FALLBACK_KEY) || "[]");
+              this._levels = sortRecords(Array.isArray(saved) ? saved.filter(record => record && record.id && record.levelString) : []);
+            } catch (_readError) {
+              this._levels = [];
+            }
+          }
+          return this._levels.slice();
+        })();
+      }
+      return this._readyPromise;
+    },
+
+    getAll() {
+      return this._levels.slice();
+    },
+
+    get(id) {
+      const key = String(id || "");
+      return this._levels.find(record => String(record.id) === key) || null;
+    },
+
+    isImportedId(id) {
+      return String(id || "").startsWith(ID_PREFIX);
+    },
+
+    _fallbackSave() {
+      try {
+        localStorage.setItem(FALLBACK_KEY, JSON.stringify(this._levels));
+      } catch (error) {
+        throw new Error("The browser storage is full or unavailable.");
+      }
+    },
+
+    async add(record) {
+      await this.init();
+      if (!record || !record.id || !record.levelString) throw new Error("The imported level record is not valid.");
+      const stored = { ...record };
+      this._levels = sortRecords(this._levels.filter(item => String(item.id) !== String(stored.id)).concat([stored]));
+      try {
+        if (this._db) await putInDb(this._db, stored);
+        else this._fallbackSave();
+      } catch (error) {
+        this._levels = this._levels.filter(item => String(item.id) !== String(stored.id));
+        throw error;
+      }
+      return stored;
+    },
+
+    async remove(id) {
+      await this.init();
+      const key = String(id || "");
+      const existing = this._levels.find(item => String(item.id) === key);
+      this._levels = this._levels.filter(item => String(item.id) !== key);
+      try {
+        if (this._db) await deleteFromDb(this._db, key);
+        else this._fallbackSave();
+      } catch (error) {
+        if (existing) this._levels = sortRecords(this._levels.concat([existing]));
+        throw error;
+      }
+      return true;
+    },
+
+    makeLevelEntry: toLevelEntry,
+    toLevelEntry,
+    generateId,
+    parseFileContent,
+    parsePlist,
+    decodeRawLevelString,
+    sanitizeLevelString,
+    normalizeSongUrl
+  };
+
+  window.ImportedLevels = ImportedLevels;
+  ImportedLevels.init().catch(() => {});
+})();
