@@ -6,6 +6,9 @@
   const FALLBACK_KEY = "ttgdash_imported_levels";
   const ID_PREFIX = "imp_";
 
+  const MUSIC_LIBRARY_API = "https://gd-libraries-api.m336.workers.dev/api/music";
+  let _musicLibraryPromise = null;
+
   const SUPPORTED_TRIGGER_IDS = new Set([
     22, 23, 24, 25, 26, 27, 28,
     29, 30, 31, 34,
@@ -247,6 +250,189 @@
     }
   }
 
+  function decodeUriSafe(value) {
+    try {
+      return decodeURIComponent(String(value || ""));
+    } catch (_error) {
+      return String(value || "");
+    }
+  }
+
+  function cleanSongText(value, maxLength = 80) {
+    return decodeXmlEntities(decodeUriSafe(value))
+      .replace(/\s+/g, " ")
+      .replace(/:$/, "")
+      .trim()
+      .slice(0, maxLength);
+  }
+
+  function parseSongInfoText(text) {
+    const raw = String(text || "").trim();
+    if (!raw || /^-?[12]$/.test(raw) || raw.startsWith("<") || raw.startsWith("{")) return null;
+    const parts = raw.split("~|~");
+    const map = {};
+    for (let i = 0; i + 1 < parts.length; i += 2) {
+      map[String(parts[i]).trim()] = parts[i + 1];
+    }
+    return map;
+  }
+
+  function fetchWithTimeout(url, options = {}, timeoutMs = 6000) {
+    if (typeof fetch !== "function") return Promise.reject(new Error("fetch is not available"));
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+    const finalOptions = controller ? { ...options, signal: controller.signal } : options;
+    return Promise.resolve(fetch(url, finalOptions)).finally(() => {
+      if (timer) clearTimeout(timer);
+    });
+  }
+
+  function getOfficialSongInfo(songIndex) {
+    const index = Number(songIndex);
+    if (!Number.isInteger(index) || index < 0) return null;
+    if (!Array.isArray(window.allLevels) || !window.allLevels[index]) return null;
+    const level = window.allLevels[index];
+    const fileName = level[4] || String(level[1] || level[0] || "").replaceAll(" ", "");
+    if (!fileName) return null;
+    return {
+      id: index,
+      name: String(level[1] || level[0] || "Official Song"),
+      artist: "",
+      url: "assets/sound/music/" + fileName + ".mp3",
+      source: "official"
+    };
+  }
+
+  async function fetchSongInfoLookup(songId) {
+    if (typeof window.fetchGdApi !== "function") return null;
+    let timer = null;
+    try {
+      const request = window.fetchGdApi("/getGJSongInfo.php", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: `songID=${encodeURIComponent(songId)}&secret=Wmfd2893gb7`
+      });
+      const timeout = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error("Song lookup timed out")), 5000);
+      });
+      const response = await Promise.race([request, timeout]);
+      if (!response || !response.ok) return null;
+      const map = parseSongInfoText(await response.text());
+      if (!map) return null;
+      const url = normalizeSongUrl(decodeUriSafe(map["10"] || "").trim());
+      if (!url) return null;
+      return {
+        id: Number(songId),
+        name: cleanSongText(map["2"] || "") || "Song #" + songId,
+        artist: cleanSongText(map["4"] || "", 60),
+        url,
+        source: "Newgrounds"
+      };
+    } catch (_error) {
+      return null;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  function loadMusicLibrary() {
+    if (!_musicLibraryPromise) {
+      _musicLibraryPromise = (async () => {
+        try {
+          const response = await fetchWithTimeout(MUSIC_LIBRARY_API, { method: "GET" }, 8000);
+          if (!response.ok) return null;
+          const json = await response.json();
+          const data = json && Array.isArray(json.data) ? json.data : null;
+          if (!data) _musicLibraryPromise = null;
+          return data;
+        } catch (_error) {
+          _musicLibraryPromise = null;
+          return null;
+        }
+      })();
+    }
+    return _musicLibraryPromise;
+  }
+
+  function probeAudioUrl(url, timeoutMs = 4500) {
+    if (typeof Audio === "undefined") return Promise.resolve(true);
+    if (!normalizeSongUrl(url)) return Promise.resolve(false);
+    return new Promise(resolve => {
+      const audio = new Audio();
+      let settled = false;
+      const finish = ok => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        try { audio.pause(); } catch (_error) {}
+        try { audio.removeAttribute("src"); audio.load(); } catch (_error) {}
+        resolve(ok);
+      };
+      const timer = setTimeout(() => finish(false), timeoutMs);
+      audio.preload = "metadata";
+      audio.addEventListener("loadedmetadata", () => finish(true), { once: true });
+      audio.addEventListener("canplay", () => finish(true), { once: true });
+      audio.addEventListener("error", () => finish(false), { once: true });
+      audio.src = url;
+      try { audio.load(); } catch (_error) { finish(false); }
+    });
+  }
+
+  async function resolveCustomSong(songId) {
+    const id = Number(songId);
+    if (!Number.isInteger(id) || id <= 0) return null;
+    const lookup = await fetchSongInfoLookup(id);
+    if (lookup && lookup.url) return lookup;
+    if (id < 10000000) return null;
+    let libraryEntry = null;
+    const library = await loadMusicLibrary();
+    if (library) {
+      libraryEntry = library.find(entry => entry && Number(entry.id) === id) || null;
+    }
+    const directCdnUrl = "https://geometrydashfiles.b-cdn.net/music/" + id + ".ogg";
+    const candidates = [directCdnUrl];
+    if (libraryEntry && libraryEntry.url) candidates.push(libraryEntry.url);
+    for (const candidate of candidates) {
+      const normalized = normalizeSongUrl(candidate);
+      if (!normalized) continue;
+      if (await probeAudioUrl(normalized)) {
+        const artists = libraryEntry && Array.isArray(libraryEntry.artists) ? libraryEntry.artists : [];
+        return {
+          id,
+          name: libraryEntry && libraryEntry.name ? String(libraryEntry.name) : "Song #" + id,
+          artist: artists.length && artists[0] && artists[0].name ? String(artists[0].name) : "",
+          url: normalized,
+          source: "GD Music Library"
+        };
+      }
+    }
+    return null;
+  }
+
+  async function resolveSongForImport(parsed) {
+    const info = parsed || {};
+    const fileUrl = normalizeSongUrl(info.songUrl || "");
+    if (fileUrl) {
+      return { songUrl: fileUrl, songName: "", songArtist: "", songSource: "file-url", songIdResolved: true, unresolvedSongId: "", unresolvedSongType: "" };
+    }
+    if (Number(info.customSongId) > 0) {
+      const id = Number(info.customSongId);
+      const resolved = await resolveCustomSong(id);
+      if (resolved) {
+        return { songUrl: resolved.url, songName: resolved.name, songArtist: resolved.artist, songSource: resolved.source, songIdResolved: true, unresolvedSongId: "", unresolvedSongType: "" };
+      }
+      return { songUrl: "", songName: "", songArtist: "", songSource: "unresolved", songIdResolved: false, unresolvedSongId: String(id), unresolvedSongType: "custom" };
+    }
+    if (info.isGmd && info.officialSongId !== null && info.officialSongId !== undefined) {
+      const official = getOfficialSongInfo(info.officialSongId);
+      if (official) {
+        return { songUrl: official.url, songName: official.name, songArtist: official.artist, songSource: "official", songIdResolved: true, unresolvedSongId: "", unresolvedSongType: "" };
+      }
+      return { songUrl: "", songName: "", songArtist: "", songSource: "unresolved", songIdResolved: false, unresolvedSongId: String(info.officialSongId), unresolvedSongType: "official" };
+    }
+    return { songUrl: "", songName: "", songArtist: "", songSource: "none", songIdResolved: false, unresolvedSongId: "", unresolvedSongType: "" };
+  }
+
   function readObjectId(objectString) {
     const parts = String(objectString || "").split(",");
     for (let i = 0; i + 1 < parts.length; i += 2) {
@@ -343,6 +529,7 @@
         name: String(props.k2 || props.kName || props.title || name.replace(/\.[^.]+$/, "") || "Imported Level").trim().slice(0, 80),
         author: String(props.k5 || props.kCreator || props.author || "Unknown").trim().slice(0, 60),
         description: readDescription(props.k3).slice(0, 300),
+        isGmd: true,
         officialSongId: parseInt(props.k8 ?? props.officialSong ?? 0, 10) || 0,
         customSongId: parseInt(props.k45 ?? props.customSongId ?? 0, 10) || 0,
         songUrl: findSongUrl(props)
@@ -359,6 +546,7 @@
         description: readDescription(props.k3).slice(0, 300),
         officialSongId: parseInt(props.k8 ?? 0, 10) || 0,
         customSongId: parseInt(props.k45 ?? 0, 10) || 0,
+        isGmd: true,
         songUrl: findSongUrl(props)
       };
     } else {
@@ -367,7 +555,8 @@
         name: name.replace(/\.[^.]+$/, "").trim().slice(0, 80) || "Imported Level",
         author: "Unknown",
         description: "",
-        officialSongId: 0,
+        isGmd: false,
+        officialSongId: null,
         customSongId: 0,
         songUrl: ""
       };
@@ -379,7 +568,7 @@
     if (!metadata.author) metadata.author = "Unknown";
     return {
       ...metadata,
-      hasSongId: !!(metadata.officialSongId || metadata.customSongId),
+      hasSongId: !!(metadata.customSongId > 0 || (metadata.isGmd && metadata.officialSongId !== null && metadata.officialSongId !== undefined)),
       ...sanitized
     };
   }
@@ -490,7 +679,10 @@
     parsePlist,
     decodeRawLevelString,
     sanitizeLevelString,
-    normalizeSongUrl
+    normalizeSongUrl,
+    getOfficialSongInfo,
+    resolveCustomSong,
+    resolveSongForImport
   };
 
   window.ImportedLevels = ImportedLevels;

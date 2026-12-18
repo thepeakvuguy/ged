@@ -4292,27 +4292,48 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       });
       return;
     }
-    const detectedUrl = parsed.songUrl || "";
-    let entered = null;
+    let resolution = null;
     try {
-      entered = window.prompt(
-        "Song URL (optional). Leave empty to play silent.\nA .gmd file stores only a song ID, not the audio.",
-        detectedUrl
-      );
+      resolution = await window.ImportedLevels.resolveSongForImport(parsed);
     } catch (_error) {
-      entered = detectedUrl;
+      resolution = null;
     }
-    let songUrl = entered === null ? detectedUrl : String(entered).trim();
+    if (!resolution) {
+      resolution = { songUrl: "", songName: "", songArtist: "", songSource: "none", unresolvedSongId: "", unresolvedSongType: "" };
+    }
+    let songUrl = resolution.songUrl || "";
+    let songName = resolution.songName || "";
+    let songArtist = resolution.songArtist || "";
+    let songSource = resolution.songSource || "none";
+    const unresolvedSongId = resolution.unresolvedSongId || "";
+    const unresolvedSongType = resolution.unresolvedSongType || "";
     let badUrl = false;
-    if (songUrl) {
-      const normalized = window.ImportedLevels.normalizeSongUrl(songUrl);
-      if (normalized) songUrl = normalized;
-      else { songUrl = ""; badUrl = true; }
+    if (!songUrl && (songSource === "unresolved" || songSource === "none")) {
+      const idWasUnresolved = songSource === "unresolved" && !!unresolvedSongId;
+      const promptText = idWasUnresolved
+        ? (unresolvedSongType === "custom" ? "Custom song ID " : "Official song index ") + unresolvedSongId + " could not be resolved.\nEnter a song URL, or leave empty to play silent."
+        : "Song URL (optional). Leave empty to play silent.";
+      let entered = null;
+      try {
+        entered = window.prompt(promptText, "");
+      } catch (_error) {
+        entered = "";
+      }
+      const enteredUrl = entered === null ? "" : String(entered).trim();
+      if (enteredUrl) {
+        const normalized = window.ImportedLevels.normalizeSongUrl(enteredUrl);
+        if (normalized) { songUrl = normalized; songSource = "manual"; }
+        else { badUrl = true; }
+      }
     }
     const record = {
       ...parsed,
       id: window.ImportedLevels.generateId(),
       songUrl,
+      songName,
+      songArtist,
+      songSource,
+      unresolvedSongId,
       importedAt: Date.now(),
       sourceFileName: String(fileName || "")
     };
@@ -4347,14 +4368,23 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       const ids = record.skippedObjectIds.slice(0, 10).join(", ");
       lines.push("Skipped IDs: " + ids + (record.skippedObjectIds.length > 10 ? "..." : ""));
     }
+    if (unresolvedSongId) {
+      lines.push((unresolvedSongType === "custom" ? "Custom song ID " : "Official song index ") + unresolvedSongId + " could not be resolved.");
+    }
     if (record.songUrl) {
-      lines.push("Music: uses the song URL you gave.");
-    } else if (record.hasSongId) {
-      lines.push("Music: silent. The file has only a song ID, no audio.");
+      if (record.songName) {
+        const suffix = record.songSource === "official" ? " (official song)" : ((record.songSource === "Newgrounds" || record.songSource === "GD Music Library") ? " (" + record.songSource + ")" : "");
+        lines.push("Music: " + record.songName + (record.songArtist ? " - " + record.songArtist : "") + suffix + ".");
+      } else if (record.songSource === "file-url") {
+        lines.push("Music: uses the song URL from the file.");
+      } else {
+        lines.push("Music: uses the song URL you gave.");
+      }
+    } else if (badUrl) {
+      lines.push("The song URL was not valid, so the level will be silent.");
     } else {
       lines.push("Music: silent. No song URL was given.");
     }
-    if (badUrl) lines.push("The song URL was not valid, so the level will be silent.");
     const openImportedPage = () => {
       this._closeLevelSelect(true);
       window.currentlevel = window.ImportedLevels.toLevelEntry(record);
@@ -4848,22 +4878,39 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  const authorName = importedRecord && importedRecord.author ? importedRecord.author : ((lvl[3] && lvl[3][1]) || "Unknown");
  const subLabel = this.add.bitmapText(0, 0, "bigFont", "Imported level - by " + authorName, 28)
  .setScrollFactor(0).setDepth(155).setOrigin(0, 0.5).setAlpha(0.85);
+ const songDisplay = importedRecord && importedRecord.songName
+ ? "Song: " + importedRecord.songName + (importedRecord.songArtist ? " - " + importedRecord.songArtist : "")
+ : "";
+ const songLabel = songDisplay
+ ? this.add.bitmapText(0, 0, "bigFont", songDisplay, 26).setScrollFactor(0).setDepth(155).setOrigin(0, 0.5).setAlpha(0.8).setTint(0xffe066)
+ : null;
  const gap = 25;
  const cardPad = 16;
  const maxGroupW = cardW - cardPad * 2 - 100;
  const maxLabelW = Math.max(1, maxGroupW - iconDisplayW - gap);
  const nameScale = Math.min(1, maxLabelW / nameLabel.width, 0.78);
  const subScale = Math.min(0.62, maxLabelW / subLabel.width);
- const labelW = Math.max(nameLabel.width * nameScale, subLabel.width * subScale);
+ const songScale = songLabel ? Math.min(0.54, maxLabelW / songLabel.width) : 0;
+ const labelW = Math.max(nameLabel.width * nameScale, subLabel.width * subScale, songLabel ? songLabel.width * songScale : 0);
  const totalW = iconDisplayW + gap + labelW;
  const groupStartX = cardX - totalW / 2;
+ const labelX = groupStartX + iconDisplayW + gap - cardX;
  importedIcon.setPosition(groupStartX + iconDisplayW / 2 - cardX, 0);
  nameLabel.setScale(nameScale);
- nameLabel.setPosition(groupStartX + iconDisplayW + gap - cardX, -16);
  subLabel.setScale(subScale);
- subLabel.setPosition(groupStartX + iconDisplayW + gap - cardX, 28);
- cardContentObjs.push(nameLabel, subLabel);
- cardBounceContainer.add([nameLabel, subLabel]);
+ if (songLabel) {
+   nameLabel.setPosition(labelX, -32);
+   subLabel.setPosition(labelX, 8);
+   songLabel.setScale(songScale);
+   songLabel.setPosition(labelX, 46);
+   cardContentObjs.push(nameLabel, subLabel, songLabel);
+   cardBounceContainer.add([nameLabel, subLabel, songLabel]);
+ } else {
+   nameLabel.setPosition(labelX, -16);
+   subLabel.setPosition(labelX, 28);
+   cardContentObjs.push(nameLabel, subLabel);
+   cardBounceContainer.add([nameLabel, subLabel]);
+ }
  } else {
  const isHardDemon = diffIconKey === "diffIcon_06_btn_001";
  const demonIcon = this.add.image(iconX - cardX, 0, "GJ_GameSheet03", diffFrame)
@@ -5286,6 +5333,14 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       this._makeBouncyButton(this._macroBtn, 0.4, () => this._buildMacroPopup());
 
       this._pauseContainer.add(this.add.bitmapText(textureY, 65, "bigFont", window.currentlevel[1], 40).setOrigin(0.5, 0.5));
+      const pauseSongRecord = this._isImportedLevelEntry(window.currentlevel) && window.ImportedLevels ? window.ImportedLevels.get(window.currentlevel[2]) : null;
+      if (pauseSongRecord && pauseSongRecord.songName) {
+        const pauseSongLine = "Song: " + pauseSongRecord.songName + (pauseSongRecord.songArtist ? " - " + pauseSongRecord.songArtist : "");
+        const pauseSongText = this.add.bitmapText(textureY, 98, "bigFont", pauseSongLine, 26).setOrigin(0.5, 0.5).setAlpha(0.88);
+        const pauseSongMaxW = Math.max(200, _0x4eb71b - 90);
+        if (pauseSongText.width > pauseSongMaxW) pauseSongText.setScale(pauseSongMaxW / pauseSongText.width);
+        this._pauseContainer.add(pauseSongText);
+      }
 
       const _0x21dacf = 170;
       const _0x46bab2 = this._bestPercent || 0;

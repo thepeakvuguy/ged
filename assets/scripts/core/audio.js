@@ -351,7 +351,7 @@ class AudioManager {
       }
     }
     if (this._isImportedLevel()) {
-      this._playImportedSongUrl(this._getImportedSongUrl(), StartPosOffset);
+      this._playImportedSongUrl(this._getImportedSongUrl(), this._getLevelSongStartOffset() + StartPosOffset);
       return;
     }
     if (window._onlineSongBuffer && window._onlineSongKey === window.currentlevel?.[0]) {
