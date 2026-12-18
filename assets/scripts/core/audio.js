@@ -76,6 +76,7 @@ class AudioManager {
     this._pendingOnlineSongLoadKey = null;
     this._pendingOnlineSongLoadOffset = 0;
     this._pendingOnlineSongFadeDuration = null;
+    this._importedPlaybackToken = null;
   }
   _effectiveVolume() {
     return this._userMusicVol * 0.8;
@@ -135,6 +136,9 @@ class AudioManager {
           audio.volume = Math.max(0, Math.min(1, Number.isFinite(next) ? next : 0));
         }
       };
+      const playbackToken = { key: musicObj.key, levelId: window.currentlevel?.[2] || "" };
+      musicObj._playbackToken = playbackToken;
+      this._importedPlaybackToken = playbackToken;
       this._music = musicObj;
       this._musicPlaying = true;
       let recoveryStarted = false;
@@ -148,6 +152,7 @@ class AudioManager {
           this._recoverImportedSong(musicObj, startOffset, fadeDuration);
         } else {
           console.warn("Imported song audio could not be played; the level stays silent", songUrl);
+          this._showImportedSongFailureNotice();
         }
       };
       audio.addEventListener("error", handleAudioFailure);
@@ -173,25 +178,42 @@ class AudioManager {
       this._setupAnalyser();
     } catch (error) {
       console.warn("Could not use the imported song URL", error);
+      if (!allowRecovery) this._showImportedSongFailureNotice();
       this._setupAnalyser();
     }
+  }
+  _showImportedSongFailureNotice() {
+    try { window.alert("The imported song could not be played as audio. The level will stay silent."); } catch (_error) {}
   }
   async _recoverImportedSong(musicObj, startOffset = 0, fadeDuration = null) {
     if (!this._isImportedLevel() || !window.ImportedLevels) return;
     const levelId = window.currentlevel?.[2];
+    const playbackToken = musicObj._playbackToken;
+    const practiceAtStart = !!this._shouldUsePracticeSong();
+    const sameLevel = () => window.currentlevel?.[0] === musicObj.key && window.currentlevel?.[2] === levelId;
+    const canContinue = () => sameLevel()
+      && this._importedPlaybackToken === playbackToken
+      && this._music === null
+      && !(this._scene && this._scene._levelSelectOverlay)
+      && !!this._shouldUsePracticeSong() === practiceAtStart;
+    if (!canContinue()) return;
     const record = window.ImportedLevels.get(levelId);
     if (!record) return;
-    const sameLevel = () => window.currentlevel?.[0] === musicObj.key && window.currentlevel?.[2] === levelId;
     const retryWithRecord = async (updated) => {
-      if (!sameLevel() || !updated || !updated.songUrl) return false;
-      await window.ImportedLevels.add(updated);
-      if (!sameLevel()) return true;
+      if (!canContinue() || !updated || !updated.songUrl) return false;
+      try {
+        await window.ImportedLevels.add(updated);
+      } catch (error) {
+        console.warn("Could not save the updated imported song record", error);
+      }
+      if (!canContinue()) return true;
       this._playImportedSongUrl(updated.songUrl, startOffset, fadeDuration, false);
       return true;
     };
     const customId = Number(record.customSongId) || 0;
     if (customId > 0 && typeof window.ImportedLevels.resolveCustomSong === "function") {
       const resolved = await window.ImportedLevels.resolveCustomSong(customId);
+      if (!canContinue()) return;
       if (resolved && resolved.url) {
         const ok = await retryWithRecord({
           ...record,
@@ -203,11 +225,13 @@ class AudioManager {
         if (ok) return;
       }
     }
+    if (!canContinue()) return;
     const promptText = customId > 0
       ? "No playable audio source worked for custom song ID " + customId + ".\nEnter a song URL, or leave empty to play silent."
       : "This song URL could not be played as audio.\nEnter another song URL, or leave empty to play silent.";
     let entered = null;
     try { entered = window.prompt(promptText, ""); } catch (_error) { entered = ""; }
+    if (!canContinue()) return;
     const trimmed = entered === null ? "" : String(entered).trim();
     const normalized = trimmed ? window.ImportedLevels.normalizeSongUrl(trimmed) : "";
     if (normalized) {
@@ -400,6 +424,7 @@ class AudioManager {
       this._music.stop();
       this._music.destroy();
     }
+    this._importedPlaybackToken = null;
     if (this._shouldUsePracticeSong()) {
       const practiceSongKey = "StayInsideMe";
       if (this._scene.cache.audio.exists(practiceSongKey)) {

@@ -416,13 +416,13 @@
     });
   }
 
-  async function pickPlayableCandidate(candidates, timeoutMs = 6000) {
-    let lastUrl = "";
+  async function pickPlayableCandidate(candidates, timeoutMs = 6500, triedUrls = null) {
+    const seen = triedUrls || new Set();
     for (const candidate of candidates) {
       if (!candidate || !candidate.url) continue;
       const normalized = normalizeSongUrl(candidate.url);
-      if (!normalized || normalized === lastUrl) continue;
-      lastUrl = normalized;
+      if (!normalized || seen.has(normalized)) continue;
+      seen.add(normalized);
       if (await probeAudioUrl(normalized, timeoutMs)) {
         return { ...candidate, url: normalized };
       }
@@ -434,13 +434,12 @@
     const id = Number(songId);
     if (!Number.isInteger(id) || id <= 0) return null;
     if (id < 10000000) {
+      const triedUrls = new Set();
       const lookup = await fetchSongInfoLookup(id);
-      const lookupPlayable = await pickPlayableCandidate([lookup], 7000);
+      const lookupPlayable = await pickPlayableCandidate([lookup], 6500, triedUrls);
       if (lookupPlayable) return lookupPlayable;
       const newgroundsInfo = await fetchNewgroundsReaderLookup(id);
-      const fallbackPlayable = await pickPlayableCandidate([newgroundsInfo], 7000);
-      if (fallbackPlayable) return fallbackPlayable;
-      return null;
+      return pickPlayableCandidate([newgroundsInfo], 6500, triedUrls);
     }
     let libraryEntry = null;
     const library = await loadMusicLibrary();
@@ -457,7 +456,7 @@
     };
     const candidates = [{ ...songInfo, url: directCdnUrl }];
     if (libraryEntry && libraryEntry.url) candidates.push({ ...songInfo, url: libraryEntry.url });
-    return pickPlayableCandidate(candidates, 7000);
+    return pickPlayableCandidate(candidates, 6500);
   }
 
   function makeSongResolution(songUrl, songName, songArtist, songSource, unresolvedSongId = "", unresolvedSongType = "") {
