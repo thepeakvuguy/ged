@@ -4394,6 +4394,10 @@ window.LevelObject = class LevelObject {
 
   _spawnLevelObjects(_0x35f1ae) {
     const unknownObjectIds = new Set();
+    this._cameraTriggers.length = 0;
+    this._cameraGuides = {};
+    this._gravityTriggers.length = 0;
+    this._backgroundEffectTriggers.length = 0;
     this._invisibleBlockEntries.length = 0;
     this._activeInvisibleBlocks.clear();
     this._lastObjectX = 0;
@@ -4785,7 +4789,7 @@ window.LevelObject = class LevelObject {
     while (this._cameraTriggerIdx < this._cameraTriggers.length) {
       const trig = this._cameraTriggers[this._cameraTriggerIdx];
       if (trig.x > playerX) break;
-      if (!trig.spawnTriggered && !trig.touchTriggered) this._startCameraTrigger(trig);
+      if (!trig.spawnTriggered && !trig.touchTriggered && !this._isTriggerToggledOff(trig)) this._startCameraTrigger(trig);
       this._cameraTriggerIdx++;
     }
   }
@@ -4797,7 +4801,7 @@ window.LevelObject = class LevelObject {
     const playerHalfSize = (typeof playerSize === "number" ? playerSize : 20);
     const halfHitbox = 30 + playerHalfSize;
     for (const trig of this._cameraTriggers) {
-      if (!trig || !trig.touchTriggered || trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
+      if (!trig || !trig.touchTriggered || trig.spawnTriggered || this._isTriggerToggledOff(trig) || !this._isTriggerSaveObjectLive(trig.uid)) continue;
       const uid = trig.uid ?? `${trig.x},${trig.y},${trig.kind}`;
       if (this._touchCameraTriggerActivated.has(uid)) continue;
       if (Math.abs(px - trig.x) <= halfHitbox && Math.abs(py - (trig.y ?? 0)) <= halfHitbox) {
@@ -4870,8 +4874,8 @@ window.LevelObject = class LevelObject {
     const targetTouch = !!trig.targetTouch;
     const hasTarget = targetPlayer1 || targetPlayer2 || targetTouch;
     const force = Math.max(0, Math.min(2, Number(trig.force)));
-    const applyToPlayer1 = !hasTarget || targetPlayer1 || (targetTouch && touchedPlayer === 1);
-    const applyToPlayer2 = !hasTarget || targetPlayer2 || (targetTouch && touchedPlayer === 2);
+    const applyToPlayer1 = !hasTarget || targetPlayer1 || (targetTouch && (touchedPlayer === 1 || touchedPlayer == null));
+    const applyToPlayer2 = !hasTarget || targetPlayer2 || (targetTouch && (touchedPlayer === 2 || touchedPlayer == null));
     if (applyToPlayer1 && this._scene._state) this._scene._state.gravity = force;
     if (applyToPlayer2 && this._scene._state2) this._scene._state2.gravity = force;
     return applyToPlayer1 || applyToPlayer2;
@@ -4899,7 +4903,7 @@ window.LevelObject = class LevelObject {
     const playerHalfSize = typeof playerSize === "number" ? playerSize : 20;
     const halfHitbox = 30 + playerHalfSize;
     for (const trig of this._gravityTriggers) {
-      if (!trig || !trig.touchTriggered || trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
+      if (!trig || !trig.touchTriggered || trig.spawnTriggered || this._isTriggerToggledOff(trig) || !this._isTriggerSaveObjectLive(trig.uid)) continue;
       const uid = trig.uid ?? `${trig.x},${trig.y},${trig.force}`;
       if (this._touchGravityTriggerActivated.has(uid)) continue;
       if (Math.abs(px - trig.x) <= halfHitbox && Math.abs(py - (trig.y ?? 0)) <= halfHitbox) {
@@ -4928,7 +4932,7 @@ window.LevelObject = class LevelObject {
     while (this._backgroundEffectTriggerIdx < this._backgroundEffectTriggers.length) {
       const trig = this._backgroundEffectTriggers[this._backgroundEffectTriggerIdx];
       if (trig.x > playerX) break;
-      if (!trig.spawnTriggered && !trig.touchTriggered && this._isTriggerSaveObjectLive(trig.uid)) {
+      if (!trig.spawnTriggered && !trig.touchTriggered && !this._isTriggerToggledOff(trig) && this._isTriggerSaveObjectLive(trig.uid)) {
         this._setBackgroundEffectsDisabled(true);
       }
       this._backgroundEffectTriggerIdx++;
@@ -4940,7 +4944,7 @@ window.LevelObject = class LevelObject {
     const py = Number(playerY) || 0;
     const halfHitbox = 30 + (typeof playerSize === "number" ? playerSize : 20);
     for (const trig of this._backgroundEffectTriggers) {
-      if (!trig?.touchTriggered || trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
+      if (!trig?.touchTriggered || trig.spawnTriggered || this._isTriggerToggledOff(trig) || !this._isTriggerSaveObjectLive(trig.uid)) continue;
       const uid = trig.uid ?? `${trig.x},${trig.y}`;
       if (this._touchBackgroundEffectActivated.has(uid)) continue;
       if (Math.abs(px - trig.x) <= halfHitbox && Math.abs(py - (trig.y ?? 0)) <= halfHitbox) {

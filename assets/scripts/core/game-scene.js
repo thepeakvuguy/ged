@@ -1020,6 +1020,16 @@ class GameScene extends UIScene {
       this._glitterEmitter.stop();
     }
   }
+  _syncGlitterForBackgroundEffects() {
+    if (!this._glitterEmitter) return;
+    if (this._editorPlaytestActive || this._playerBackgroundEffectsDisabled) {
+      this._glitterEmitter.stop();
+      return;
+    }
+    const st = this._state;
+    if (st && (st.isFlying || st.isUfo || st.isSwing)) this.toggleGlitter(true);
+    else this._glitterEmitter.stop();
+  }
   _setParticleTimeScale(timeScale) {
     const updateTimeScale = object => {
       if (object && object.type === "ParticleEmitter") {
@@ -2175,6 +2185,7 @@ class GameScene extends UIScene {
     this._level.checkOnDeathTriggers?.(checkpoint.x);
     this._level.checkGravityTriggers?.(checkpoint.x);
     this._level.checkBackgroundEffectTriggers?.(checkpoint.x);
+    this._syncGlitterForBackgroundEffects();
     this._level.checkCameraTriggers?.(checkpoint.x);
     this._level.stepCameraTriggers?.(1000);
     this._level.checkTouchTriggers?.(checkpoint.x);
