@@ -1,0 +1,95 @@
+TTG Dash imported-song hotlink fix: live network log excerpt
+Site: https://geo.wiki.gd/ (fixes branch)
+Test files: /tmp/freebuff-browser-upload-o12e77ff/ng_old.gmd ("the tester", k45=467339)
+            /tmp/gmdtests/crasher.gmd ("Game Crasher 2p2074", k45=10010667)
+
+BEFORE FIX (imported-levels.js v6, audio.js v5, no referrer meta)
+1. Old Newgrounds ID 467339
+   URL: https://audio.ngfiles.com/467000/467339_At_the_Speed_of_Light_FINA.mp3?f1634992469
+   Request headers: referer=https://geo.wiki.gd/, range=bytes=0-
+   Response: 206, content-type=audio/mpeg, content-length=41796,
+             content-range=bytes 0-41795/41796
+   Body: 41796 bytes, duration 10.449 s, sha256=1e974fca5fed1314b08c1664ceeb9003479c5636cb020499eae581dc46f73657
+   First 16 bytes (hex): fff340c40011e8763801461000430f07
+   This is Newgrounds' 10.45 s MP3 hotlink warning, not the song.
+   Player state: _audio._music.isPlaying=true, paused=false, readyState=4, no media error.
+   Curl without Referer for the same URL: 10,020,487 bytes, first 16 bytes
+   49443303000000001f76434f4d4d0000 (ID3), so the block is Referer-based.
+
+2. GD Music Library ID 10010667
+   URL: https://geometrydashfiles.b-cdn.net/music/10010667.ogg
+   Request headers: referer=https://geo.wiki.gd/, range=bytes=0-
+   Response: 206, content-type=audio/ogg, content-length=3394864,
+             content-range=bytes 0-3394863/3394864
+   Player state: duration=161.622494, currentTime 2.196678 -> 3.574894, paused=false, no error.
+   (This CDN source was not hotlink-blocked.)
+
+AFTER FIX (imported-levels.js v7, audio.js v6, meta referrer no-referrer)
+(final live page: imported-levels.js v8, audio.js v7 after the audit follow-up commit e55885a)
+3. Old Newgrounds ID 467339 (existing stored record, no re-import)
+   Request headers: referer="" (omitted), range=bytes=0-
+   Response 1: 206, content-type=audio/mpeg, content-length=41796,
+               content-range=bytes 0-41795/10020487
+   Response 2: 206, content-type=audio/mpeg, content-length=9978691,
+               content-range=bytes 41796-10020486/10020487
+   Player state: duration=250.409775, currentTime 0.493965 -> 1.940060,
+   isPlaying=true, paused=false, readyState=4, error=null.
+   Pause overlay: Song: At the Speed of Light - Dimrain47; audio paused at 0.159652.
+   Level page: Song: At the Speed of Light - Dimrain47.
+   Fresh re-import of ng_old.gmd on v7: resolution 2.59 s, no prompt,
+   dialog "Music: At the Speed of Light - Dimrain47 (Newgrounds)."
+   Playback currentTime 0.804614 -> 1.759927, duration=250.409775.
+
+4. GD Music Library ID 10010667 (existing stored record)
+   Request headers: referer="" (omitted), range=bytes=0-
+   Response: 206, content-type=audio/ogg, content-length=3394864,
+             content-range=bytes 0-3394863/3394864
+   Player state: duration=161.622494, currentTime 1.642105 -> 3.008836,
+   isPlaying=true, error=null; pause overlay paused at 3.507563.
+   Level page and pause overlay: Song: Crash Test Dummy - Dark Heart.
+
+5. Built-in Stereo Madness
+   GET https://geo.wiki.gd/assets/sound/music/StereoMadness.mp3, referer=""
+   Response: 200, content-type=audio/mp3, content-length=1389414
+   Player state: key=stereo_madness, isPlaying=true, seek=0.42086, duration=86.755.
+   Pressing P switched to key=StayInsideMe, isPlaying=true, practiceMode=true.
+
+6. Non-audio and all-sources-failed paths
+   a) GD Music Library id 19999999 (CDN returns 404 HTML):
+      ImportedLevels.resolveCustomSong(19999999) returned null after 1251 ms.
+   b) Stored URL changed to https://geo.wiki.gd/index.html (HTML page):
+      First media request: 206, content-type=text/html; charset=utf-8, content-length=10199.
+      Media error rejected it and recovery resolved id 999999 to
+      https://audio.ngfiles.com/999000/999999_WarBeatBox.mp3?f1705886497
+      Response: 206, content-type=audio/mpeg, content-range=bytes 0-1996799/1996800.
+      Record updated to Newgrounds/WarBeatBox; currentTime 1.307041 -> 2.478516,
+      duration=49.92, isPlaying=true, no prompt.
+   c) Missing custom id 9999999 with HTML URL, playback recovery failed:
+      Prompt: "No playable audio source worked for custom song ID 9999999.\nEnter a song URL, or leave empty to play silent."
+      Accepted empty: musicPlaying=false, no music element, level stays silent.
+   d) Import of crasher copy with k45=9999999:
+      Prompt: "Custom song ID 9999999 could not be resolved.\nEnter a song URL, or leave empty to play silent."
+      Result dialog: "Custom song ID 9999999 could not be resolved." / "Music: silent. No song URL was given."
+
+7. Regression checks on v7/v6
+   Delete Imported Copy UI: record count 5 -> 4, opened neighbor Game Crasher page.
+   Import Level button used for all .gmd imports.
+   Page order: 21 normal levels -> imported in import order -> Coming soon.
+   Test records removed after checks: count 0 persisted after reload.
+   NOCLIP off: gd_settings.noclip=false, window.noClip=false.
+
+8. Audit follow-up live on imported-levels.js v8, audio.js v7 (commit e55885a)
+   Fresh import of ng_old.gmd: resolved in 2309 ms, no prompt, dialog
+   "Music: At the Speed of Light - Dimrain47 (Newgrounds)."
+   Playback request: referer="", response 206 audio/mpeg,
+   content-range bytes 1048576-10020486/10020487; duration=250.409775,
+   currentTime 0.726015 -> 1.651400, paused=true at 1.651400.
+   Final failure alert: record with customSongId=0 and songUrl=https://geo.wiki.gd/index.html
+   Prompt: "This song URL could not be played as audio.\nEnter another song URL, or leave empty to play silent."
+   Accepted the same HTML URL; request 206 text/html; charset=utf-8 (10199 bytes)
+   Alert: "The imported song could not be played as audio. The level will stay silent."
+   musicPlaying=false, no music object, no prompt loop.
+   Stale recovery guard: record with customSongId=467339 and HTML URL started,
+   exited to level select during resolution. After 3.6 s record songUrl still
+   https://geo.wiki.gd/index.html, no dialogs, current music key=menu_music only.
+   Test record removed afterwards: count 0 after reload; meta no-referrer live.
