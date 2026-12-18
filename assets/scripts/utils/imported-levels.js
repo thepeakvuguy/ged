@@ -335,6 +335,40 @@
     }
   }
 
+  function parseNewgroundsReaderHtml(text, songId) {
+    const raw = String(text || "");
+    if (!raw) return null;
+    const unescapeHtml = value => decodeXmlEntities(String(value || "").replace(/\\\//g, "/").replace(/\\"/g, '"'));
+    const audioMatch = raw.match(/<meta[^>]+property=["']og:audio["'][^>]+content=["']([^"']+)["']/i)
+      || raw.match(/content=["'](https?:\/\/audio\.ngfiles\.com[^"']+)["']/i)
+      || raw.match(/https?:\/\/audio\.ngfiles\.com[^"'<>\s\\]+/i);
+    const audioRaw = audioMatch ? (audioMatch[1] || audioMatch[0]) : "";
+    const url = normalizeSongUrl(unescapeHtml(audioRaw).trim());
+    if (!url || !/audio\.ngfiles\.com/i.test(url)) return null;
+    const titleMatch = raw.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i)
+      || raw.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    const name = cleanSongText(titleMatch ? unescapeHtml(titleMatch[1]) : "") || "Song #" + songId;
+    const authorMatch = raw.match(/'author'\s*:\s*"([^"]+)"/i)
+      || raw.match(/"author"\s*:\s*"([^"]+)"/i)
+      || raw.match(/<meta[^>]+name=["']author["'][^>]+content=["']([^"']+)["']/i);
+    const artist = cleanSongText(authorMatch ? unescapeHtml(authorMatch[1]) : "", 60);
+    return { id: Number(songId), name, artist, url, source: "Newgrounds" };
+  }
+
+  async function fetchNewgroundsReaderLookup(songId) {
+    const target = "https://www-newgrounds-com.translate.goog/audio/listen/" + encodeURIComponent(String(songId)) + "?_x_tr_sl=auto&_x_tr_tl=en&_x_tr_hl=en";
+    try {
+      const response = await fetchWithTimeout("https://r.jina.ai/" + target, {
+        method: "GET",
+        headers: { "X-Respond-With": "html" }
+      }, 12000);
+      if (!response || !response.ok) return null;
+      return parseNewgroundsReaderHtml(await response.text(), songId);
+    } catch (_error) {
+      return null;
+    }
+  }
+
   function loadMusicLibrary() {
     if (!_musicLibraryPromise) {
       _musicLibraryPromise = (async () => {
@@ -383,7 +417,11 @@
     if (!Number.isInteger(id) || id <= 0) return null;
     const lookup = await fetchSongInfoLookup(id);
     if (lookup && lookup.url) return lookup;
-    if (id < 10000000) return null;
+    if (id < 10000000) {
+      const newgroundsInfo = await fetchNewgroundsReaderLookup(id);
+      if (newgroundsInfo && newgroundsInfo.url) return newgroundsInfo;
+      return null;
+    }
     let libraryEntry = null;
     const library = await loadMusicLibrary();
     if (library) {
@@ -409,28 +447,45 @@
     return null;
   }
 
+  function makeSongResolution(songUrl, songName, songArtist, songSource, unresolvedSongId = "", unresolvedSongType = "") {
+    return {
+      songUrl: songUrl || "",
+      songName: songName || "",
+      songArtist: songArtist || "",
+      songSource: songSource || "none",
+      unresolvedSongId: unresolvedSongId ? String(unresolvedSongId) : "",
+      unresolvedSongType: unresolvedSongType || ""
+    };
+  }
+
+  function formatSongCredit(songName, songArtist) {
+    const name = String(songName || "").trim();
+    const artist = String(songArtist || "").trim();
+    if (!name) return "";
+    if (!artist) return name;
+    if (name.toLowerCase().includes(artist.toLowerCase())) return name;
+    return name + " - " + artist;
+  }
+
   async function resolveSongForImport(parsed) {
     const info = parsed || {};
     const fileUrl = normalizeSongUrl(info.songUrl || "");
-    if (fileUrl) {
-      return { songUrl: fileUrl, songName: "", songArtist: "", songSource: "file-url", songIdResolved: true, unresolvedSongId: "", unresolvedSongType: "" };
-    }
+    if (fileUrl) return makeSongResolution(fileUrl, "", "", "file-url");
     if (Number(info.customSongId) > 0) {
       const id = Number(info.customSongId);
       const resolved = await resolveCustomSong(id);
-      if (resolved) {
-        return { songUrl: resolved.url, songName: resolved.name, songArtist: resolved.artist, songSource: resolved.source, songIdResolved: true, unresolvedSongId: "", unresolvedSongType: "" };
-      }
-      return { songUrl: "", songName: "", songArtist: "", songSource: "unresolved", songIdResolved: false, unresolvedSongId: String(id), unresolvedSongType: "custom" };
+      if (resolved) return makeSongResolution(resolved.url, resolved.name, resolved.artist, resolved.source);
+      return makeSongResolution("", "", "", "unresolved", id, "custom");
     }
-    if (info.isGmd && info.officialSongId !== null && info.officialSongId !== undefined) {
-      const official = getOfficialSongInfo(info.officialSongId);
-      if (official) {
-        return { songUrl: official.url, songName: official.name, songArtist: official.artist, songSource: "official", songIdResolved: true, unresolvedSongId: "", unresolvedSongType: "" };
-      }
-      return { songUrl: "", songName: "", songArtist: "", songSource: "unresolved", songIdResolved: false, unresolvedSongId: String(info.officialSongId), unresolvedSongType: "official" };
+    const officialIndex = info.officialSongId;
+    const looksLikeGmd = info.isGmd === true
+      || (info.isGmd === undefined && (/\.gmd$/i.test(String(info.sourceFileName || "")) || Number(officialIndex) > 0));
+    if (looksLikeGmd && officialIndex !== null && officialIndex !== undefined) {
+      const official = getOfficialSongInfo(officialIndex);
+      if (official) return makeSongResolution(official.url, official.name, official.artist, "official");
+      return makeSongResolution("", "", "", "unresolved", officialIndex, "official");
     }
-    return { songUrl: "", songName: "", songArtist: "", songSource: "none", songIdResolved: false, unresolvedSongId: "", unresolvedSongType: "" };
+    return makeSongResolution("", "", "", "none");
   }
 
   function readObjectId(objectString) {
@@ -568,7 +623,6 @@
     if (!metadata.author) metadata.author = "Unknown";
     return {
       ...metadata,
-      hasSongId: !!(metadata.customSongId > 0 || (metadata.isGmd && metadata.officialSongId !== null && metadata.officialSongId !== undefined)),
       ...sanitized
     };
   }
@@ -682,7 +736,8 @@
     normalizeSongUrl,
     getOfficialSongInfo,
     resolveCustomSong,
-    resolveSongForImport
+    resolveSongForImport,
+    formatSongCredit
   };
 
   window.ImportedLevels = ImportedLevels;

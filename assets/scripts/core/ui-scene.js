@@ -4292,11 +4292,16 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       });
       return;
     }
+    const resolvingLabel = this.add.bitmapText(
+      screenWidth / 2, screenHeight / 2, "goldFont", "Resolving song...", 28
+    ).setScrollFactor(0).setDepth(300).setOrigin(0.5, 0.5);
     let resolution = null;
     try {
       resolution = await window.ImportedLevels.resolveSongForImport(parsed);
     } catch (_error) {
       resolution = null;
+    } finally {
+      if (resolvingLabel) resolvingLabel.destroy();
     }
     if (!resolution) {
       resolution = { songUrl: "", songName: "", songArtist: "", songSource: "none", unresolvedSongId: "", unresolvedSongType: "" };
@@ -4374,7 +4379,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
     if (record.songUrl) {
       if (record.songName) {
         const suffix = record.songSource === "official" ? " (official song)" : ((record.songSource === "Newgrounds" || record.songSource === "GD Music Library") ? " (" + record.songSource + ")" : "");
-        lines.push("Music: " + record.songName + (record.songArtist ? " - " + record.songArtist : "") + suffix + ".");
+        lines.push("Music: " + window.ImportedLevels.formatSongCredit(record.songName, record.songArtist) + suffix + ".");
       } else if (record.songSource === "file-url") {
         lines.push("Music: uses the song URL from the file.");
       } else {
@@ -4449,9 +4454,10 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
     if (targetEntry) window.currentlevel = [...targetEntry];
     this._openLevelSelect();
   }
-  _startImportedLevelFromList(levelEntry) {
+  async _startImportedLevelFromList(levelEntry) {
     if (!levelEntry || !window.ImportedLevels) return false;
-    const record = window.ImportedLevels.get(levelEntry[2]);
+    if (this._legacySongLookupBusy) return false;
+    let record = window.ImportedLevels.get(levelEntry[2]);
     if (!record) {
       this._showImportDialog({
         title: "Import Missing",
@@ -4459,6 +4465,33 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
         buttons: [{ label: "OK" }]
       });
       return false;
+    }
+    if (!record.songUrl) {
+      const officialId = record.officialSongId !== null && record.officialSongId !== undefined ? record.officialSongId : 0;
+      const canResolve = Number(record.customSongId) > 0
+        || Number(officialId) > 0
+        || record.isGmd === true
+        || /\.gmd$/i.test(String(record.sourceFileName || ""));
+      if (canResolve) {
+        this._legacySongLookupBusy = true;
+        try {
+          const resolution = await window.ImportedLevels.resolveSongForImport(record);
+          if (resolution && resolution.songUrl) {
+            record = await window.ImportedLevels.add({
+              ...record,
+              songUrl: resolution.songUrl,
+              songName: resolution.songName || record.songName || "",
+              songArtist: resolution.songArtist || record.songArtist || "",
+              songSource: resolution.songSource || "resolved",
+              isGmd: true,
+              officialSongId: officialId
+            });
+          }
+        } catch (_error) {
+        } finally {
+          this._legacySongLookupBusy = false;
+        }
+      }
     }
     this._closeImportMessageDialog();
     this._closeLevelSelect(true);
@@ -4878,9 +4911,10 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  const authorName = importedRecord && importedRecord.author ? importedRecord.author : ((lvl[3] && lvl[3][1]) || "Unknown");
  const subLabel = this.add.bitmapText(0, 0, "bigFont", "Imported level - by " + authorName, 28)
  .setScrollFactor(0).setDepth(155).setOrigin(0, 0.5).setAlpha(0.85);
- const songDisplay = importedRecord && importedRecord.songName
- ? "Song: " + importedRecord.songName + (importedRecord.songArtist ? " - " + importedRecord.songArtist : "")
+ const songCredit = importedRecord && importedRecord.songName
+ ? window.ImportedLevels.formatSongCredit(importedRecord.songName, importedRecord.songArtist)
  : "";
+ const songDisplay = songCredit ? "Song: " + songCredit : "";
  const songLabel = songDisplay
  ? this.add.bitmapText(0, 0, "bigFont", songDisplay, 26).setScrollFactor(0).setDepth(155).setOrigin(0, 0.5).setAlpha(0.8).setTint(0xffe066)
  : null;
@@ -5335,7 +5369,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       this._pauseContainer.add(this.add.bitmapText(textureY, 65, "bigFont", window.currentlevel[1], 40).setOrigin(0.5, 0.5));
       const pauseSongRecord = this._isImportedLevelEntry(window.currentlevel) && window.ImportedLevels ? window.ImportedLevels.get(window.currentlevel[2]) : null;
       if (pauseSongRecord && pauseSongRecord.songName) {
-        const pauseSongLine = "Song: " + pauseSongRecord.songName + (pauseSongRecord.songArtist ? " - " + pauseSongRecord.songArtist : "");
+        const pauseSongLine = "Song: " + window.ImportedLevels.formatSongCredit(pauseSongRecord.songName, pauseSongRecord.songArtist);
         const pauseSongText = this.add.bitmapText(textureY, 98, "bigFont", pauseSongLine, 26).setOrigin(0.5, 0.5).setAlpha(0.88);
         const pauseSongMaxW = Math.max(200, _0x4eb71b - 90);
         if (pauseSongText.width > pauseSongMaxW) pauseSongText.setScale(pauseSongMaxW / pauseSongText.width);
