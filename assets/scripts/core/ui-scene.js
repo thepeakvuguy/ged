@@ -4534,6 +4534,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
     }
     if (this._preparedImported && this._preparedImported.levelLoaded && this._preparedImported.id !== levelId) {
       this._restartingForPreparedLevel = true;
+      try { this._closeLevelSelect(true); } catch (_error) {}
       this.scene.restart();
       return Promise.resolve(null);
     }

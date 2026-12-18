@@ -69,7 +69,13 @@
           db.createObjectStore(PREPARED_STORE_NAME, { keyPath: "id" });
         }
       };
-      req.onsuccess = () => resolve(req.result);
+      req.onsuccess = () => {
+        const db = req.result;
+        db.onversionchange = () => {
+          try { db.close(); } catch (_error) {}
+        };
+        resolve(db);
+      };
       req.onerror = () => reject(req.error || new Error("Could not open imported level storage"));
       req.onblocked = () => reject(new Error("Imported level storage is blocked"));
     });
@@ -887,14 +893,31 @@
             const records = await readAllFromDb(db);
             this._levels = sortRecords(records.filter(record => record && record.id && record.levelString));
           } catch (error) {
-            console.warn("Imported level database unavailable, using localStorage", error);
-            this._fallback = true;
-            this._db = null;
+            let legacyRead = false;
             try {
-              const saved = JSON.parse(localStorage.getItem(FALLBACK_KEY) || "[]");
-              this._levels = sortRecords(Array.isArray(saved) ? saved.filter(record => record && record.id && record.levelString) : []);
-            } catch (_readError) {
-              this._levels = [];
+              const legacyDb = await new Promise((resolve, reject) => {
+                const legacyReq = window.indexedDB.open(DB_NAME);
+                legacyReq.onsuccess = () => resolve(legacyReq.result);
+                legacyReq.onerror = () => reject(legacyReq.error);
+              });
+              if (legacyDb && legacyDb.objectStoreNames.contains(STORE_NAME)) {
+                const records = await readAllFromDb(legacyDb);
+                this._db = legacyDb;
+                this._fallback = false;
+                this._levels = sortRecords(records.filter(record => record && record.id && record.levelString));
+                legacyRead = true;
+              }
+            } catch (_legacyError) {}
+            if (!legacyRead) {
+              console.warn("Imported level database unavailable, using localStorage", error);
+              this._fallback = true;
+              this._db = null;
+              try {
+                const saved = JSON.parse(localStorage.getItem(FALLBACK_KEY) || "[]");
+                this._levels = sortRecords(Array.isArray(saved) ? saved.filter(record => record && record.id && record.levelString) : []);
+              } catch (_readError) {
+                this._levels = [];
+              }
             }
           }
           return this._levels.slice();

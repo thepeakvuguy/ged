@@ -589,6 +589,12 @@ class GameScene extends UIScene {
     this.events.once("shutdown", () => {
       window.kbResetHandlers();
       this._preparedImported = null;
+      this._levelSelectOverlay = null;
+      this._levelSelectStaticObjs = null;
+      this._levelSelectDotObjs = null;
+      this._levelSelectCardContent = null;
+      this._levelSelectBarObjs = null;
+      this._levelSelectSwitchLevel = null;
       if (window.ImportedLevels && typeof window.ImportedLevels.releaseMemory === "function") {
         window.ImportedLevels.releaseMemory();
       }
