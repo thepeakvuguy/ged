@@ -105,3 +105,48 @@ Not supported / limits:
 - Secret coins and user coins after the first 3 are skipped and counted because local imported levels cannot use them in this game.
 - `.gmd` song ids are not turned into audio; levels are silent unless the user gives a valid http(s) or relative song URL. Invalid URLs become silent with a note.
 - Level descriptions, creator metadata beyond name/author, and official song lookup are not shown or fetched. Level files with malformed plist or non-gzip/non-plain level data show an Import Failed dialog.
+
+## 7. Follow-up: Import button expand anchor + song ID resolution
+
+Commits: `74ce30c` (Anchor Import Level button expand to its center), `8c536a2` (Resolve imported song IDs to real audio and show song names). Live page: `imported-levels.js?v=4`, `audio.js?v=5`, `ui-scene.js?v=14` (`loading-screen.js?v=11`, `game-scene.js?v=61` unchanged).
+
+What changed:
+- Import button: the nine-slice `GJ_button01` background, the `GD_import_icon` image from `assets/ui-graphics/sprites/import.png` and the `goldFont` "Import Level" label now sit in one Phaser container whose origin is the button centre `(cx, importY)`. A transparent interactive hit rectangle keeps the old button rectangle; hover scales the whole container to 1.12 and press scales it to 1.26 with `Bounce.Out` (300 ms), then it returns to 1. Every part moves out from the button centre together; the help text below stays outside the container. No new art.
+- Song IDs: `.gmd` files now keep `isGmd`, `officialSongId` (`k8`, default 0 when the key is missing) and `customSongId` (`k45`, takes priority when > 0). `ImportedLevels.resolveSongForImport()` returns a real `songUrl`, `songName`, `songArtist` and `songSource`:
+  - Custom `k45`: first tries the GD song info lookup (`/getGJSongInfo.php`, fields 2 = name, 4 = artist, 10 = `audio.ngfiles.com` URL) through `window.fetchGdApi` with a 5 s timeout. If that fails and the id is >= 10000000, it looks up the id in the GD Music Library JSON (`https://gd-libraries-api.m336.workers.dev/api/music`, cached in memory) and/or probes the direct CDN URL `https://geometrydashfiles.b-cdn.net/music/<id>.ogg` with an `Audio` metadata probe. Returns name/artist from the library when found.
+  - Official `k8`: maps the index into `window.allLevels` (same table the built-in levels use) and uses `assets/sound/music/<file>.mp3` (for example `StereoMadness.mp3` for k8=0, `GeometricalDominator.mp3` for k8=18).
+  - Unresolved id: the existing `window.prompt` manual URL box stays and now starts with "Custom song ID <id> could not be resolved." or "Official song index <id> could not be resolved."; the result dialog repeats the unresolved message and says whether the URL you gave or silence is used. `.txt` files with no id keep the optional URL prompt.
+- Playback: `AudioManager` still loops an `HTMLAudioElement` for imported levels and now adds the level song offset (`kA13`) to the start offset. Resolved records work after reload.
+- Song name display: the imported level card shows a gold `Song: <name> - <artist>` line under the author when a name is known; the pause overlay shows the same line under the level title. Built-in levels keep the old pause layout with no song line.
+
+Live test on https://geo.wiki.gd/ (versions confirmed by polling `index.html`):
+- Import button: container origin is the button centre; measured scales on live: hover 1.12, press frozen mid-tween at 1.156 (progress 0.265), fully expanded 1.26, then back to 1 after pointerout; pointerup opened the file input and the import flow still worked. Broken before shots were captured on live `ui-scene.js?v=13`; fixed after shots on live `ui-scene.js?v=14`.
+- Real custom-song `.gmd` (`/tmp/gmdtests/crasher.gmd`, "Game Crasher 2p2074", k8=2, k45=10010667): no prompt; result dialog `Music: Crash Test Dummy - Dark Heart (GD Music Library).`; record `songUrl=https://geometrydashfiles.b-cdn.net/music/10010667.ogg`, `songSource=GD Music Library`. In level: `_audio._music.isPlaying=true`; audio element `currentTime` advanced 4.556 s -> 6.139 s, duration 161.622 s, `paused=false`, `readyState=4`, no error. Pause overlay shows `Song: Crash Test Dummy - Dark Heart` and audio is paused at 2.388 s.
+- Real official-song `.gmd` (`/tmp/gmdtests/stereo.gmd`, "Stereo Madness", no k45, no k8 -> official 0): result dialog `Music: Stereo Madness (official song).`; record `songUrl=assets/sound/music/StereoMadness.mp3`, `songSource=official`. In level: audio element `https://geo.wiki.gd/assets/sound/music/StereoMadness.mp3`, `currentTime` advanced 3.099 s -> 4.558 s, duration 86.755 s, `paused=false`, `readyState=4`. Pause overlay shows `Song: Stereo Madness` and pauses audio. Toggling Practice Mode on the pause overlay switched music to `StayInsideMe` (`isPlaying=true`, `_practicedMode.practiceMode=true`) and returned correctly to the imported page.
+- Unresolved id: copy of the real crasher GMD with k45 changed to 999999. Prompt captured: "Custom song ID 999999 could not be resolved.\nEnter a song URL, or leave empty to play silent." Accepted a manual URL; dialog showed `Custom song ID 999999 could not be resolved.` and `Music: uses the song URL you gave.`; record kept `songSource=manual` and `unresolvedSongId=999999`.
+- Delete / order / storage / existing levels: with 3 imports, page order was 21 normal levels -> Game Crasher -> Stereo Madness -> Crasher Unresolved Song -> Coming soon. Delete confirm opened on the unresolved test level; Delete removed it (`count` 3 -> 2) and opened the imported Stereo Madness page. After reload the 2 remaining imports were still present in IndexedDB. Built-in Stereo Madness (page 0) still started with `musicKey=stereo_madness`, `isPlaying=true`, local audio cached; its pause overlay had no `Song:` line and no errors. All imported test records were removed at the end (`count=0` after reload). No page errors were logged on live v14.
+
+Screenshots:
+- `07_import_button_broken_mid_raw.png`, `07_import_button_broken_full_raw.png` - live v13 broken button (each item scales in its own place).
+- `07_import_button_broken_mid.png`, `07_import_button_broken_full.png` - 2x zoom crops of the broken button.
+- `07_import_button_fixed_mid_raw.png`, `07_import_button_fixed_full_raw.png`, `07_import_button_fixed_hover_raw.png` - live v14 fixed button raw frames.
+- `07_import_button_fixed_mid.png`, `07_import_button_fixed_full.png`, `07_import_button_fixed_hover.png` - 2x zoom crops of the fixed button (whole button scales from centre; mid crop is the frozen 1.156 tween).
+- `07_import_button_expand_compare.png` - 2x2 sheet: broken mid/full vs fixed mid/full.
+- `08_custom_song_import_dialog.png` - crasher.gmd imported: song resolved to `Crash Test Dummy - Dark Heart (GD Music Library)`.
+- `09_custom_song_imported_page.png` - imported Game Crasher page with `Song: Crash Test Dummy - Dark Heart`.
+- `10_custom_song_playing.png` - Game Crasher gameplay with custom song playing (test browser had NOCLIP enabled).
+- `11_custom_song_pause.png` - pause overlay showing the custom song name.
+- `12_official_song_import_dialog.png` - stereo.gmd imported: `Music: Stereo Madness (official song).`
+- `13_official_song_imported_page.png` - imported Stereo Madness page with `Song: Stereo Madness`.
+- `14_official_song_playing.png` - imported Stereo Madness gameplay with official song playing.
+- `15_official_song_pause.png` - pause overlay showing `Song: Stereo Madness`.
+- `16_official_practice_mode.png` - practice mode after toggling from the pause overlay (StayInsideMe music).
+- `17_unresolved_id_manual_url_dialog.png` - unresolved song ID result dialog with manual URL used and unresolved message.
+- `18_delete_confirm_dialog.png` - delete confirm dialog from the unresolved test level page.
+- `19_existing_level_unchanged.png` - built-in Stereo Madness still playing with its normal music.
+
+Still unresolved / limits:
+- Old Newgrounds custom song IDs (< 10000000) depend on the `/getGJSongInfo.php` lookup to get the `audio.ngfiles.com` URL and name. In this test environment boomlings blocks browser CORS and the configured Netlify relay answers `usage_exceeded`, while Newgrounds pages return NG Guard 403, so that lookup path could not be live-verified here. The code keeps it as the first path and parses name/artist/URL when it responds; if it fails, the prompt and manual URL fallback work as tested. An `audio.ngfiles.com` URL cannot be built from an old Newgrounds ID alone because the filename includes a title slug.
+- For IDs >= 10000000 the CDN fallback resolves through `geometrydashfiles.b-cdn.net`; the GD Music Library worker is a community API used for name/artist metadata and is not owned by this project. If it is down, a CDN song still resolves as `Song #<id>` when the direct audio probe succeeds.
+- Manual-URL imports without a known name do not show a `Song:` line (there is no name to show).
+- Official song mapping assumes `k8` uses the same 0-based index as `window.allLevels`; out-of-range indices fall back to the unresolved prompt. Only Stereo Madness (index 0) and stereo.gmd were played live for the official path; the viewer/parser also maps example.gmd k8=18 to Geometrical Dominator in a Node check.
