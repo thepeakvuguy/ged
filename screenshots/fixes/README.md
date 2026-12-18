@@ -1,6 +1,6 @@
 # Fix proof screenshots (fixes branch)
 
-Live shots: pushed page https://geo.wiki.gd/ (`level.js?v=84` for the first shots, `level.js?v=85` for the re-taken shots, `level.js?v=86` and `game-scene.js?v=58` for the new shots; see each file).
+Live shots: pushed page https://geo.wiki.gd/ (`level.js?v=84` for the first shots, `level.js?v=85` for the re-taken shots, `level.js?v=86` and `game-scene.js?v=58`/`v=59` for the new shots; see each file).
 Before shots: old code `a7f84b0` (`level.js?v=82`) served from the local server; for items 4 and 5 the before shots are the live page with the old `game-scene.js?v=56` / `level.js?v=85` (commit `25d686d`) in place of the new file.
 Real frames: Geometry Dash 2.1 reference videos. The xStep reference is 854x480 and the Blast Processing reference is 1280x576. Neither is 1080p HD.
 
@@ -37,13 +37,13 @@ Known differences that are not level defects: player colours (live P1/P2 are lim
 
 ## 4. Blast Processing: view zooms in after dying (low-FPS 480p mode)
 
-Commits: `653c21c` (Keep the full game view in 480p mode and reset render quality on respawn), `1c2e263` (Re-apply the full game projection in 480p mode after dynamic texture draws).
+Commits: `653c21c` (Keep the full game view in 480p mode and reset render quality on respawn), `1c2e263` (Re-apply the full game projection in 480p mode after dynamic texture draws), `8e7d2c1` (Refactor 480p projection sync and skip 480p mode on the Canvas renderer).
 
 Cause: the low-FPS 480p switch (`_updateAutoRenderQuality`) resized the canvas and renderer to 854x480 but the camera stayed 1138x640, so only the top-left 854x480 of the view was shown and stretched to the window (1.33x zoom). A death hitch made the FPS probe switch to 480p, and the death explosion render texture reset the projection to 854x480 again. Now the projection stays at 1138x640 in 480p mode (the whole view is scaled into the smaller canvas) and the render quality resets to normal on every restart, respawn and checkpoint retry.
 
 - `04_bp_zoom_compare.png` - BEFORE (live page v56, after 1 death, zoomed) / AFTER (live page v58, after 1 death, normal) / AFTER (live page v58, after 5 deaths at 5.41%, normal) / AFTER (live page v58, 480p mode, same view, not zoomed)
 - `04_bp_zoom_before_v56_after_death.png`, `04_bp_zoom_after_v58_after_death.png`, `04_bp_zoom_after_v58_after_5_deaths_541.png`, `04_bp_zoom_after_v58_480p_mode.png`
-- Live test on v58: 5 deaths in a row in Blast Processing (gear at 5.3%); after every respawn the canvas was 1138x640, projection 1138x640, camera zoom 1, container scale 1. Practice checkpoint retry also reset to 1138x640.
+- Live test on v58: 5 deaths in a row in Blast Processing (gear at 5.3%); after every respawn the canvas was 1138x640, projection 1138x640, camera zoom 1, container scale 1. Practice checkpoint retry also reset to 1138x640. Re-checked on v59: 480p mode, death in 480p mode and respawn all keep the full view; Canvas fallback (no `setProjectionMatrix`) stays at 1138x640.
 
 ## 5. Blast Processing: pillar plus colours (block003 pillars, 5.34% to 5.84%)
 
