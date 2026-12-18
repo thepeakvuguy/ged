@@ -256,3 +256,41 @@ Limits:
 - Old Newgrounds ID lookup still depends on `r.jina.ai` when the GD song-info lookup fails; `audio.ngfiles.com` still needs a network connection and the no-referrer meta (both verified live).
 - `ui-scene.js` was not changed; song credits in the level page and pause menu are the existing code path and were verified live.
 - The site-wide no-referrer meta applies to every outgoing request from the page. Built-in/imported audio, the GD Music Library API and the Newgrounds reader import were exercised live after it; Boomlings API, the Netlify relay, online level search/play and audio-proxy were not re-exercised in this pass.
+
+## 10. Object 667 white square on the black pit hazard
+
+Commit on `fixes`: `85c27b3` (Stop drawing separate pit pieces as hazard overlays), plus this README/proof commit.
+
+Live versions checked on https://geo.wiki.gd/:
+- Before: `level.js?v=89`, `level-editor.js?v=10`.
+- After: `level.js?v=90`, `level-editor.js?v=11`; unchanged: `allObjects.js?v=17`, `imported-levels.js?v=8`, `config.js?v=11`, `player.js?v=52`, `audio.js?v=7`, `ui-scene.js?v=15`, `game-scene.js?v=66`, `main.js?v=6`.
+
+Cause (confirmed on the live page and in the sheets):
+- Object 667 uses frame `pit_07_001.png` (61x30 white silhouette: two towers and a full-width base, transparent notch between the towers). Its `allObjects.js` entry tints it black (`black: true`, `color_channel: "black"`, `can_color: false`).
+- `level.js` (gameplay and editor level canvas) and `level-editor.js` (editor object button preview) had a generic solid/hazard rule: `frameName.replace("_001.png", "_2_001.png")` and, if that frame existed, draw it on top at +0.002 depth. For 667 that found `pit_07_2_001.png`, a 16x15 solid white square (240 opaque white pixels).
+- `pit_07_2_001.png` is not a detail/overlay layer of 667. It is the main frame of separate object `1731` (and old `720`), the square black edge hazard. Object `1730` shares `pit_07_001.png` with 667. The full scan of `allObjects.js` against all sheet JSON files found only four hazard/solid objects with a matching `_2_001` frame: `446`, `667`, `1728`, `1730`; their `_2_001` frames belong to separate objects `447`, `720`, `1729`, `1731`. No solid object and no other hazard had a matching frame, so no legitimate overlay used this rule.
+- On 667 the overlay sprite was drawn with `levelObj` as its colour data, got no black tint (`tintTopLeft=16777215`, white) and `registerColor` was blocked by `can_color: false`. Live scene before fix: `pit_07_001.png` at (510,250) tint 0, plus `pit_07_2_001.png` at the same (510,250), depth +0.002, tint 16777215. The editor selector preview drew the same second frame with `null` colour data, also untinted.
+- Real GD data agrees: `gdclone`'s real object table lists 667 with `texture: pit_07_001.png`, `color_type: Black`, no child/overlay layer; 1730 uses the same texture as a colourable Detail object; 1731 uses `pit_07_2_001.png`. FlowVix/Alphalaneous object names: 667 "Non-Colorable Square Black Hazard", 720 "Non-Colorable Square Black Edge Hazard", 1730 "Square Black Hazard", 1731 "Square Black Edge Hazard".
+
+What changed:
+- `assets/scripts/core/level.js`: deleted the automatic solid/hazard `_2_001` overlay block (22 lines).
+- `assets/scripts/core/level-editor.js`: deleted the same automatic `_2_001` overlay in `_createEditorObjectButtonPreview` (8 lines).
+- `index.html`: `level.js?v=89` -> `v=90`, `level-editor.js?v=10` -> `v=11`.
+
+Live reproduction and proof:
+- Imported the attached `Unnamed_2.gmd` (one object `667` at x=255, y=105) through Import Level on the live page: `Mapped 1 of 1 objects, skipped 0`; "UNNAMED 2" imported page appeared after Fingerdash and before Coming soon. Played it on live v89/v10 and paused/retried; the scene had both `pit_07_001.png` (tint 0) and `pit_07_2_001.png` (tint 16777215). `77_before_667_zoom.png` has 240 pure-white pixels inside the black pit (bbox 801-815 x 274-289 in the 1280x720 frame).
+- After the push, reloaded the live page on v90/v11. The stored import persisted; played "UNNAMED 2" and captured the same object: scene has only `pit_07_001.png` (tint 0), the overlay sprite is gone, `79_after_667_zoom.png` has 0 pure-white pixels and the same 66x33 black silhouette. The notch between the towers shows the blue level background, not a square.
+- Editor preview check on live v11: called the live `_createEditorObjectButtonPreview(0, 0, '667')` builder; its container held only `pit_07_001.png` (no `pit_07_2_001.png`). The editor canvas uses the fixed `level.js` `addObject` path (same as gameplay); a separate full editor-canvas UI run was not made.
+- Regression on live v90/v11: deleted the test import with Delete Imported Copy, confirm dialog and DB count 1 -> 0; landed on Fingerdash page. After reload, Coming soon was 21 right-arrow clicks from page 1 (Fingerdash -> Coming soon, no leftover imported page), IndexedDB `ttgdash_imported_levels/levels` count 0. Started built-in Fingerdash (object colliders present, run active) and its music was playing (`WebAudio isPlaying=true`). No import/delete/page-order/storage code was changed.
+
+Screenshots (under `screenshots/fixes/`):
+- `76_before_667_full.png` - live v89, imported Unnamed 2 gameplay at 8% attempt 4 (full 1280x720)
+- `77_before_667_zoom.png` - 4x zoom on 667: black battlement with white square
+- `78_after_667_full.png` - live v90, imported Unnamed 2 gameplay at 15% attempt 2 (full 1280x720)
+- `79_after_667_zoom.png` - 4x zoom on 667: whole silhouette black, no white square
+- `80_real_gd_sheet_667_reference.png` - reference built from the official GD sheet frame `pit_07_001.png` (61x30) tinted black per 667's real object data, no overlay
+- `81_667_compare.png` - BEFORE / AFTER / GD sheet reference side by side
+
+Limits / unresolved:
+- Object 667 is unlisted in GD 2.1+, so no real-device Geometry Dash screenshot/video frame of 667 was found. The reference panel is reconstructed from the official GD sheet frame plus verified real GD object data (`color_type: Black`, no overlay); it is labelled "GD SHEET REFERENCE", not a real gameplay screenshot. If TTG has a real GD frame of 667, it can replace panel 3.
+- The editor canvas itself was not opened with 667 placed in a new editor level on live; its preview builder was exercised live and its canvas shares the fixed `level.js` path. Other affected pit shapes (446/1728 `pit_06`, 1730 `pit_07`) were not separately placed live; the full object/sheet scan shows they also only lose their wrong separate-piece overlay.
