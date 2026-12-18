@@ -2586,12 +2586,16 @@ class GameScene extends UIScene {
     if (this._menuActive) {
       const _anyOverlayOpen = this._iconOverlay || this._creatorOverlay || this._searchOverlay ||
         this._onlineLevelsOverlay || this._settingsLayerOverlay || this._settingsPopup ||
-        this._infoPopup || this._newgroundsPopup || this._dailyLevelPopup || this._weeklyLevelPopup || this._eventLevelPopup || this._statsLayerOverlay || this._updateLogPopup;
+        this._infoPopup || this._newgroundsPopup || this._dailyLevelPopup || this._weeklyLevelPopup || this._eventLevelPopup || this._statsLayerOverlay || this._updateLogPopup || this._importMessageDialog;
       if (!_anyOverlayOpen && window.kbIsDown("jump") && !this._spaceWasDown) {
         if (this._creatorMenuOpen) return;
         this._spaceWasDown = true;
         if (this._levelSelectOverlay) {
         if (this._levelSelectIsComingSoonPage) {
+          return;
+        }
+        if (this._isImportedLevelEntry(window.currentlevel)) {
+          this._startImportedLevelFromList(window.currentlevel);
           return;
         }
         this._creatorMenuOpen;

@@ -4006,6 +4006,10 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
     this._makeBouncyButton(this._rightBtn, 1, () => {window.rightbuttoncallback()}, () => this._menuActive);
   }
   _closeTopOverlay() {
+    if (this._importMessageDialog) {
+      this._closeImportMessageDialog();
+      return true;
+    }
     if (this._keybindsPopup) {
       if (this._kbEscape) this._kbEscape();
       return true;
@@ -4169,6 +4173,267 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
     }
     return false;
   }
+  _isImportedLevelEntry(level) {
+    return !!(window.ImportedLevels && window.ImportedLevels.isImportedId(level && level[2]));
+  }
+  _getLevelSelectVisibleLevels() {
+    const allLevels = window.allLevels || [];
+    const hiddenLevels = ["level_22", "level_67"];
+    const visible = allLevels.filter(level => !(level && hiddenLevels.includes(level[2])));
+    const imported = window.ImportedLevels
+      ? window.ImportedLevels.getAll().map(record => window.ImportedLevels.toLevelEntry(record)).filter(Boolean)
+      : [];
+    return visible.concat(imported);
+  }
+  _closeImportMessageDialog() {
+    if (!this._importMessageDialog) return;
+    if (this._importMessageDialogPanel) this.tweens.killTweensOf(this._importMessageDialogPanel);
+    this._importMessageDialog.destroy(true);
+    this._importMessageDialog = null;
+    this._importMessageDialogPanel = null;
+  }
+  _showImportDialog(options) {
+    this._closeImportMessageDialog();
+    const sw = screenWidth;
+    const sh = screenHeight;
+    const cx = sw / 2;
+    const cy = sh / 2;
+    const lines = Array.isArray(options && options.lines) ? options.lines : [];
+    const panelW = Math.min(760, sw - 70);
+    const panelH = Math.min(sh - 40, Math.max(Number(options && options.height) || 0, 250 + lines.length * 38));
+    const root = this.add.container(0, 0).setScrollFactor(0).setDepth(2600);
+    const backdrop = this.add.rectangle(cx, cy, sw, sh, 0x000000, 0.62).setInteractive();
+    root.add(backdrop);
+    const panel = this.add.container(cx, cy);
+    const corner = this.textures.get("GJ_square01").source[0].width * 0.325;
+    const panelBg = this.add.nineslice(0, 0, "GJ_square01", null, panelW, panelH, corner, corner, corner, corner).setOrigin(0.5);
+    panel.add(panelBg);
+    const title = this.add.bitmapText(0, -panelH / 2 + 54, "goldFont", String(options && options.title || "Notice"), 42).setOrigin(0.5, 0.5);
+    if (title.width > panelW - 60) title.setScale((panelW - 60) / title.width);
+    panel.add(title);
+    const lineStartY = -panelH / 2 + 112;
+    lines.forEach((line, index) => {
+      const text = this.add.bitmapText(0, lineStartY + index * 38, "bigFont", String(line), 27).setOrigin(0.5, 0.5);
+      if (text.width > panelW - 60) text.setScale((panelW - 60) / text.width);
+      panel.add(text);
+    });
+    const buttons = Array.isArray(options && options.buttons) && options.buttons.length
+      ? options.buttons
+      : [{ label: "OK" }];
+    const btnW = 230;
+    const btnH = 64;
+    const gap = 28;
+    const totalBtnW = buttons.length * btnW + (buttons.length - 1) * gap;
+    const startX = -totalBtnW / 2 + btnW / 2;
+    const btnY = panelH / 2 - 58;
+    buttons.forEach((def, index) => {
+      const bx = startX + index * (btnW + gap);
+      const textureKey = def.danger ? "GJ_button06" : "GJ_button01";
+      const btnBg = this.add.nineslice(bx, btnY, textureKey, null, btnW, btnH, 22, 22, 22, 22).setOrigin(0.5).setInteractive();
+      const btnLabel = this.add.bitmapText(bx, btnY - 2, "goldFont", String(def.label || "OK"), 36).setOrigin(0.5, 0.5);
+      if (btnLabel.width > btnW - 24) btnLabel.setScale((btnW - 24) / btnLabel.width);
+      panel.add([btnBg, btnLabel]);
+      this._makeCompositeBouncyButton(btnBg, [btnBg, btnLabel], 0.94, () => {
+        const callback = def.onClick;
+        this._closeImportMessageDialog();
+        if (typeof callback === "function") callback();
+      });
+    });
+    root.add(panel);
+    panel.setScale(0.82);
+    this.tweens.add({ targets: panel, scale: 1, duration: 280, ease: "Back.Out" });
+    this._importMessageDialog = root;
+    this._importMessageDialogPanel = panel;
+  }
+  _openLevelImportPicker() {
+    if (this._levelImportInput) {
+      try { this._levelImportInput.remove(); } catch (_error) {}
+      this._levelImportInput = null;
+    }
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = ".gmd,.txt";
+    input.style.display = "none";
+    document.body.appendChild(input);
+    this._levelImportInput = input;
+    input.addEventListener("change", () => {
+      const file = input.files && input.files[0];
+      try { input.remove(); } catch (_error) {}
+      if (this._levelImportInput === input) this._levelImportInput = null;
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => this._handleImportedLevelFile(file.name, String(reader.result || ""));
+      reader.onerror = () => this._showImportDialog({
+        title: "Import Failed",
+        lines: ["Could not read that file."],
+        buttons: [{ label: "OK" }]
+      });
+      reader.readAsText(file);
+    });
+    input.click();
+  }
+  async _handleImportedLevelFile(fileName, content) {
+    let parsed;
+    try {
+      parsed = window.ImportedLevels.parseFileContent(fileName, content);
+    } catch (error) {
+      this._showImportDialog({
+        title: "Import Failed",
+        lines: [String(error && error.message || "This file could not be read.")],
+        buttons: [{ label: "OK" }]
+      });
+      return;
+    }
+    const detectedUrl = parsed.songUrl || "";
+    let entered = null;
+    try {
+      entered = window.prompt(
+        "Song URL (optional). Leave empty to play silent.\nA .gmd file stores only a song ID, not the audio.",
+        detectedUrl
+      );
+    } catch (_error) {
+      entered = detectedUrl;
+    }
+    let songUrl = entered === null ? detectedUrl : String(entered).trim();
+    let badUrl = false;
+    if (songUrl) {
+      const normalized = window.ImportedLevels.normalizeSongUrl(songUrl);
+      if (normalized) songUrl = normalized;
+      else { songUrl = ""; badUrl = true; }
+    }
+    const record = {
+      ...parsed,
+      id: window.ImportedLevels.generateId(),
+      songUrl,
+      importedAt: Date.now(),
+      sourceFileName: String(fileName || "")
+    };
+    try {
+      await window.ImportedLevels.add(record);
+    } catch (error) {
+      this._showImportDialog({
+        title: "Import Failed",
+        lines: ["Could not save the level in this browser.", String(error && error.message || "")],
+        buttons: [{ label: "OK" }]
+      });
+      return;
+    }
+    const lines = [
+      record.name,
+      "Mapped " + record.mappedObjects + " of " + record.totalObjects + " objects.",
+      "Skipped " + record.skippedObjects + " object" + (record.skippedObjects === 1 ? "" : "s") + " on import."
+    ];
+    if (record.skippedTriggers > 0) {
+      lines.push("Unsupported triggers skipped: " + record.skippedTriggers + ".");
+    }
+    if (record.skippedUnknown > 0) {
+      lines.push("Unknown object IDs skipped: " + record.skippedUnknown + ".");
+    }
+    if (record.skippedObjects > 0 && record.skippedObjectIds.length) {
+      const ids = record.skippedObjectIds.slice(0, 10).join(", ");
+      lines.push("Skipped IDs: " + ids + (record.skippedObjectIds.length > 10 ? "..." : ""));
+    }
+    if (record.songUrl) {
+      lines.push("Music: plays the song URL you gave.");
+    } else if (record.hasSongId) {
+      lines.push("Music: silent. The file has only a song ID, no audio.");
+    } else {
+      lines.push("Music: silent. No song URL was given.");
+    }
+    if (badUrl) lines.push("The song URL was not valid, so the level will be silent.");
+    this._showImportDialog({
+      title: "Level Imported",
+      lines,
+      buttons: [{
+        label: "OK",
+        onClick: () => {
+          this._closeLevelSelect(true);
+          window.currentlevel = window.ImportedLevels.toLevelEntry(record);
+          this._openLevelSelect();
+        }
+      }]
+    });
+  }
+  _confirmDeleteImportedLevel(levelId) {
+    const record = window.ImportedLevels ? window.ImportedLevels.get(levelId) : null;
+    if (!record) return;
+    this._showImportDialog({
+      title: "Delete Imported Level?",
+      lines: [
+        record.name || "Imported Level",
+        "This deletes only the local imported copy stored in this browser.",
+        "Your original .gmd or .txt file is not changed."
+      ],
+      height: 360,
+      buttons: [
+        { label: "Cancel" },
+        {
+          label: "Delete",
+          danger: true,
+          onClick: () => { this._deleteImportedLevel(levelId); }
+        }
+      ]
+    });
+  }
+  async _deleteImportedLevel(levelId) {
+    const entriesBefore = this._getLevelSelectVisibleLevels();
+    const removedIndex = entriesBefore.findIndex(level => level && level[2] === levelId);
+    try {
+      await window.ImportedLevels.remove(levelId);
+    } catch (error) {
+      this._showImportDialog({
+        title: "Delete Failed",
+        lines: ["Could not delete the imported level from this browser."],
+        buttons: [{ label: "OK" }]
+      });
+      return;
+    }
+    const statPrefixes = ["bestPercent_", "practiceBestPercent_", "gd_secretCoins_", "gd_userCoins_", "levelAttempts_", "levelJumps_", "levelDeaths_"];
+    try {
+      for (const prefix of statPrefixes) {
+        localStorage.removeItem(prefix + levelId);
+        localStorage.removeItem(prefix + levelId + "_slots");
+      }
+    } catch (_error) {}
+    if (window._onlineLevelId === levelId) {
+      window._onlineLevelId = null;
+      window._onlineLevelString = null;
+    }
+    const entriesAfter = this._getLevelSelectVisibleLevels();
+    const targetIndex = Math.max(0, Math.min(removedIndex < 0 ? 0 : removedIndex, entriesAfter.length - 1));
+    const targetEntry = entriesAfter[targetIndex] || entriesAfter[entriesAfter.length - 1];
+    this._closeLevelSelect(true);
+    if (targetEntry) window.currentlevel = [...targetEntry];
+    this._openLevelSelect();
+  }
+  _startImportedLevelFromList(levelEntry) {
+    if (!levelEntry || !window.ImportedLevels) return false;
+    const record = window.ImportedLevels.get(levelEntry[2]);
+    if (!record) {
+      this._showImportDialog({
+        title: "Import Missing",
+        lines: ["This imported level is no longer stored in this browser."],
+        buttons: [{ label: "OK" }]
+      });
+      return false;
+    }
+    this._closeImportMessageDialog();
+    this._closeLevelSelect(true);
+    window._onlineLevelString = record.levelString;
+    window._onlineLevelId = record.id;
+    window._onlineLevelName = record.name;
+    window._onlineSongBuffer = null;
+    window._onlineSongKey = null;
+    window._onlineSongOffset = 0;
+    window.currentlevel = [...levelEntry];
+    window.isEditor = false;
+    this._audio.playEffect("playSound_01", { volume: 1 });
+    this._audio.stopMusic();
+    this.input.enabled = true;
+    this.game.registry.set("autoStartGame", true);
+    this.scene.restart();
+    return true;
+  }
  _openLevelSelect() {
  if (this._levelSelectOverlay) return;
  const sw = screenWidth;
@@ -4283,9 +4548,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
 
  const arrowL = this.add.image(55, cy - 15, "GJ_GameSheet03", "navArrowBtn_001.png").setScrollFactor(0).setDepth(154).setScale(1.1).setFlipX(true).setInteractive();
  const arrowR = this.add.image(sw - 55, cy - 15, "GJ_GameSheet03", "navArrowBtn_001.png").setScrollFactor(0).setDepth(154).setScale(1.1).setFlipX(false).setInteractive();
- const allLevels = window.allLevels || [];
- const _hiddenLevels = ["level_22", "level_67"];
- const visibleLevels = allLevels.filter(level => !(level && _hiddenLevels.includes(level[2])));
+ const visibleLevels = this._getLevelSelectVisibleLevels();
  const pageCount = visibleLevels.length + 1;
  let currentPageIndex = visibleLevels.findIndex(l => l[2] === window.currentlevel[2]);
  if (currentPageIndex < 0) currentPageIndex = 0;
@@ -4442,6 +4705,10 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  if (requiredCoins > collectedCoins) {
  return;
  }
+ if (this._isImportedLevelEntry(window.currentlevel)) {
+ this._startImportedLevelFromList(window.currentlevel);
+ return;
+ }
 
  this.input.enabled = false;
  this.tweens.killTweensOf(cardBounceContainer, "scale");
@@ -4539,6 +4806,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  const diffIconKey = levelDifficultyMap[levelId] || "diffIcon_05_btn_001";
  const diffFrame = diffIconKey + ".png";
  const iconX = cardX - cardW / 2 + 52;
+ const isImportedCard = this._isImportedLevelEntry(lvl);
  if (levellocked) {
  const lock = this.add.image(0, -8, "GJ_GameSheet03", "GJLargeLock_001.png")
  .setScrollFactor(0).setDepth(155).setOrigin(0.5, 0.5);
@@ -4546,6 +4814,39 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  if (lockFrame) lock.setScale(Math.min(1, (cardH - 20) / lockFrame.height));
  cardContentObjs.push(lock);
  cardBounceContainer.add(lock);
+ } else if (isImportedCard) {
+ const importedIcon = this.add.image(iconX - cardX, 0, "GD_import_icon")
+ .setScrollFactor(0).setDepth(155).setOrigin(0.5, 0.5);
+ const importedFrame = this.textures.getFrame("GD_import_icon");
+ const importedIconScale = importedFrame
+ ? Math.min(0.36, (cardH - 24) / importedFrame.height, 86 / importedFrame.width)
+ : 0.36;
+ importedIcon.setScale(importedIconScale);
+ cardContentObjs.push(importedIcon);
+ cardBounceContainer.add(importedIcon);
+ const iconDisplayW = (importedFrame ? importedFrame.width : 210) * importedIconScale;
+ const nameLabel = this.add.bitmapText(0, 0, "bigFont", lvl[1], 56)
+ .setScrollFactor(0).setDepth(155).setOrigin(0, 0.5);
+ const importedRecord = window.ImportedLevels.get(levelId);
+ const authorName = importedRecord && importedRecord.author ? importedRecord.author : ((lvl[3] && lvl[3][1]) || "Unknown");
+ const subLabel = this.add.bitmapText(0, 0, "bigFont", "Imported level - by " + authorName, 28)
+ .setScrollFactor(0).setDepth(155).setOrigin(0, 0.5).setAlpha(0.85);
+ const gap = 25;
+ const cardPad = 16;
+ const maxGroupW = cardW - cardPad * 2 - 100;
+ const maxLabelW = Math.max(1, maxGroupW - iconDisplayW - gap);
+ const nameScale = Math.min(1, maxLabelW / nameLabel.width, 0.78);
+ const subScale = Math.min(0.62, maxLabelW / subLabel.width);
+ const labelW = Math.max(nameLabel.width * nameScale, subLabel.width * subScale);
+ const totalW = iconDisplayW + gap + labelW;
+ const groupStartX = cardX - totalW / 2;
+ importedIcon.setPosition(groupStartX + iconDisplayW / 2 - cardX, 0);
+ nameLabel.setScale(nameScale);
+ nameLabel.setPosition(groupStartX + iconDisplayW + gap - cardX, -16);
+ subLabel.setScale(subScale);
+ subLabel.setPosition(groupStartX + iconDisplayW + gap - cardX, 28);
+ cardContentObjs.push(nameLabel, subLabel);
+ cardBounceContainer.add([nameLabel, subLabel]);
  } else {
  const isHardDemon = diffIconKey === "diffIcon_06_btn_001";
  const demonIcon = this.add.image(iconX - cardX, 0, "GJ_GameSheet03", diffFrame)
@@ -4605,7 +4906,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  cardContentObjs.push(coinCount, coinIcon);
  cardBounceContainer.add([coinCount, coinIcon]);
  }
- for (let coinIndex = 0; !levellocked && coinIndex < 3; coinIndex++) {
+ for (let coinIndex = 0; !levellocked && !isImportedCard && coinIndex < 3; coinIndex++) {
  const coinIcon = this.add.image(
  cardW / 2 - 131 + coinIndex * 50,
  63,
@@ -4624,7 +4925,30 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  const buildBar = () => {
  for (const o of barObjs) { this.tweens.killTweensOf(o); o.destroy(); }
  barObjs.length = 0;
- if (isComingSoonPage()) return;
+ const isImportedBar = !isComingSoonPage() && this._isImportedLevelEntry(window.currentlevel);
+ downloadsoundtrack.setVisible(!isImportedBar);
+ soundtrackHitbox.setVisible(!isImportedBar);
+ if (isComingSoonPage()) {
+ const importW = Math.min(440, cardW - 60);
+ const importH = 92;
+ const importY = barAreaY + 28;
+ const importBg = this.add.nineslice(cx, importY, "GJ_button01", null, importW, importH, 26, 26, 26, 26)
+ .setScrollFactor(0).setDepth(155).setInteractive();
+ const importIcon = this.add.image(cx - importW / 2 + 58, importY, "GD_import_icon")
+ .setScrollFactor(0).setDepth(156).setOrigin(0.5, 0.5);
+ const importFrame = this.textures.getFrame("GD_import_icon");
+ if (importFrame) importIcon.setScale(Math.min(64 / importFrame.height, 64 / importFrame.width));
+ else importIcon.setScale(0.28);
+ const importLabel = this.add.bitmapText(cx + 24, importY - 2, "goldFont", "Import Level", 44)
+ .setScrollFactor(0).setDepth(156).setOrigin(0.5, 0.5);
+ const importHelp = this.add.bitmapText(cx, importY + importH / 2 + 32, "bigFont", "Load a Geometry Dash .gmd or .txt file from this device.", 24)
+ .setScrollFactor(0).setDepth(155).setOrigin(0.5, 0.5).setAlpha(0.85);
+ if (importHelp.width > cardW - 30) importHelp.setScale((cardW - 30) / importHelp.width);
+ this._makeCompositeBouncyButton(importBg, [importBg, importIcon, importLabel], 0.95, () => this._openLevelImportPicker());
+ barObjs.push(importBg, importIcon, importLabel, importHelp);
+ cardContainer.add([importBg, importIcon, importLabel, importHelp]);
+ return;
+ }
  const bestNormal = parseFloat(localStorage.getItem("bestPercent_" + (window.currentlevel[2] || "level_1")) || "0");
  const modeLabel = this.add.bitmapText(cx, barAreaY - 40, "bigFont", "Normal Mode", 32)
  .setScrollFactor(0).setDepth(155).setOrigin(0.5, 0.5);
@@ -4684,6 +5008,24 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  .setScrollFactor(0).setDepth(156).setOrigin(0.5, 0.5);
  barObjs.push(practPctLabel);
  cardContainer.add(practPctLabel);
+ if (isImportedBar) {
+ const importedId = window.currentlevel?.[2];
+ const deleteNote = this.add.bitmapText(cx, barAreaY + 118, "bigFont", "This deletes only the local imported copy in this browser.", 22)
+ .setScrollFactor(0).setDepth(155).setOrigin(0.5, 0.5).setAlpha(0.85);
+ if (deleteNote.width > cardW - 30) deleteNote.setScale((cardW - 30) / deleteNote.width);
+ barObjs.push(deleteNote);
+ cardContainer.add(deleteNote);
+ const delW = Math.min(440, cardW - 40);
+ const delH = 52;
+ const delY = sh - 68;
+ const delBg = this.add.nineslice(cx, delY, "GJ_button06", null, delW, delH, 22, 22, 22, 22)
+ .setScrollFactor(0).setDepth(155).setInteractive();
+ const delLabel = this.add.bitmapText(cx, delY - 2, "goldFont", "Delete Imported Copy", 36)
+ .setScrollFactor(0).setDepth(156).setOrigin(0.5, 0.5);
+ this._makeCompositeBouncyButton(delBg, [delBg, delLabel], 0.95, () => this._confirmDeleteImportedLevel(importedId));
+ barObjs.push(delBg, delLabel);
+ cardContainer.add([delBg, delLabel]);
+ }
  };
  buildCardContent();
  buildBar();
@@ -4782,6 +5124,11 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  this._levelSelectBarObjs = null;
  this._levelSelectSwitchLevel = null;
  this._levelSelectIsComingSoonPage = false;
+ if (this._levelImportInput) {
+   try { this._levelImportInput.remove(); } catch (_error) {}
+   this._levelImportInput = null;
+ }
+ this._closeImportMessageDialog();
  };
  if (silent) { destroy(); return; }
  this._fadeMenuOut(destroy);

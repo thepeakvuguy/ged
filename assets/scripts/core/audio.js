@@ -83,6 +83,82 @@ class AudioManager {
   get musicPlaying() {
     return !!this._pendingMusicLoadKey || !!this._pendingOnlineSongLoadKey || this.isplaying();
   }
+  _isImportedLevel() {
+    const levelId = window.currentlevel?.[2];
+    return !!(window.ImportedLevels && window.ImportedLevels.isImportedId(levelId));
+  }
+  _getImportedSongUrl() {
+    if (!this._isImportedLevel()) return "";
+    const record = window.ImportedLevels.get(window.currentlevel?.[2]);
+    return record && record.songUrl ? String(record.songUrl) : "";
+  }
+  _playImportedSongUrl(songUrl, startPosOffset = 0, fadeDuration = null) {
+    if (this._music) {
+      try { this._music.stop(); } catch (e) {}
+      try { this._music.destroy(); } catch (e) {}
+      this._music = null;
+    }
+    if (!songUrl) {
+      this._setupAnalyser();
+      return;
+    }
+    try {
+      const audio = new Audio();
+      audio.preload = "auto";
+      audio.loop = true;
+      audio.src = songUrl;
+      const baseVolume = this._effectiveVolume();
+      const hasFade = fadeDuration !== null && fadeDuration !== undefined && fadeDuration > 0;
+      audio.volume = hasFade ? 0 : Math.max(0, Math.min(1, baseVolume));
+      const startOffset = Math.max(0, Number(startPosOffset) || 0);
+      const applyOffset = () => {
+        if (startOffset > 0 && Number.isFinite(audio.duration)) {
+          try { audio.currentTime = Math.min(startOffset, Math.max(0, audio.duration - 0.05)); } catch (e) {}
+        }
+      };
+      audio.addEventListener("loadedmetadata", applyOffset, { once: true });
+      const self = this;
+      const musicObj = {
+        get isPlaying() { return !audio.paused && !audio.ended; },
+        get isPaused() { return audio.paused && !audio.ended; },
+        key: window.currentlevel?.[0] || "imported",
+        stop: () => {
+          try { audio.pause(); } catch (e) {}
+          try { audio.removeAttribute("src"); audio.load(); } catch (e) {}
+        },
+        destroy: () => { musicObj.stop(); },
+        pause: () => { try { audio.pause(); } catch (e) {} },
+        resume: () => { audio.play().catch(() => {}); },
+        setLoop: (value) => { audio.loop = !!value; },
+        get volume() { return audio.volume; },
+        set volume(value) {
+          const next = Number(value);
+          audio.volume = Math.max(0, Math.min(1, Number.isFinite(next) ? next : 0));
+          if (fadeObj.fade) fadeObj.fade = next;
+        }
+      };
+      const fadeObj = { fade: 0 };
+      this._music = musicObj;
+      this._musicPlaying = true;
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.catch === "function") {
+        playPromise.catch(error => console.warn("Could not play the imported song URL", error));
+      }
+      if (hasFade) {
+        fadeObj.fade = 1;
+        this._scene.tweens.add({
+          targets: musicObj,
+          volume: Math.max(0, Math.min(1, baseVolume)),
+          duration: fadeDuration,
+          onComplete: () => { fadeObj.fade = 0; }
+        });
+      }
+      this._setupAnalyser();
+    } catch (error) {
+      console.warn("Could not use the imported song URL", error);
+      this._setupAnalyser();
+    }
+  }
   _getLevelSongStartOffset() {
     const rawOffset = window.settingsMap?.["kA13"] ?? 0;
     const parsedOffset = Number(rawOffset);
@@ -276,6 +352,10 @@ class AudioManager {
         return;
       }
     }
+    if (this._isImportedLevel()) {
+      this._playImportedSongUrl(this._getImportedSongUrl(), StartPosOffset);
+      return;
+    }
     if (window._onlineSongBuffer && window._onlineSongKey === window.currentlevel?.[0]) {
       const startOffset = this._getLevelSongStartOffset();
       this._playOnlineBuffer(window._onlineSongBuffer, startOffset + StartPosOffset);
@@ -448,6 +528,10 @@ class AudioManager {
       }
     }
     
+    if (this._isImportedLevel()) {
+      this._playImportedSongUrl(this._getImportedSongUrl(), Number(window._onlineSongOffset) || 0, durationMillis);
+      return;
+    }
     if (window._onlineSongBuffer && window._onlineSongKey === window.currentlevel?.[0]) {
       const startOffset = window._onlineSongOffset || 0;
       this._playOnlineBuffer(window._onlineSongBuffer, startOffset);

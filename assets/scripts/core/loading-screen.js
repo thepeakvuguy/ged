@@ -385,6 +385,7 @@ class BootScene extends TTGEngine.Scene {
       this.load.image("GJ_button05", "assets/ui-graphics/sprites/GJ_button_05.png");
       this.load.image("GJ_button06", "assets/ui-graphics/sprites/GJ_button_06.png");
       this.load.image("ImportanIcon", "assets/ui-graphics/sprites/ImportanIcon.png");
+      this.load.image("GD_import_icon", "assets/ui-graphics/sprites/import.png");
       this.load.image("tutorial_01", "assets/ui-graphics/sprites/tutorial_01.png");
       this.load.image("tutorial_02", "assets/ui-graphics/sprites/tutorial_02.png");
       this.load.image("tutorial_03", "assets/ui-graphics/sprites/tutorial_03.png");
@@ -454,9 +455,18 @@ class BootScene extends TTGEngine.Scene {
           const gfd = this.cache.text.get("goldFontFnt");
           if (gfd && !this.cache.bitmapFont.has("goldFont")) loadFont(this, "goldFont", gfd);
 
-          localStorage.setItem('ttgdash_assets_loaded', 'true');
-          localStorage.setItem('ttgdash_last_load_time', Date.now().toString());
-          this.scene.start("GameScene");
+          const finishStart = () => {
+            localStorage.setItem('ttgdash_assets_loaded', 'true');
+            localStorage.setItem('ttgdash_last_load_time', Date.now().toString());
+            this.scene.start("GameScene");
+          };
+          const importedReady = window.ImportedLevels && typeof window.ImportedLevels.init === "function"
+            ? window.ImportedLevels.init().catch(() => {})
+            : Promise.resolve();
+          Promise.race([
+            importedReady,
+            new Promise(resolve => setTimeout(resolve, 1500))
+          ]).then(finishStart);
         });
       });
 
