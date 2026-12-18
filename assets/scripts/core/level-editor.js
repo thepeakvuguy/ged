@@ -1863,14 +1863,6 @@ class LevelEditor {
         }
     }
 
-    if (objectDef.type === solidType || objectDef.type === hazardType) {
-        const overlayFrame = frameName.replace("_001.png", "_2_001.png");
-
-        if (this._getTextureRefForFrameThingy(overlayFrame)) {
-            addPreviewSprite(overlayFrame, 0, 0, null, 0.002);
-        }
-    }
-
     if (objectDef.children) {
         for (const childDef of objectDef.children) {
             if (childDef.portalGuide || childDef.orbGuide) {

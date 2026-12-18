@@ -3623,28 +3623,6 @@ window.LevelObject = class LevelObject {
       if (orbGlow) this._syncGlowColor(orbGlow, sprite);
     }
 
-    if (objectDef && (objectDef.type === solidType || objectDef.type === hazardType)) {
-      const overlayFrame = frameName.replace("_001.png", "_2_001.png");
-      const overlaySprite = getAtlasFrame(scene, overlayFrame) ? addImageToScene(scene, spriteWorldX, baseY, overlayFrame) : null;
-
-      if (overlaySprite) {
-        this._applyVisualProps(scene, overlaySprite, overlayFrame, levelObj);
-        this._addVisualSprite(overlaySprite);
-        overlaySprite._eeWorldX = worldX;
-        overlaySprite._eeBaseY = baseY;
-        overlaySprite._eeZDepth = objZDepth + 0.002;
-        overlaySprite._eeOrigAlpha = 1;
-
-        let oc2 = col2;
-        if (oc2 <= 0) oc2 = 2;
-        registerColor(overlaySprite, oc2);
-
-        this._addToSection(overlaySprite);
-        registerToGroups(overlaySprite, worldX, baseY);
-        registerObjectSprite(overlaySprite);
-      }
-    }
-
     if (objectDef.children) {
       const perspChildDx = this._getPerspChildOffsets(scene, objectDef);
       let childIndex = -1;
