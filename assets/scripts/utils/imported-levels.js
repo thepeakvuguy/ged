@@ -266,6 +266,9 @@
     let mappedObjects = 0;
     let skippedUnknown = 0;
     let skippedTriggers = 0;
+    let skippedSecretCoins = 0;
+    let skippedExtraUserCoins = 0;
+    let userCoinCount = 0;
 
     for (let i = 1; i < parts.length; i++) {
       const objectString = parts[i];
@@ -278,6 +281,21 @@
         if (id) skippedObjectIds.add(id);
         continue;
       }
+      // Local imported levels are not in the official level list, so the game loader
+      // drops secret coins (142) and keeps only the first 3 user coins (1329).
+      if (id === 142) {
+        skippedSecretCoins++;
+        skippedObjectIds.add(id);
+        continue;
+      }
+      if (id === 1329) {
+        if (userCoinCount >= 3) {
+          skippedExtraUserCoins++;
+          skippedObjectIds.add(id);
+          continue;
+        }
+        userCoinCount++;
+      }
       if (def.type === "trigger" && !SUPPORTED_TRIGGER_IDS.has(id)) {
         skippedTriggers++;
         skippedTriggerIds.add(id);
@@ -287,7 +305,7 @@
       mappedObjects++;
     }
 
-    const skippedObjects = skippedUnknown + skippedTriggers;
+    const skippedObjects = skippedUnknown + skippedTriggers + skippedSecretCoins + skippedExtraUserCoins;
     return {
       levelString: [settings, ...kept].join(";"),
       totalObjects,
@@ -295,6 +313,8 @@
       skippedObjects,
       skippedUnknown,
       skippedTriggers,
+      skippedSecretCoins,
+      skippedExtraUserCoins,
       skippedObjectIds: Array.from(skippedTriggerIds).concat(Array.from(skippedObjectIds)),
       skippedTriggerIds: Array.from(skippedTriggerIds)
     };

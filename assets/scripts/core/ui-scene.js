@@ -4329,6 +4329,12 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
     if (record.skippedUnknown > 0) {
       lines.push("Unknown object IDs skipped: " + record.skippedUnknown + ".");
     }
+    if (record.skippedSecretCoins > 0) {
+      lines.push("Secret coins skipped: " + record.skippedSecretCoins + ".");
+    }
+    if (record.skippedExtraUserCoins > 0) {
+      lines.push("Extra user coins skipped: " + record.skippedExtraUserCoins + ".");
+    }
     if (record.skippedObjects > 0 && record.skippedObjectIds.length) {
       const ids = record.skippedObjectIds.slice(0, 10).join(", ");
       lines.push("Skipped IDs: " + ids + (record.skippedObjectIds.length > 10 ? "..." : ""));
