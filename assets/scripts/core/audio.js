@@ -92,7 +92,7 @@ class AudioManager {
     const record = window.ImportedLevels.get(window.currentlevel?.[2]);
     return record && record.songUrl ? String(record.songUrl) : "";
   }
-  _playImportedSongUrl(songUrl, startPosOffset = 0, fadeDuration = null) {
+  _playImportedSongUrl(songUrl, startPosOffset = 0, fadeDuration = null, allowRecovery = true) {
     if (this._music) {
       try { this._music.stop(); } catch (e) {}
       try { this._music.destroy(); } catch (e) {}
@@ -106,7 +106,7 @@ class AudioManager {
       const audio = new Audio();
       audio.preload = "auto";
       audio.loop = true;
-      audio.src = songUrl;
+      audio.referrerPolicy = "no-referrer";
       const baseVolume = this._effectiveVolume();
       const hasFade = fadeDuration !== null && fadeDuration !== undefined && fadeDuration > 0;
       audio.volume = hasFade ? 0 : Math.max(0, Math.min(1, baseVolume));
@@ -137,11 +137,30 @@ class AudioManager {
       };
       this._music = musicObj;
       this._musicPlaying = true;
+      let recoveryStarted = false;
+      const handleAudioFailure = () => {
+        if (recoveryStarted) return;
+        recoveryStarted = true;
+        if (this._music === musicObj) this._musicPlaying = false;
+        try { musicObj.stop(); } catch (e) {}
+        if (this._music === musicObj) this._music = null;
+        if (allowRecovery) {
+          this._recoverImportedSong(musicObj, startOffset, fadeDuration);
+        } else {
+          console.warn("Imported song audio could not be played; the level stays silent", songUrl);
+        }
+      };
+      audio.addEventListener("error", handleAudioFailure);
+      audio.src = songUrl;
       const playPromise = audio.play();
       if (playPromise && typeof playPromise.catch === "function") {
         playPromise.catch(error => {
-          console.warn("Could not play the imported song URL", error);
-          this._musicPlaying = false;
+          if (audio.error) {
+            handleAudioFailure();
+          } else {
+            console.warn("Could not play the imported song URL", error);
+            if (this._music === musicObj) this._musicPlaying = false;
+          }
         });
       }
       if (hasFade) {
@@ -156,6 +175,53 @@ class AudioManager {
       console.warn("Could not use the imported song URL", error);
       this._setupAnalyser();
     }
+  }
+  async _recoverImportedSong(musicObj, startOffset = 0, fadeDuration = null) {
+    if (!this._isImportedLevel() || !window.ImportedLevels) return;
+    const levelId = window.currentlevel?.[2];
+    const record = window.ImportedLevels.get(levelId);
+    if (!record) return;
+    const sameLevel = () => window.currentlevel?.[0] === musicObj.key && window.currentlevel?.[2] === levelId;
+    const retryWithRecord = async (updated) => {
+      if (!sameLevel() || !updated || !updated.songUrl) return false;
+      await window.ImportedLevels.add(updated);
+      if (!sameLevel()) return true;
+      this._playImportedSongUrl(updated.songUrl, startOffset, fadeDuration, false);
+      return true;
+    };
+    const customId = Number(record.customSongId) || 0;
+    if (customId > 0 && typeof window.ImportedLevels.resolveCustomSong === "function") {
+      const resolved = await window.ImportedLevels.resolveCustomSong(customId);
+      if (resolved && resolved.url) {
+        const ok = await retryWithRecord({
+          ...record,
+          songUrl: resolved.url,
+          songName: resolved.name || record.songName || "",
+          songArtist: resolved.artist || record.songArtist || "",
+          songSource: resolved.source || "resolved"
+        });
+        if (ok) return;
+      }
+    }
+    const promptText = customId > 0
+      ? "No playable audio source worked for custom song ID " + customId + ".\nEnter a song URL, or leave empty to play silent."
+      : "This song URL could not be played as audio.\nEnter another song URL, or leave empty to play silent.";
+    let entered = null;
+    try { entered = window.prompt(promptText, ""); } catch (_error) { entered = ""; }
+    const trimmed = entered === null ? "" : String(entered).trim();
+    const normalized = trimmed ? window.ImportedLevels.normalizeSongUrl(trimmed) : "";
+    if (normalized) {
+      await retryWithRecord({
+        ...record,
+        songUrl: normalized,
+        songSource: "manual"
+      });
+      return;
+    }
+    if (trimmed) {
+      try { window.alert("The song URL you gave is not valid. The level will be silent."); } catch (_error) {}
+    }
+    console.warn("No playable imported song source; the level stays silent", record.name || levelId);
   }
   _getLevelSongStartOffset() {
     const rawOffset = window.settingsMap?.["kA13"] ?? 0;
