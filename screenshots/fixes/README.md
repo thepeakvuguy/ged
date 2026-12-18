@@ -171,11 +171,13 @@ Commits on `fixes`:
 - `4d4088e` Keep camera trigger offsets out of the base camera state
 - `1f27bbc` Cover the screen with the background when the camera rotates
 - `3ab1924` Stop background glitter when BG effect trigger 1819 disables effects
-- Proof screenshots and this section are added in the following docs commit on `fixes`.
+- `b6a3196` Add live proof for 2.2 triggers and portal 2064
+- `5df7df6` Fix trigger edge cases found in audit (glitter restore after checkpoint respawn, spawn + touch gravity target, toggle checks, camera guide reload clear)
+- README version/regression update is in the following docs commit on `fixes`.
 
 Live versions checked on https://geo.wiki.gd/:
 - Before: `allObjects.js?v=16`, `imported-levels.js?v=5`, `level.js?v=86`, `player.js?v=51`, `game-scene.js?v=61`.
-- After the pushes: `allObjects.js?v=17`, `imported-levels.js?v=6`, `level.js?v=88`, `player.js?v=52`, `game-scene.js?v=65`.
+- After the pushes: `allObjects.js?v=17`, `imported-levels.js?v=6`, `level.js?v=89`, `player.js?v=52`, `game-scene.js?v=66`. (Proof shots `25`-`59` were taken on `level v87/v88` and `game-scene v64/v65`; the only later code change is the audit edge-case fix `5df7df6`.)
 - NOCLIP was off for these runs: `localStorage.gd_settings` had `noclip: false` and `window.noClip` was false; no `NOCLIP` label appears in shots `25`-`59`.
 
 What changed:
@@ -184,7 +186,8 @@ What changed:
 - Teleport portal `2902` + destination `2064` (abinavs-gd): `2902` is a `portal` with `sub: "teleport_group"`; linked objects share a target group id (key `51` on entry, key `57` on `2064`), and the entry teleports the player to the destination portal's world X and collision Y. Existing `747`/`749` teleport portals keep their old behaviour.
 - BG effect trigger `1819` (wwqwlas): turns off player ground/fly/wave particle emitters and the scene glitter emitter while active, and resets on restart/checkpoint. When re-enabled, normal player start restores the effects.
 - Importer allowlist: `1819, 1913, 1914, 1916, 2015, 2016, 2066` added to `SUPPORTED_TRIGGER_IDS`; `2902`/`2064` were already mapped objects but now act as linked portals.
-- Script cache versions in `index.html`: `allObjects.js?v=17`, `imported-levels.js?v=6`, `level.js?v=88`, `player.js?v=52`, `game-scene.js?v=65` (`ui-scene.js?v=15` unchanged). No changes to level storage, page order, delete button, import button or song ID music.
+- Script cache versions in `index.html`: `allObjects.js?v=17`, `imported-levels.js?v=6`, `level.js?v=89`, `player.js?v=52`, `game-scene.js?v=66` (`ui-scene.js?v=15` unchanged). No changes to level storage, page order, delete button, import button or song ID music.
+- Audit edge-case fixes (`5df7df6`): `_syncGlitterForBackgroundEffects()` restores glitter after practice checkpoint respawn for ship/UFO/swing when no `1819` trigger is before the checkpoint; spawn-triggered gravity with only Target Touch now applies; camera/gravity/BG triggers honor toggle-trigger off state; `_spawnLevelObjects` clears camera triggers, camera guides, gravity triggers and BG effect triggers on reload.
 
 Test method:
 - Seven small test `.txt` levels were imported through the real Import Level button on live https://geo.wiki.gd/ (header `kA6,1,kA7,1;` so auto-start works): `zoom_1913`, `offset_1916`, `rotate_2015`, `static_1914`, `gravity_2066`, `teleport_2064`, `bgeffect_1819`. They are temporary test inputs and are not committed.
@@ -202,6 +205,13 @@ Proof sheet results:
 - `59_compare_bgeffect_1819.png` - `1819` BG effect off: before skipped `1819` (`31_before_bgeffect_import_skipped.png`, green trail behind the cube at 69% in `38_before_bgeffect_1819.png`); after mapped 21/21 (`43_after_bgeffect_import_ok.png`) and at 65% the trail is gone with `_backgroundEffectsDisabled=true`, player emitter alive 0 and glitter emitter `emitting=false`, `alive=0` (`52_after_bgeffect_1819.png`). The green squares near the right edge in both gameplay shots are the finish wall's end-portal visuals, not the player trail.
 - Import-skip and import-ok dialogs for all seven triggers: before `25`-`31`, after `39`-`45`.
 - Raw gameplay shots: before `32`-`38`, after `46`-`52`.
+
+Live regression check on the final pushed page (`level v89`, `game-scene v66`, no page errors):
+- Built-in Stereo Madness opened from the normal level select (`Stereo Madness` page 0), ran alive to `x=368.7` with `_audio._music.isPlaying=true`; NOCLIP off (`gd_settings.noclip=false`, `window.noClip=false`).
+- Practice mode toggled on with the `P` key (`_practicedMode.practiceMode=true`), `Z` saved one checkpoint (`checkpoints.length=1`), `_respawnFromCheckpoint()` respawned alive with finite camera (`camX=173.0`, `camY=0`); ESC pause -> exit returned to the level select on Stereo Madness.
+- Mirror toggle on the built-in level: `toggleMirror(true)` -> `_state.mirrored=true`, container `scaleX=-1`; `toggleMirror(false)` -> `mirrored=false`, `scaleX=1`, with camera FX at `zoom=1`, `rot=0` (legacy mirror path).
+- Storage/order: the seven imported test records persisted across reloads with `skippedObjects=0` each; the Import Level button was used for every import on the new live page. Delete button, page order, storage code and song-ID resolution code were not changed; the delete and song-ID UI paths were last exercised live in section 7.
+- Not separately exercised live: static Exit Static/Follow/axis-only modes, touch/spawn forms of camera/gravity/BG triggers, P2/P1 gravity target flags, and a real GD 2.2 gameplay frame of the orange 2064 portal itself (reference sheet uses the real 2.2 teleport preview plus the official orange portal sprite).
 
 Still not working / limits:
 - `2925` Camera Mode remains skipped, as requested.
