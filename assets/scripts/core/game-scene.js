@@ -2325,47 +2325,57 @@ class GameScene extends UIScene {
       ? { w: Math.max(2, Math.round(baseW * 480 / baseH)), h: 480 }
       : { w: baseW, h: baseH };
   }
+  _syncRenderProjection() {
+    // The camera always renders the full game view (baseW x baseH). In 480p mode
+    // the canvas is smaller, so keep the projection at the full game size. Then
+    // the whole view is scaled into the smaller canvas instead of being cropped
+    // (the crop made everything look zoomed in after a death).
+    const renderer = this.game && this.game.renderer;
+    const baseW = this._autoQualityBaseW;
+    const baseH = this._autoQualityBaseH;
+    if (!renderer || typeof renderer.setProjectionMatrix !== "function" || !(baseW > 0 && baseH > 0)) return;
+    if (renderer.projectionWidth !== baseW || renderer.projectionHeight !== baseH) {
+      renderer.setProjectionMatrix(baseW, baseH);
+    }
+  }
   _applyRenderQuality(low) {
+    const game = this.game;
+    const renderer = game && game.renderer;
+    // 480p mode needs the WebGL projection override. On the Canvas renderer
+    // keep the base size so the view is never cropped.
+    if (low && (!renderer || typeof renderer.setProjectionMatrix !== "function")) low = false;
     const size = this._renderQualitySize(low);
     if (!size) return;
-    const game = this.game;
     const canvas = game.canvas;
     if (canvas.width !== size.w || canvas.height !== size.h) {
       canvas.width = size.w;
       canvas.height = size.h;
     }
-    const renderer = game.renderer;
     if (renderer && typeof renderer.resize === "function" && (renderer.width !== size.w || renderer.height !== size.h)) {
       renderer.resize(size.w, size.h);
     }
-    // The camera always renders the full game view (baseW x baseH). In 480p mode
-    // the canvas is smaller, so keep the projection at the full game size. Then
-    // the whole view is scaled into the smaller canvas instead of being cropped
-    // (the crop made everything look zoomed in after a death).
-    if (renderer && typeof renderer.setProjectionMatrix === "function") {
-      const baseW = this._autoQualityBaseW;
-      const baseH = this._autoQualityBaseH;
-      if (baseW > 0 && baseH > 0 && (renderer.projectionWidth !== baseW || renderer.projectionHeight !== baseH)) {
-        renderer.setProjectionMatrix(baseW, baseH);
-      }
-    }
+    this._syncRenderProjection();
     this._lowFps480pActive = !!low;
     window._lowFps480pActive = !!low;
   }
-  _resetRenderQuality() {
+  _resetQualityProbe() {
     this._fpsProbeLast = undefined;
     this._fpsProbeAccum = 0;
     this._fpsProbeFrames = 0;
     this._lowFpsStreak = 0;
     this._highFpsStreak = 0;
-    if (this._lowFps480pActive || window._lowFps480pActive) this._applyRenderQuality(false);
+  }
+  _resetRenderQuality() {
+    this._resetQualityProbe();
+    if (!this._lowFps480pActive && !window._lowFps480pActive) return;
+    if (!(this._autoQualityBaseW > 0 && this._autoQualityBaseH > 0)) {
+      this._autoQualityBaseW = screenWidth;
+      this._autoQualityBaseH = screenHeight;
+    }
+    this._applyRenderQuality(false);
   }
   _restoreAutoRenderQuality() {
-    this._fpsProbeLast = undefined;
-    this._fpsProbeAccum = 0;
-    this._fpsProbeFrames = 0;
-    this._lowFpsStreak = 0;
-    this._highFpsStreak = 0;
+    this._resetQualityProbe();
     this._autoQualityHooked = false;
     if (this._lowFps480pActive || window._lowFps480pActive) this._applyRenderQuality(false);
   }
@@ -2384,12 +2394,7 @@ class GameScene extends UIScene {
     // Dynamic textures (for example the death explosion) reset the renderer
     // projection to the canvas size. In 480p mode put the full game projection
     // back so the view stays the same and is not cropped.
-    if (this._lowFps480pActive) {
-      const renderer = game.renderer;
-      if (renderer && typeof renderer.setProjectionMatrix === "function" && (renderer.projectionWidth !== this._autoQualityBaseW || renderer.projectionHeight !== this._autoQualityBaseH)) {
-        renderer.setProjectionMatrix(this._autoQualityBaseW, this._autoQualityBaseH);
-      }
-    }
+    if (this._lowFps480pActive) this._syncRenderProjection();
     if (typeof document !== "undefined" && document.hidden) {
       this._fpsProbeLast = undefined;
       this._fpsProbeAccum = 0;
@@ -2850,6 +2855,7 @@ class GameScene extends UIScene {
           this._restartLevel();
         }
       }
+      this._syncRenderProjection();
       return;
     }
     if (this._pendingMusicOffset != null) {
