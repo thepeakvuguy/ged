@@ -160,3 +160,51 @@ Still unresolved / limits:
 - Manual-URL imports without a known name do not show a `Song:` line (there is no name to show). Old plain `.txt` legacy records with no song ID stay silent; legacy `.gmd` records with `officialSongId=0` are recognised by the `.gmd` source filename.
 - Official song mapping assumes `k8` uses the same 0-based index as `window.allLevels`; out-of-range indices fall back to the unresolved prompt. Only Stereo Madness (index 0) and stereo.gmd were played live for the official path; the parser also maps example.gmd k8=18 to Geometrical Dominator in a Node check.
 - The test browser had the NOCLIP cheat enabled from earlier testing, so `NOCLIP` is visible in the gameplay screenshots; it is a local setting, not a code change.
+
+## 8. Geometry Dash 2.2 triggers and portals from the forks
+
+Ports from the real extra trigger code found in the forks: DimGDPS-Web camera family (`1913`, `1914`, `1916`, `2015`, `2016`; `2925` stays skipped), wwqwlas gravity trigger (`2066`) and BG effect trigger (`1819`), and abinavs-gd teleport portal entry (`2902`) with destination (`2064`). No other 2.2 trigger was invented.
+
+Commits on `fixes`:
+- `12ea644` Accept 2.2 trigger ids and define portal 2902
+- `9e1f849` Port camera, gravity, teleport and BG effect triggers
+- `4d4088e` Keep camera trigger offsets out of the base camera state
+- `1f27bbc` Cover the screen with the background when the camera rotates
+- `3ab1924` Stop background glitter when BG effect trigger 1819 disables effects
+- Proof screenshots and this section are added in the following docs commit on `fixes`.
+
+Live versions checked on https://geo.wiki.gd/:
+- Before: `allObjects.js?v=16`, `imported-levels.js?v=5`, `level.js?v=86`, `player.js?v=51`, `game-scene.js?v=61`.
+- After the pushes: `allObjects.js?v=17`, `imported-levels.js?v=6`, `level.js?v=88`, `player.js?v=52`, `game-scene.js?v=65`.
+- NOCLIP was off for these runs: `localStorage.gd_settings` had `noclip: false` and `window.noClip` was false; no `NOCLIP` label appears in shots `25`-`59`.
+
+What changed:
+- Camera family (DimGDPS-Web): `1913` Zoom, `1914` Static, `1916` Camera Offset, `2015` Camera Rotate and `2016` Camera Guide parsed and collected in `level.js`; spawn/touch activation, duration/easing tweens, static target groups from `2016` guides, and checkpoint/restart reset. The guide Y uses our sprite/container local `b(y * 2)` coordinate, not the raw fork value. `game-scene.js` renders the camera with zoom, rotation, offset and static locks, restores the rendered camera delta each frame so offsets do not drift, covers the background when rotated, and resets transforms when zoom/rotation return to identity. The old mirror path is untouched when `zoom === 1` and `rotation === 0`, so existing levels keep the same follow camera and mirror behaviour. `2925` Camera Mode is left skipped.
+- Gravity trigger `2066` (wwqwlas): reads force key `148`, touch-triggered key `11`, target flags P1 `138`, P2 `200` and Touch `201`, clamps force to 0..2, applies in gameplay and spawn triggers, stores in checkpoints, and wraps cube/fly/ball/UFO/spider/swing/speed gravity calculations.
+- Teleport portal `2902` + destination `2064` (abinavs-gd): `2902` is a `portal` with `sub: "teleport_group"`; linked objects share a target group id (key `51` on entry, key `57` on `2064`), and the entry teleports the player to the destination portal's world X and collision Y. Existing `747`/`749` teleport portals keep their old behaviour.
+- BG effect trigger `1819` (wwqwlas): turns off player ground/fly/wave particle emitters and the scene glitter emitter while active, and resets on restart/checkpoint. When re-enabled, normal player start restores the effects.
+- Importer allowlist: `1819, 1913, 1914, 1916, 2015, 2016, 2066` added to `SUPPORTED_TRIGGER_IDS`; `2902`/`2064` were already mapped objects but now act as linked portals.
+- Script cache versions in `index.html`: `allObjects.js?v=17`, `imported-levels.js?v=6`, `level.js?v=88`, `player.js?v=52`, `game-scene.js?v=65` (`ui-scene.js?v=15` unchanged). No changes to level storage, page order, delete button, import button or song ID music.
+
+Test method:
+- Seven small test `.txt` levels were imported through the real Import Level button on live https://geo.wiki.gd/ (header `kA6,1,kA7,1;` so auto-start works): `zoom_1913`, `offset_1916`, `rotate_2015`, `static_1914`, `gravity_2066`, `teleport_2064`, `bgeffect_1819`. They are temporary test inputs and are not committed.
+- BEFORE shots were taken on the old live page (`level v86`, `game-scene v61`, etc.) after importing the same files: dialogs `25`-`31` show the skipped ids / old teleport result, and gameplay shots `32`-`38` show no trigger effect (or no teleport for `2902`/`2064`).
+- AFTER shots were taken on the pushed live page after re-importing the same files through the Import Level button: dialogs `39`-`45` show zero skipped objects, and gameplay shots `46`-`52` show each effect.
+- Real 2.2 reference frames are extracted from the official Geometry Dash Wiki 2.2 preview GIFs (`ZoomTriggerPreview.gif`, `StaticTriggerPreview.gif`, `OffsetTriggerPreview.gif`, `RotateCameraTriggerPreview.gif`, `GravityTriggerPreview.gif`, `TeleportTriggerPreview.gif`, `BackgroundEffectOffTriggerPreview.gif`); the teleport sheet also includes the official orange portal sprite (`TeleportationPortalB.png`, object 2064). Each comparison sheet has Real 2.2 reference / BEFORE old live / AFTER pushed live side by side.
+
+Proof sheet results:
+- `53_compare_zoom_1913.png` - `1913` Zoom: before import skipped `1913` (`25_before_zoom_import_skipped.png`) and gameplay stayed normal (`32_before_zoom_1913.png`); after import mapped 60/60, skipped 0 (`39_after_zoom_import_ok.png`) and gameplay zooms out to `zoom=0.5` (`46_after_zoom_1913.png`), showing a wider view and smaller blocks.
+- `54_compare_offset_1916.png` - `1916` Offset: before skipped `1916` (`26_before_offset_import_skipped.png`, `33_before_offset_1916.png`); after mapped 49/49 (`40_after_offset_import_ok.png`) and gameplay offsets camera by `offX=240`, `offY=60` (`47_after_offset_1916.png`, verified `camY=60`), moving the player left and the ground down.
+- `55_compare_rotate_2015.png` - `2015` Rotate: before skipped `2015` (`27_before_rotate_import_skipped.png`, `34_before_rotate_2015.png`); after mapped 49/49 (`41_after_rotate_import_ok.png`) and gameplay rotates the view by 15 degrees / 0.2618 rad (`49_after_rotate_2015.png`) with the background covered.
+- `56_compare_static_1914.png` - `1914` Static + `2016` guide: before skipped `2016, 1914` (`28_before_static_import_skipped.png`, `35_before_static_1914.png`); after mapped 51/51 (`42_after_static_import_ok.png`) and gameplay locks the camera to the guide group (`camX=331`, `camY=100`, guide block centred, player left of centre in `48_after_static_1914.png`).
+- `57_compare_gravity_2066.png` - `2066` Gravity: before skipped `2066` (`29_before_gravity_import_skipped.png`, `36_before_gravity_2066.png`, normal pad jump falls back to ground by 900 ms); after mapped 93/93 (`44_after_gravity_import_ok.png`) and gameplay has `gravity=0.25`; at ~800 ms the cube is at `y=798` still rising with `yVelocity=16.88` above the cloud marker rows (`50_after_gravity_2066.png`).
+- `58_compare_teleport_2064.png` - `2902` to `2064` Teleport: before mapped 20/20 with skipped 0 (`30_before_teleport_import.png`, because 2064 existed as a decoration) but the cube runs on the ground under the destination (`37_before_teleport_2064.png`, `y=30`); after mapped 20/20 skipped 0 (`45_after_teleport_import_ok.png`) and the cube teleports to the orange destination portal on the platform (`51_after_teleport_2064.png`, 36%, paused frame at `y=261`, earlier sample at 250 ms `x=1016, y=261`, not dead).
+- `59_compare_bgeffect_1819.png` - `1819` BG effect off: before skipped `1819` (`31_before_bgeffect_import_skipped.png`, green trail behind the cube at 69% in `38_before_bgeffect_1819.png`); after mapped 21/21 (`43_after_bgeffect_import_ok.png`) and at 65% the trail is gone with `_backgroundEffectsDisabled=true`, player emitter alive 0 and glitter emitter `emitting=false`, `alive=0` (`52_after_bgeffect_1819.png`). The green squares near the right edge in both gameplay shots are the finish wall's end-portal visuals, not the player trail.
+- Import-skip and import-ok dialogs for all seven triggers: before `25`-`31`, after `39`-`45`.
+- Raw gameplay shots: before `32`-`38`, after `46`-`52`.
+
+Still not working / limits:
+- `2925` Camera Mode remains skipped, as requested.
+- Other 2.2 triggers not present in the three forks (teleport trigger, gradient, move, rotate object, scale, alpha, toggle, spawn, sequence, event, pulse, custom event, random, reverse, end, song, sfx, etc.) are still not implemented and still get skipped by the importer.
+- Static lock exit (`Exit Static`), follow mode and camera offset only axis modes are ported from the fork but not separately exercised by the live test levels; only static lock, zoom, offset, rotate and guide centring were tested live.
+- `1819` turns off the player trail/particles and scene background glitter; the finish wall's own end-portal particles are a level end visual and stay on.
