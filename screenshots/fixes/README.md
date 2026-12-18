@@ -58,3 +58,46 @@ Cause: object 645 (block003_color_06) drew its main plus frame with the base cha
 - Raw frames: `05_bp_pillars_<pct>_before_v85.png`, `05_bp_pillars_<pct>_after_v86.png`, `05_bp_pillars_<pct>_real.png`
 - Colour channels at the anchors (live v86): 3309 (5.34%) ch1=ff22d4 ch1004=ffffff; 3352 (5.41%) ch1=fff900 ch1004=00ff00; 3464 (5.59%) ch1=52fd00 ch1004=91ff91; 3528 ch1=fff900 ch1004=ffffff; 3532 (5.70%) ch1=fff900 ch1004=fffe00; 3619 (5.84%) ch1=bffb00 ch1004=fffe36; 3774 (6.09%) ch1=fff900 ch1004=00ff00.
 - Before shots: live page with the old `level.js?v=85` (commit `25d686d`) in place of v86; after shots: live page `level.js?v=86` (commit `c5663cf`).
+
+## 6. Custom level import (Coming soon section, imported level pages, delete)
+
+Commits: `53ec4a0` (imported level storage and GMD/TXT decoder), `0e545bf` (import button, imported level pages, delete button, imported audio), `ad3e34d` (count secret coins and extra user coins skipped on import). Live page: `imported-levels.js?v=2`, `ui-scene.js?v=12`, `game-scene.js?v=60`, `loading-screen.js?v=11`, `audio.js?v=3`.
+
+What was added:
+- Coming soon page keeps its title and now has an Import Level button made from `assets/ui-graphics/sprites/import.png` inside the green `GJ_button01` frame. No new art was drawn.
+- The button opens a `.gmd` / `.txt` file picker. `.gmd` plist files are decoded from `k4` (gzip + base64 or raw level string); plain `.txt` level strings also work. Both GDShare (`<k>k4</k><s>`) and standard plist (`<key>k4</key><string>`) tags are read.
+- Imported levels are saved in IndexedDB `ttgdash_imported_levels` store `levels` (with a localStorage fallback). Each import gets a unique `imp_...` id and the list can grow without a small localStorage limit.
+- Objects with ids that `allObjects.js` does not define, triggers this game does not implement, secret coins (142), and user coins after the first 3 (1329) are skipped. The result dialog shows mapped and skipped counts, trigger/unknown/coin counts and skipped ids.
+- Each imported level is inserted after Fingerdash and before Coming soon as its own page with the pink import icon, name and author. The existing 2.1 colour parsing (`kS38` and legacy `kS29`..`kS37`), zoom handling and practice mode are used unchanged.
+- The imported page hides the soundtrack link and has a note plus a red `GJ_button06` button: "Delete Imported Copy". The confirm dialog says it deletes only the local imported copy in this browser and leaves the original file unchanged. Confirm removes the IndexedDB record (and local stats keys) and opens the neighbor page.
+- Music: a `.gmd` song id (`k8` / `k45`) is not resolved to audio. The import asks for an optional song URL; empty or invalid means silent. A valid URL is played with a looping `HTMLAudioElement` (with pause/resume/stop/volume methods for the game). No official or Newgrounds lookup and no fake audio is used.
+
+Live test on https://geo.wiki.gd/ (real files):
+- Played the real Stereo Madness `.gmd` from gmdkit (`Stereo Madness.gmd`): 2291 of 2291 objects mapped, 0 skipped, silent (no URL). After reload the record `imp_mxt6fekf_7mp34y` was still in IndexedDB and the list order was Fingerdash (page 21) -> Stereo Madness imported (page 22) -> Coming soon (page 23). Played it: 2291 objects, 22 legacy colour settings (`kS29`..`kS37`), blue colours; after death/respawn the camera stayed 1138x640 zoom 1; practice mode (P) stayed on after death, saved checkpoint (Z) at x=721.8 and respawned at x=750.4 with attempts unchanged at 21; Space started it from its page.
+- Imported the real "the tester" `.gmd` by SilentKiller31: 94 objects, 68 mapped, 26 unsupported triggers skipped (ids 2067, 914, 1913, 3032), 44 modern `kS38` settings, song URL `/assets/sound/music/StayInsideMe.mp3`. Played it: 68 objects spawned, music wrapper key `imported_song_imp_mxt6lxg3_upmdfd` with `isPlaying: true`; screenshot shows the modern blue/grey palette.
+- Imported plain `.txt` level string (`stereo-plain.txt`): 2291 of 2291 objects mapped; visible after Fingerdash; deleted.
+- Imported extra skip test (`skip-test.txt`, real Stereo Madness string plus 2 secret coins, 4 extra user coins, trigger 1913 and unknown id 99999) on live `v=2`/`v=12`: Mapped 2292 of 2300, skipped 8 (1 trigger, 1 unknown, 2 secret coins, 4 extra user coins); played with 2292 objects and silent.
+- Delete test on live: pressed "Delete Imported Copy" on "the tester", confirmed the dialog (local copy only), IndexedDB count went 2 -> 1, record gone from the list, opened Stereo Madness page. Deleted Stereo Madness: count 1 -> 0, opened Fingerdash page; after reload cache and IndexedDB count stayed 0 and the order was Fingerdash -> Coming soon. All imported test records were removed at the end.
+- Existing level regression: Fingerdash still starts with 27283 objects and its normal music playing.
+
+Screenshots:
+- `06_import_coming_soon_button.png` - Coming soon page with the Import Level button (pink import icon in green GD frame).
+- `06_import_result_popup.png` - result dialog for real Stereo Madness `.gmd`: mapped 2291 of 2291, skipped 0, silent.
+- `06_import_skip_summary_popup.png` - result dialog for real "the tester" `.gmd`: mapped 68 of 94, skipped 26 unsupported triggers, ids 2067/914/1913/3032, song URL set.
+- `06_import_skip_counts_extra.png` - result dialog on live v12 with all skip categories (trigger, unknown id, secret coin, extra user coin).
+- `06_import_list_order_sheet.png` - three live pages side by side after reload: Fingerdash (page 21) -> Stereo Madness imported (page 22) -> Coming soon (page 23).
+- `06_import_after_reload.png` - imported Stereo Madness page after reload with its delete button.
+- `06_import_level_page_delete.png` - imported level page with note "This deletes only the local imported copy in this browser" and the red "Delete Imported Copy" button.
+- `06_import_level_play.png` - real Stereo Madness `.gmd` playing on live (1% NEW BEST, blue 2.1 palette).
+- `06_import_level_play_songurl.png` - "the tester" `.gmd` playing with modern `kS38` colours and the user song URL.
+- `06_import_practice_mode.png` - imported Stereo Madness in practice mode with the practice controls and colours.
+- `06_import_delete_confirm.png` - delete confirm dialog for "the tester" with Cancel / Delete.
+- `06_import_deleted.png` - after deleting "the tester": landed on the remaining imported Stereo Madness page; its removed card is gone.
+- `06_import_all_deleted.png` - after deleting both imports and reloading: Coming soon page is back after Fingerdash, with no imported levels.
+
+Not supported / limits:
+- Triggers not implemented by the game are skipped and counted (the importer allows only ids 22-31, 34, 55-59, 104, 105, 221, 717, 718, 743, 744, 899, 900, 901, 915, 1006, 1007, 1049, 1268, 1346, 1347, 1520, 1585, 1595, 1611, 1612, 1613, 1616, 1811, 1812, 1814, 1815, 1816, 1817, 1935). Real "the tester" lost 26 trigger objects.
+- Object ids not defined in `allObjects.js` are skipped and counted.
+- Secret coins and user coins after the first 3 are skipped and counted because local imported levels cannot use them in this game.
+- `.gmd` song ids are not turned into audio; levels are silent unless the user gives a valid http(s) or relative song URL. Invalid URLs become silent with a note.
+- Level descriptions, creator metadata beyond name/author, and official song lookup are not shown or fetched. Level files with malformed plist or non-gzip/non-plain level data show an Import Failed dialog.
