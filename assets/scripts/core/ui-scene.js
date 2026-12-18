@@ -4464,6 +4464,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
     this._closeLevelSelect(true);
     if (targetEntry) window.currentlevel = [...targetEntry];
     if (hadPreparedLevel) {
+      window._reopenLevelSelectAfterPreparedRestart = true;
       this._preparedImported = null;
       this.scene.restart();
       return;
@@ -4534,6 +4535,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
     }
     if (this._preparedImported && this._preparedImported.levelLoaded && this._preparedImported.id !== levelId) {
       this._restartingForPreparedLevel = true;
+      window._reopenLevelSelectAfterPreparedRestart = true;
       try { this._closeLevelSelect(true); } catch (_error) {}
       this.scene.restart();
       return Promise.resolve(null);
@@ -5405,7 +5407,6 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  _closeLevelSelect(silent = false) {
  if (!this._levelSelectOverlay) return;
  if (!silent && this._preparedImported) {
-   window._menuSkipLevelSelectOnce = true;
    this._closeLevelSelect(true);
    this.scene.restart();
    return;

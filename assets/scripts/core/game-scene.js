@@ -970,6 +970,9 @@ class GameScene extends UIScene {
       window._onlineReturnToPlayMenu = null;
       window._selectedLevelData = lvl;
       this._openPlayMenu(backTarget);
+    } else if (window._reopenLevelSelectAfterPreparedRestart) {
+      window._reopenLevelSelectAfterPreparedRestart = false;
+      this._openLevelSelect();
     } else if (window._mainLevelReturnToSelect) {
       window._mainLevelReturnToSelect = false;
       if (window.currentlevel && window.currentlevel[2] === "level_67") {
