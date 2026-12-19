@@ -439,3 +439,67 @@ What is done vs what is left:
 - Verification limits: geometryweb.me comparison was done for Stereo Madness at the start of the level; Auto Level 1, Apple Pro Max and the test levels do not exist on geometryweb.me as live levels, so they were compared against TTG's old Phaser frames and the real GD data/reference frames already recorded in sections 8-12. No new real-device GD frame was captured for this stage. The preview browser is software-rendered in this VM, so FPS numbers are VM numbers, not phone numbers. The automatic 480p trigger was tested by CDP CPU throttling (rate 25), not on a real low-end device. Apple, 667 and the camera/portal trigger tests were first run on layer v5-v7 and rechecked on v9 for layer state/visuals after the flip fix; the zoom/teleport/mirror/practice/editor/retry FPS and pixel details above come from those earlier layer builds except where marked v9. The WebGL context-loss listener was code-checked only; no forced context-loss test was run.
 - For TTG next: if stage 2 is wanted, the next pieces are geometryweb's player/particle renderers and its level/object-data path (or a shared sprite-batch cache for static sections). Stage 1 is safe to revert per commit; each commit above is independent except the layer fixes that build on `e00e31e`.
 
+
+
+## 14. Queued trigger job on `fixes`: Song, SFX, Spawn Group, Alpha, Rotate, Move
+
+Commits pushed to `fixes` (each deployed and checked on live `https://geo.wiki.gd`):
+- `7e6db69` Add Song (1934) and SFX (3602) trigger playback.
+- `a7775c9` Apply level setting Spawn Group (kA36) only when one object has the group.
+- `f274657` Fix touch-triggered Alpha (1007) and add easing and fade replacement.
+
+Live versions after the three commits (read from `index.html`): `imported-levels.js?v=12`, `level.js?v=93`, `audio.js?v=9`, `level-editor.js?v=12`, `game-scene.js?v=72`. Before this job: `imported-levels.js?v=11`, `level.js?v=91`, `audio.js?v=8`, `level-editor.js?v=11`, `game-scene.js?v=70`.
+
+### Docs and IDs used (no guessed IDs)
+
+boomlings.dev pages used (all returned HTTP 200):
+- `https://boomlings.dev/resources/client/level-components/level-string` - object string format (`{object};{object};...`, `{propertyKey},{propertyValue},...`) and the property keys: `10 Duration`, `11 Touch Triggered`, `28 Offset X`, `29 Offset Y`, `30 Easing`, `35 Opacity`, `51 Target Group ID`, `57 Group IDs`, `58 Lock To Player X`, `59 Lock To Player Y`, `62 Spawn Triggered`, `68 Degrees`, `69 Times 360`, `70 Lock Object Rotation`, `71 Secondary Group ID`, `85 Easing Rate`. The page also says: "2.2 adds a ton of new object properties. Most of the object properties can be found [here](https://flowvix.github.io/gd-info-explorer/props)." The FlowVix object explorer (`https://flowvix.github.io/gd-info-explorer/ids`) and its `objects.csv`/`schema.txt` were used for object IDs and 2.2 property names, because boomlings.dev has no object-ID table.
+- `https://boomlings.dev/resources/client/level-components/level-start` - `kA36 | Spawn Group | integer | The group at which the player spawns`.
+- `https://boomlings.dev/endpoints/songs/sfxlibrary` - SFX library file `https://geometrydashfiles.b-cdn.net/sfx/sfxlibrary.dat`, sounds at `https://geometrydashfiles.b-cdn.net/sfx/s{id}.ogg`.
+
+Confirmed IDs and fields:
+- Song trigger: object ID **1934**. Key `392` is the **song ID** (not a trigger ID); `406` volume, `404` speed, `432` channel, `408`/`410` start/end ms, `409`/`411` fade in/out ms, `413` loop, `595` don't reset, `399`/`400` prepare/load prepare.
+- SFX trigger: object ID **3602**. Key `392` is the **SFX ID**; `404` speed, `405` pitch (semitones), `406` volume, `407` reverb, `412` FFT, `413` loop, `408`/`410` start/end ms, `409`/`411` fades, `416` unique ID, `455` SFX group, `433` preload.
+- Object ID **392** is "Black Gradient Tiny Spike", **393** is "Fake Black Tiny Spike", **1817** is "Pickup Trigger", **3603** is Edit SFX, **3605** is Edit Song, **1935** is Timewarp. So the old TTG note "392" and "393/1817" were not Song/SFX trigger objects.
+- Group and normal Alpha / Rotate / Move: there are **no separate "Group Alpha", "Group Rotate" or "Group Move" trigger objects** in the 2.2 object list. The triggers are **Alpha 1007**, **Rotate 1346** and **Move 901**; every one targets group `51`, so one object with that group is a single-object target and several objects with that group are a group target. Alpha fields: `10` duration, `35` opacity, `51` target group, plus common Trigger fields `11` touch triggered, `30`/`85` easing (FlowVix `@AlphaTrigger: Trigger`, which inherits `@Trigger`: `spawn_triggered 62`, `touch_triggered 11`, `easing 30`, `easing_rate 85`). Rotate fields: `10` duration, `51` target group, `68` degrees, `69` times 360, `70` lock object rotation, `71` centre/secondary group. Move fields: `10` duration, `51` target group, `28`/`29` offset X/Y (GD units, multiplied by 2 for world pixels), `58`/`59` lock to player X/Y, `30`/`85` easing.
+
+Geometry Web reference (`skornuta/geometry-web-dash-demo`, `web-port/src/gd/triggers.ts`, live `https://geometryweb.me`): Move 901 moves a group by `MOVE_OFFSET_X/Y` (28/29); Rotate 1346 rotates around the centre from key 71 (secondary group); Alpha 1007 fades to key 35 over duration 10, a new Alpha on the same group replaces the running fade, and common Trigger easing keys 30/85 apply. Geometry Web has no Song/SFX trigger implementation, so Song/SFX used the existing TTG audio pipeline (`audio.js`) and boomlings.dev SFX library docs.
+
+### Fix 1: Song (1934) and SFX (3602) triggers
+
+Before (live old code from `bc39dc0`, `level.js?v=91` / `imported-levels.js?v=11`): the import allowlist had no 1934 or 3602 and `level.js` did not parse them. Serving those old scripts on the live page and importing the combined test level gave `IMPORT FAILED - COULD NOT SAVE THE LEVEL IN THIS BROWSER. THE IMPORTED LEVEL RECORD IS NOT VALID.` because both trigger objects were skipped (`song_before_old_import_dialog.png`). The old live allowlist lines were `20..28` only (no 1934/3602).
+
+After (`7e6db69`, live versions above): importing `/tmp/gmdtests/song_sfx_test.gmd` (`Song SFX Test`, k8=0 official Stereo Madness) showed `Mapped 2 of 2 objects. Skipped 0 objects on import. Music: Stereo Madness (official song).` (`song_after_import_dialog.png`), level card `SONG: STEREO MADNESS` (`song_after_level_card.png`), and running the level showed:
+- Song trigger: `window.__lastSongTrigger = {songId:10010668, channel:1, url:"https://geometrydashfiles.b-cdn.net/music/10010668.ogg", status:"playing", playing:true, plays:1, time:4.32}`; `musicKey:"song_trigger_10010668"`, `musicPlaying:true`.
+- SFX trigger: `window.__lastSfx = {sfxId:1000, url:"https://geometrydashfiles.b-cdn.net/sfx/s1000.ogg", status:"ended", playing:false, plays:1, duration:4.547}`. SFX 1000 is "Rope Crackle and Lock" in `sfxlibrary.dat` (117542 bytes).
+- Screenshot: `song_after_running.png` (level end effect frame, 100%; audio state is the numeric proof above).
+
+Behaviour: Song 1934 resolves the song through the existing cache/imported-song music code (official levels -> `assets/sound/music/<file>.mp3`, GD library IDs >= 10000000 -> GD music CDN `music/<id>.ogg`, imported custom song records -> cached playback URL, else Newgrounds/custom song lookup); it handles channel replacement, volume, speed, start/end ms, fades, loop, don't reset. SFX 3602 uses `sfx/s{id}.ogg` with pitch `2^(pitch/12)`, speed, volume, reverb/FFT/loop/start/end/fades, and stops/cleans up on reset.
+
+Level `141161785` ("Stale 77hanz ver", `lvl_141161785.gmd`): `files/` is empty and the repo has no such file. Download attempts failed earlier (boomlings `downloadGJLevel22.php` returned 17 bytes `error code: 1005`; gdbrowser blocked by Cloudflare; browser fetch failed). This level is **not checked**; the small constructed `Song SFX Test` level was used instead.
+
+### Fix 2: Level setting Spawn Group (`kA36`)
+
+Implementation: `_getSpawnGroupPosition()` in `level-editor.js` reads `window.settingsMap["kA36"]`, counts source level objects whose parsed group list contains that group, and accepts the setting only when the count is exactly one object. `_applySpawnGroupStart()` sets `_playerWorldX = object.x * 2`, `_state.y = object.y * 2`, snaps camera / ground tiles / camera Y, clears velocity, and fast-forwards triggers up to the spawn x. It is called on level start (when slide-in ends, `game-scene.js`) and on death restart (`_restartLevel`, after `_applyLevelStartOptions()`). Two or more objects with the group leave the normal start at x=0, y=30. Debug values are exposed on `window.__spawnGroupDebug`.
+
+Before (old live `game-scene.js?v=70` / `level-editor.js?v=11` served from `bc39dc0` on the live page, same `spawn_one.gmd` imported): `settingsMap.kA36 = "7"`, `window.__spawnGroupDebug = null`, no `_applySpawnGroupStart` method, and restart gave `px:0, y:30, cam:-419` (`spawn_before_old_restart.png`).
+
+After (`a7775c9`, live `game-scene.js?v=72` / `level-editor.js?v=12`):
+- One object with group 7 (`spawn_one.gmd`, object ID 113 at x=120, y=45): `__spawnGroupDebug = {group:7, valid:true, count:1, x:240, y:90, objectId:113}`; during start the player spawned in the air near x=240 and landed (`spawn_one_after_start.png`); `_restartLevel()` respawn gave `px:240, y:90, attempts:2, cam:-179` (`spawn_one_after_respawn.png`); level card `spawn_one_card.png`.
+- Two objects share group 7 (`spawn_two.gmd`): `__spawnGroupDebug = {group:7, valid:false, count:2, x:null, y:null, objectId:113}`; normal start `px:966, y:157` then after `_restartLevel()` `px:0, y:30, cam:-419`, attempts 2 (`spawn_two_after_import.png`, `spawn_two_after_restart.png`). The wrong/duplicate group was not used.
+
+### Fix 3: Alpha (1007), Rotate (1346) and Move (901) - group targets and single-object targets
+
+Existing code already parsed and ran the main paths of 1007/1346/901 (group transform batch, `_groupOpacity`, `_groupOffsets`, `_groupRotations`, combo sprite/collider transforms). Live testing found one real gap: Alpha 1007 did not parse key 11 (`Touch Triggered`) or keys 30/85 (`Easing`/`Easing Rate`), so a touch-triggered Alpha fired as a normal pass-by trigger; a new Alpha on the same group also did not replace the running fade.
+
+Before (`f274657` parent live `level.js?v=92`) with `touch_alpha.gmd` (touch Alpha at x=30, y=150 / world y=300 targeting group 9; normal Alpha at x=120 targeting group 10; player at ground y=30): parsed Alpha had no `touch` field, and after passing x=60 the state was `_groupOpacity = {9:0.2, 10:0.2}`, group 9 sprite alpha `0.2` - the unreachable touch trigger fired (`alpha_touch_before_fix.png`).
+
+After (`f274657`, live `level.js?v=93`): parsed Alpha `{x:60, y:300, g:9, op:0.2, touch:true, spawn:false, ease:0, rate:2}`; after passing, `_groupOpacity = {10:0.2}` only, group 9 sprite alpha `1`, group 10 sprite alpha `0.2` - touch trigger waits for touch, normal Alpha still fades (`alpha_touch_after_fix.png`). Code now parses `touchTriggered`, `easingType` (30), `easingRate` (85), uses `Easing.sample` in `stepAlphaTriggers`, and filters old same-group alpha tweens in `_startAlphaTriggerTween`.
+
+After (`arm_blocks.gmd`, `level.js?v=93`; 3-block groups and 1-block groups, all triggers passed, paused at playerX 293): parsed triggers `Alpha [{x:40,g:1,op:0.2},{x:140,g:5,op:0.3}]`, `Rotate [{x:70,g:2,deg:90,center:3},{x:170,g:6,deg:90,center:8}]`, `Move [{x:100,g:4,offsetX:60},{x:200,g:7,offsetX:50}]`; final `_groupOpacity = {1:0.2, 5:0.3}`; `_groupOffsets = {4:{x:60,y:0}, 7:{x:50,y:0}}`; `_groupRotations = {2:{rad:1.5707963, centerGroupId:3}, 6:{rad:1.5707963, centerGroupId:8}}`. Sprite checks: group 1 blocks alpha 0.2, group 5 block alpha 0.3; group 2 rotated from (45,110)/(75,110)/(75,135) around centre (60,125) and sprite rotation 1.57; group 6 rotated 90 degrees around group 8; group 4 blocks moved x from 90/120/150 to 150/180/210; group 7 block moved x from 280 to 330. Screenshot `arm_after_run.png` shows the faded blocks, rotated blocks and moved blocks together in the live paused run; `arm_blocks_card.png` is the imported level card. This covers both multi-object group targets and one-object group targets for all three trigger types.
+
+### Regression checks and limits
+
+- Checked on live: main menu -> level select -> coming soon import page, GMD import dialogs, imported level cards, playing imported levels, Song/SFX audio state, Spawn Group start and restart, Alpha/Rotate/Move transforms, existing rotate test still works through same code, and live `index.html` serves the new script versions. No new JS syntax errors (`node --check` on changed files).
+- Did not re-run the full editor, practice-mode or music-library flows this turn; those files were not changed except `level-editor.js` spawn helper, and the earlier sections 1-13 remain the proof for those flows. The preview browser is software-rendered in this VM, so live screenshots are low-FPS captures of a short test level.
+- Still not checked: real level `141161785` (file missing and downloads blocked), real-device audio output (SFX status is read from `window.__lastSfx`), and Game Center/other official levels beyond the small test levels. Geometry Web does not implement Song/SFX, so those two are checked only against the boomlings.dev docs and live TTG audio state.
