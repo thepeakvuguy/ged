@@ -28,6 +28,24 @@
       this.active = false;
       this.lastW = 0;
       this.lastH = 0;
+      this._contextLost = false;
+      this._onContextLost = (event) => {
+        event.preventDefault();
+        this._contextLost = true;
+      };
+      this._onContextRestored = () => {
+        this._contextLost = false;
+        try {
+          this.renderer = new window.GeoWebRenderer(this.canvas);
+          this.textures.clear();
+          this.frames.clear();
+          this._spriteInfo = new WeakMap();
+          this.lastW = 0;
+          this.lastH = 0;
+        } catch (e) {}
+      };
+      this.canvas.addEventListener("webglcontextlost", this._onContextLost, false);
+      this.canvas.addEventListener("webglcontextrestored", this._onContextRestored, false);
       this._syncRect();
     }
 
@@ -144,10 +162,10 @@
       let flipY = !!sprite.flipY;
       if (sx < 0) { sx = -sx; flipX = !flipX; }
       if (sy < 0) { sy = -sy; flipY = !flipY; }
-      let tx = -displayOriginX + frame.trimX;
-      let ty = -displayOriginY + frame.trimY;
-      if (flipX) tx += -realW + 2 * displayOriginX;
-      if (flipY) ty += -realH + 2 * displayOriginY;
+      // Phaser flips a sprite by mirroring its UVs in place; the frame keeps
+      // the same display-origin position for every origin (0, 0.5 or 1).
+      const tx = -displayOriginX + frame.trimX;
+      const ty = -displayOriginY + frame.trimY;
       const localCX = tx + cutW / 2;
       const localCY = ty + cutH / 2;
       const lx = localCX * sx, ly = localCY * sy;
@@ -239,17 +257,19 @@
         }
       };
       const fc = L._flatContainers;
+      const additiveVisible = L.additiveContainer && L.additiveContainer.visible;
+      const normalVisible = L.container && L.container.visible;
       if (L._flatDepth && fc) {
-        drawList(fc.additive && fc.additive.list, L.additiveContainer);
-        drawList(fc.normal && fc.normal.list, L.container);
+        if (fc.additive && fc.additive.visible && additiveVisible) drawList(fc.additive.list, L.additiveContainer);
+        if (fc.normal && fc.normal.visible && normalVisible) drawList(fc.normal.list, L.container);
         return;
       }
       const sections = L._sectionContainers || [];
       for (let i = 0; i < sections.length; i++) {
         const sc = sections[i];
         if (!sc) continue;
-        if (sc.additive && sc.additive.visible) drawList(sc.additive.list, L.additiveContainer);
-        if (sc.normal && sc.normal.visible) drawList(sc.normal.list, L.container);
+        if (sc.additive && sc.additive.visible && additiveVisible) drawList(sc.additive.list, L.additiveContainer);
+        if (sc.normal && sc.normal.visible && normalVisible) drawList(sc.normal.list, L.container);
       }
     }
 
@@ -274,6 +294,7 @@
     }
 
     render() {
+      if (this._contextLost) return;
       const scene = this.scene;
       const L = scene && scene._level;
       const gameCanvas = this.game && this.game.canvas;
@@ -319,6 +340,10 @@
 
     destroy() {
       this._restoreAll();
+      if (this.canvas) {
+        this.canvas.removeEventListener("webglcontextlost", this._onContextLost, false);
+        this.canvas.removeEventListener("webglcontextrestored", this._onContextRestored, false);
+      }
       if (this.canvas && this.canvas.parentNode) this.canvas.parentNode.removeChild(this.canvas);
       if (this.renderer) this.renderer.destroy();
       this.textures.clear();
