@@ -48,7 +48,7 @@ const gameConfig = {
   fps: {
     smoothStep: true
   },
-  backgroundColor: "#000000",
+  transparent: true,
   parent: document.body,
   input: {
     windowEvents: false,

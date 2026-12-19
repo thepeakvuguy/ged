@@ -1,0 +1,317 @@
+// Bridges TTG Dash's existing Phaser level sprites to the geometryweb WebGL2
+// renderer. Phaser keeps input, physics, triggers, player, particles and UI;
+// level art, ground and background are drawn by the batched WebGL2 layer on a
+// canvas behind the transparent Phaser canvas.
+(function () {
+  "use strict";
+
+  const BLEND_ADD = 1;
+
+  class GeoWebLevelLayer {
+    constructor(scene) {
+      this.scene = scene;
+      this.game = scene.game;
+      this.canvas = document.createElement("canvas");
+      this.canvas.id = "geoweb-layer";
+      this.canvas.setAttribute("aria-hidden", "true");
+      this.canvas.style.cssText = "position:fixed;left:0;top:0;width:100px;height:100px;pointer-events:none;z-index:0;background:transparent;";
+      document.body.insertBefore(this.canvas, this.game.canvas);
+      if (this.game.canvas && this.game.canvas.style) {
+        this.game.canvas.style.position = "relative";
+        this.game.canvas.style.zIndex = "1";
+      }
+      this.renderer = new window.GeoWebRenderer(this.canvas);
+      this.textures = new Map();
+      this.frames = new Map();
+      this.hidden = new Set();
+      this.active = false;
+      this.lastW = 0;
+      this.lastH = 0;
+      this._syncRect();
+    }
+
+    _syncRect() {
+      const c = this.game.canvas;
+      if (!c) return;
+      const r = c.getBoundingClientRect();
+      const s = this.canvas.style;
+      s.left = r.left + "px";
+      s.top = r.top + "px";
+      s.width = r.width + "px";
+      s.height = r.height + "px";
+    }
+
+    _getTexture(texture) {
+      if (!texture) return null;
+      const source = texture.source && texture.source[0];
+      const img = source && (source.image || source.canvas);
+      if (!img) return null;
+      const key = texture.key || "tex";
+      let entry = this.textures.get(key);
+      if (entry && entry.source === img) return entry;
+      if (entry && entry.tex) {
+        try { this.renderer.ctx.deleteTexture(entry.tex); } catch (e) {}
+      }
+      const tex = window.GeoWebRendererUtil.createTexture(this.renderer.ctx, img);
+      entry = { tex, w: img.width || source.width || 1, h: img.height || source.height || 1, source: img };
+      this.textures.set(key, entry);
+      return entry;
+    }
+
+    _getFrame(frame) {
+      if (!frame) return null;
+      const key = (frame.texture && frame.texture.key || "") + "|" + (frame.name || "");
+      let f = this.frames.get(key);
+      if (f && f._src === frame) return f;
+      const cutW = frame.cutWidth || frame.width || 0;
+      const cutH = frame.cutHeight || frame.height || 0;
+      if (!cutW || !cutH) return null;
+      const realW = frame.realWidth || (frame.source && frame.source.width) || cutW;
+      const realH = frame.realHeight || (frame.source && frame.source.height) || cutH;
+      const sss = (frame.data && frame.data.spriteSourceSize) || null;
+      const trimX = frame.x !== undefined ? frame.x : (sss ? sss.x : 0);
+      const trimY = frame.y !== undefined ? frame.y : (sss ? sss.y : 0);
+      f = {
+        _src: frame,
+        x: frame.cutX || 0,
+        y: frame.cutY || 0,
+        w: cutW,
+        h: cutH,
+        rotated: !!frame.rotated,
+        realW,
+        realH,
+        trimX,
+        trimY
+      };
+      this.frames.set(key, f);
+      return f;
+    }
+
+    _hide(sprite) {
+      if (!sprite || sprite._geowebHidden) return;
+      if (typeof sprite.renderWebGL !== "function" && typeof sprite.renderCanvas !== "function") return;
+      sprite._geowebOrigRenderWebGL = sprite.renderWebGL;
+      sprite._geowebOrigRenderCanvas = sprite.renderCanvas;
+      sprite._geowebHidden = true;
+      sprite.renderWebGL = function () {};
+      sprite.renderCanvas = function () {};
+      this.hidden.add(sprite);
+    }
+
+    _restore(sprite) {
+      if (!sprite || !sprite._geowebHidden) return;
+      sprite.renderWebGL = sprite._geowebOrigRenderWebGL;
+      sprite.renderCanvas = sprite._geowebOrigRenderCanvas;
+      sprite._geowebHidden = false;
+      delete sprite._geowebOrigRenderWebGL;
+      delete sprite._geowebOrigRenderCanvas;
+    }
+
+    _restoreAll() {
+      for (const sprite of this.hidden) this._restore(sprite);
+      this.hidden.clear();
+    }
+
+    _isDrawable(sprite) {
+      if (!sprite || !sprite.active || !sprite.visible) return false;
+      if (sprite.alpha !== undefined && sprite.alpha <= 0.001) return false;
+      if (!sprite.frame || !sprite.texture) return false;
+      const type = sprite.type;
+      return type === "Image" || type === "Sprite" || type === "TileSprite";
+    }
+
+    _drawSprite(sprite, container, H) {
+      const frame = this._getFrame(sprite.frame);
+      if (!frame) return;
+      const tex = this._getTexture(sprite.texture);
+      if (!tex) return;
+      const cutW = frame.w, cutH = frame.h;
+      const realW = frame.realW, realH = frame.realH;
+      const originX = sprite.originX !== undefined ? sprite.originX : 0.5;
+      const originY = sprite.originY !== undefined ? sprite.originY : 0.5;
+      const displayOriginX = sprite.displayOriginX !== undefined ? sprite.displayOriginX : originX * realW;
+      const displayOriginY = sprite.displayOriginY !== undefined ? sprite.displayOriginY : originY * realH;
+      let sx = sprite.scaleX !== undefined ? sprite.scaleX : 1;
+      let sy = sprite.scaleY !== undefined ? sprite.scaleY : 1;
+      let flipX = !!sprite.flipX;
+      let flipY = !!sprite.flipY;
+      if (sx < 0) { sx = -sx; flipX = !flipX; }
+      if (sy < 0) { sy = -sy; flipY = !flipY; }
+      let tx = -displayOriginX + frame.trimX;
+      let ty = -displayOriginY + frame.trimY;
+      if (flipX) tx += -realW + 2 * displayOriginX;
+      if (flipY) ty += -realH + 2 * displayOriginY;
+      const localCX = tx + cutW / 2;
+      const localCY = ty + cutH / 2;
+      const lx = localCX * sx, ly = localCY * sy;
+      const rot = sprite.rotation || 0;
+      const cos = Math.cos(rot), sin = Math.sin(rot);
+      let px = sprite.x + lx * cos - ly * sin;
+      let py = sprite.y + lx * sin + ly * cos;
+      let worldRot = rot;
+      let worldSX = sx, worldSY = sy;
+      if (container) {
+        const csx = container.scaleX !== undefined ? container.scaleX : 1;
+        const csy = container.scaleY !== undefined ? container.scaleY : 1;
+        const crot = container.rotation || 0;
+        const ccos = Math.cos(crot), csin = Math.sin(crot);
+        const wx = px * csx, wy = py * csy;
+        px = (container.x || 0) + wx * ccos - wy * csin;
+        py = (container.y || 0) + wx * csin + wy * ccos;
+        worldRot = rot + crot;
+        worldSX = sx * csx;
+        worldSY = sy * csy;
+        if (worldSX < 0) { worldSX = -worldSX; flipX = !flipX; }
+        if (worldSY < 0) { worldSY = -worldSY; flipY = !flipY; }
+      }
+      const w = cutW * worldSX, h = cutH * worldSY;
+      const tint = sprite.isTinted ? sprite.tintTopLeft : 0xffffff;
+      const r = ((tint >> 16) & 255) / 255;
+      const g = ((tint >> 8) & 255) / 255;
+      const b = (tint & 255) / 255;
+      const a = sprite.alpha !== undefined ? sprite.alpha : 1;
+      const blend = (sprite.blendMode === BLEND_ADD || sprite._eeChannelAdditive) ? "additive" : "normal";
+      this.renderer.draw(tex.tex, tex.w, tex.h, frame, px, H - py, w, h, -worldRot, r, g, b, a, blend, flipX, flipY);
+    }
+
+    _drawBackground(H) {
+      const bg = this.scene._bg;
+      if (!bg || !bg.visible || bg.alpha <= 0.001) return;
+      const tex = this._getTexture(bg.texture);
+      if (!tex) return;
+      const frame = this._getFrame(bg.frame) || { x: 0, y: 0, w: tex.w, h: tex.h, rotated: false };
+      const fw = frame.w || tex.w, fh = frame.h || tex.h;
+      const tsx = bg.tileScaleX !== undefined ? bg.tileScaleX : 1;
+      const tsy = bg.tileScaleY !== undefined ? bg.tileScaleY : 1;
+      const tileW = fw * tsx, tileH = fh * tsy;
+      if (tileW <= 0 || tileH <= 0) return;
+      const bw = bg.width || this.scene.game.canvas.width;
+      const bh = bg.height || this.scene.game.canvas.height;
+      const offX = -(bg.tilePositionX || 0) * tsx;
+      const offY = -(bg.tilePositionY || 0) * tsy;
+      let startX = offX - Math.floor(offX / tileW) * tileW;
+      let startY = offY - Math.floor(offY / tileH) * tileH;
+      if (startX > 0) startX -= tileW;
+      if (startY > 0) startY -= tileH;
+      const tint = bg.isTinted ? bg.tintTopLeft : 0xffffff;
+      const r = ((tint >> 16) & 255) / 255;
+      const g = ((tint >> 8) & 255) / 255;
+      const b = (tint & 255) / 255;
+      const a = bg.alpha !== undefined ? bg.alpha : 1;
+      const bgRot = bg.rotation || 0;
+      const bgSX = bg.scaleX !== undefined ? bg.scaleX : 1;
+      const bgSY = bg.scaleY !== undefined ? bg.scaleY : 1;
+      const cos = Math.cos(bgRot), sin = Math.sin(bgRot);
+      const flipX = !!bg.flipX;
+      const fullFrame = { x: frame.x, y: frame.y, w: fw, h: fh, rotated: frame.rotated };
+      for (let ty = startY; ty < bh + tileH; ty += tileH) {
+        for (let tx = startX; tx < bw + tileW; tx += tileW) {
+          const lx = (tx + tileW / 2) * bgSX;
+          const ly = (ty + tileH / 2) * bgSY;
+          const px = (bg.x || 0) + lx * cos - ly * sin;
+          const py = (bg.y || 0) + lx * sin + ly * cos;
+          this.renderer.draw(tex.tex, tex.w, tex.h, fullFrame, px, H - py, tileW * Math.abs(bgSX), tileH * Math.abs(bgSY), -bgRot, r, g, b, a, "normal", flipX, false);
+        }
+      }
+    }
+
+    _collectLevelSprites(L) {
+      const out = [];
+      const fc = L._flatContainers;
+      if (L._flatDepth && fc) {
+        if (fc.additive && fc.additive.list && fc.additive.list.length) {
+          for (const s of fc.additive.list) out.push({ sprite: s, container: L.additiveContainer });
+        }
+        if (fc.normal && fc.normal.list && fc.normal.list.length) {
+          for (const s of fc.normal.list) out.push({ sprite: s, container: L.container });
+        }
+        return out;
+      }
+      const sections = L._sectionContainers || [];
+      for (const sc of sections) {
+        if (!sc) continue;
+        if (sc.additive && sc.additive.visible && sc.additive.list) {
+          for (const s of sc.additive.list) out.push({ sprite: s, container: L.additiveContainer });
+        }
+        if (sc.normal && sc.normal.visible && sc.normal.list) {
+          for (const s of sc.normal.list) out.push({ sprite: s, container: L.container });
+        }
+      }
+      return out;
+    }
+
+    _drawGround(L, H) {
+      const drawList = (tiles) => {
+        if (!tiles) return;
+        for (const tile of tiles) {
+          if (!tile || !tile.visible) continue;
+          this._hide(tile);
+          this._drawSprite(tile, null, H);
+        }
+      };
+      drawList(L._groundTiles);
+      drawList(L._ceilingTiles);
+      drawList(L._ground2Tiles);
+      drawList(L._ceiling2Tiles);
+      for (const line of [L._groundLine, L._ceilingLine, L._groundShadowL, L._groundShadowR, L._ceilingShadowL, L._ceilingShadowR]) {
+        if (!line || !line.visible) continue;
+        this._hide(line);
+        this._drawSprite(line, null, H);
+      }
+    }
+
+    render() {
+      const scene = this.scene;
+      const L = scene && scene._level;
+      const gameCanvas = this.game && this.game.canvas;
+      if (!scene || !L || !gameCanvas) return;
+      const shouldBeActive = !window.isEditor && !scene._menuActive && !(scene._levelSelectOverlay && scene._levelSelectOverlay.active) && !!L.container && L.container.visible;
+      if (!shouldBeActive) {
+        if (this.active) {
+          this._restoreAll();
+          this.active = false;
+          this.canvas.style.display = "none";
+        }
+        return;
+      }
+      this.active = true;
+      this.canvas.style.display = "block";
+      this._syncRect();
+      const W = gameCanvas.width, H = gameCanvas.height;
+      if (W <= 0 || H <= 0) return;
+      if (W !== this.lastW || H !== this.lastH) {
+        this.renderer.resize(W, H);
+        this.lastW = W; this.lastH = H;
+      }
+      const r = this.renderer;
+      r.camera = { x: 0, y: 0, scale: 1 };
+      r.begin();
+
+      // Background and level art are drawn in screen pixels, y-up.
+      this._drawBackground(H);
+
+      const sprites = this._collectLevelSprites(L);
+      for (const item of sprites) {
+        const s = item.sprite;
+        if (!this._isDrawable(s)) continue;
+        this._hide(s);
+        this._drawSprite(s, item.container, H);
+      }
+
+      // Ground sits above level art in TTG Dash's depth order.
+      this._drawGround(L, H);
+
+      r.flush();
+    }
+
+    destroy() {
+      this._restoreAll();
+      if (this.canvas && this.canvas.parentNode) this.canvas.parentNode.removeChild(this.canvas);
+      if (this.renderer) this.renderer.destroy();
+      this.textures.clear();
+      this.frames.clear();
+    }
+  }
+
+  window.GeoWebLevelLayer = GeoWebLevelLayer;
+})();

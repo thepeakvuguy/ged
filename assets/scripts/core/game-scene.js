@@ -588,6 +588,8 @@ class GameScene extends UIScene {
     window.kbResetHandlers();
     this.events.once("shutdown", () => {
       window.kbResetHandlers();
+      this.events.off("postupdate", this._renderGeoWebLayer, this);
+      if (this._geowebLayer) { this._geowebLayer.destroy(); this._geowebLayer = null; }
       this._preparedImported = null;
       this._levelSelectOverlay = null;
       this._levelSelectStaticObjs = null;
@@ -621,6 +623,8 @@ class GameScene extends UIScene {
     };
     this._state = new PlayerState();
     this._level = new window.LevelObject(this, this._cameraXRef);
+    this._geowebLayer = window.GeoWebLevelLayer ? new window.GeoWebLevelLayer(this) : null;
+    this.events.on("postupdate", this._renderGeoWebLayer, this);
     this._levelEditor = new window.LevelEditor(this);
     this._orbGfx = null;
     this._orbGfxTimer = 0;
@@ -2499,6 +2503,9 @@ class GameScene extends UIScene {
     } else {
       this._lowFpsStreak = 0;
     }
+  }
+  _renderGeoWebLayer() {
+    if (this._geowebLayer) this._geowebLayer.render();
   }
   update(_0x54fa47, deltaTime) {
     this._restoreMirrorTransforms();
