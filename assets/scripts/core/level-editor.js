@@ -4215,6 +4215,78 @@ class LevelEditor {
   }
 
 
+  _getSpawnGroupPosition() {
+    const group = parseInt(window.settingsMap?.["kA36"] ?? 0, 10) || 0;
+    const debug = { group, valid: false, count: 0, x: null, y: null, objectId: null };
+    if (!(group > 0)) {
+      this._spawnGroupDebug = debug;
+      window.__spawnGroupDebug = debug;
+      return null;
+    }
+    const source = Array.isArray(this._level?._sourceLevelObjects)
+      ? this._level._sourceLevelObjects
+      : (Array.isArray(window.levelObjects) ? window.levelObjects : []);
+    let match = null;
+    let count = 0;
+    for (let i = 0; i < source.length; i++) {
+      const obj = source[i];
+      if (!obj) continue;
+      const ids = String(obj.groups ?? "")
+        .split(".")
+        .map(value => parseInt(value, 10))
+        .filter(value => Number.isFinite(value) && value > 0);
+      if (!ids.includes(group)) continue;
+      count++;
+      if (!match) match = obj;
+      if (count > 1) break;
+    }
+    debug.count = count;
+    debug.objectId = match ? (match.id ?? null) : null;
+    if (count !== 1 || !match) {
+      this._spawnGroupDebug = debug;
+      window.__spawnGroupDebug = debug;
+      return null;
+    }
+    const x = parseFloat(match.x) * 2;
+    const y = parseFloat(match.y) * 2;
+    if (!Number.isFinite(x) || !Number.isFinite(y)) {
+      this._spawnGroupDebug = debug;
+      window.__spawnGroupDebug = debug;
+      return null;
+    }
+    debug.valid = true;
+    debug.x = x;
+    debug.y = y;
+    this._spawnGroupDebug = debug;
+    window.__spawnGroupDebug = debug;
+    return { x, y, group, objectId: match.id ?? null };
+  }
+
+  _applySpawnGroupStart(snapCamera = true) {
+    const pos = this._getSpawnGroupPosition();
+    if (!pos) return false;
+    const halfWidth = typeof centerX !== "undefined" ? centerX : (typeof screenWidth !== "undefined" ? screenWidth / 2 : 640);
+    this._playerWorldX = pos.x;
+    this._state.y = pos.y;
+    this._state.lastY = pos.y;
+    this._state.lastGroundPosY = pos.y;
+    this._state.yVelocity = 0;
+    this._player._lastCollisionWorldX = pos.x;
+    this._player._lastCollisionWorldY = pos.y;
+    if (snapCamera) {
+      this._cameraX = pos.x - halfWidth;
+      if (this._cameraXRef) this._cameraXRef._v = this._cameraX;
+      this._prevCameraX = this._cameraX;
+      this._level.resetGroundTiles?.(this._cameraX);
+      this._updateCameraY?.(0, true);
+    }
+    try {
+      this._level.fastForwardTriggers?.(pos.x, this._colorManager);
+      if (typeof this._level.resetVisibility === "function") this._level.resetVisibility();
+    } catch (_error) {}
+    return true;
+  }
+
   _applyLevelStartOptions() {
     const getBool = (key) => parseInt(window.settingsMap?.[key] || "0", 10) === 1;
 
@@ -9340,6 +9412,8 @@ LevelEditor.methodNames = [
   "_makeGamemodeIconButton",
   "_makeEditorAtlasIconButton",
   "_openEditorStartOptionsPopup",
+  "_getSpawnGroupPosition",
+  "_applySpawnGroupStart",
   "_applyLevelStartOptions",
   "_closeEditorStartOptionsPopup",
   "_openEditorHorizontalOptionPopup",

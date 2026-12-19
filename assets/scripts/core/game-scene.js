@@ -1932,6 +1932,7 @@ class GameScene extends UIScene {
       }
 
       this._applyLevelStartOptions();
+      this._applySpawnGroupStart?.(true);
     }
 
     if (this._player && this._player._hitboxTrail) {
@@ -2763,6 +2764,7 @@ class GameScene extends UIScene {
           this._player2._lastCollisionWorldX = null;
           this._player2._lastCollisionWorldY = null;
         }
+        this._applySpawnGroupStart?.(false);
         this._cameraX = this._playerWorldX - centerX;
         this._cameraXRef._v = this._cameraX;
         const _0x490749 = this._cameraX - this._slideGroundX;
