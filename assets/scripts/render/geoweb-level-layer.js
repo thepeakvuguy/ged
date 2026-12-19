@@ -177,6 +177,7 @@
     _drawBackground(H) {
       const bg = this.scene._bg;
       if (!bg || !bg.visible || bg.alpha <= 0.001) return;
+      this._hide(bg);
       const tex = this._getTexture(bg.texture);
       if (!tex) return;
       const frame = this._getFrame(bg.frame) || { x: 0, y: 0, w: tex.w, h: tex.h, rotated: false };
