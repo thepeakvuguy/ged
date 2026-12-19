@@ -373,3 +373,64 @@ Limits / unresolved (rotate):
 - Overlapping rotate triggers with different centres are accumulated in activation order (matching 2.2 stacking); exact ordering for unusual overlap/duration combinations was not verified against a real device. Mixed Move + Rotate trigger ordering uses the existing combined move-then-rotate transform order.
 - A centre group that is itself rotated around another pivot is not fully supported: `_getGroupCenter` includes move offsets (`_getCombinedGroupOffset`) and the centre object's own unrotated anchor, not a transform of the centre object by another group's rotation. Parent-ID centre objects are also not supported.
 - The `14d0a67` BeastAnim step consumer is code-verified and R2 was rechecked live, but no dedicated live animated-object rotate test frame was captured.
+
+## 13. geometryweb.me rendering port - stage 1 (WebGL2 batched level art)
+
+Goal: replace TTG Dash rendering with the rendering from geometryweb.me (`skornuta/geometry-web-dash-demo`, and the newer `skornuta/geometry-web-dash` source), in small pushed commits, while keeping built-in/imported levels, level select, editor, practice, music/song caching, triggers and 2.2 camera/portal triggers, logo/UI and the low-FPS 480p drop working.
+
+Source checked:
+- `skornuta/geometry-web-dash` `web-port/src` (commit `9feab70`, Dec 14 2026) is newer than the demo repo's built assets (`04b1dde`, Dec 18 2026). Used `web-port/src/engine/renderer.ts`, `engine/atlas.ts`, `scenes/levelScene.ts`, `scenes/playLevel.ts`, `gd/level.ts`, `gd/objects.ts` plus the demo bundle/assets as reference.
+- geometryweb draws with a WebGL2 batched quad renderer: premultiplied output, normal/additive blending carried per vertex, one vertex-buffer upload per frame and one draw call per texture run; sprite frames come from plist atlases with trim/rotation geometry; background, ground and level objects are drawn from cached frames.
+
+What was ported in stage 1 (commits on `fixes`):
+- `e00e31e` - Add geometryweb WebGL2 batched renderer layer for level art. New `assets/scripts/render/geoweb-renderer.js` (adapted `renderer.ts`: shaders, vertex layout, texture-run batches, premultiplied blending, additive flag, camera uniform) and `assets/scripts/render/geoweb-level-layer.js` (Phaser-to-WebGL2 bridge). `main.js` sets Phaser `transparent: true`; `game-scene.js` creates the layer after the level, renders it on scene `postupdate`, and destroys it on shutdown; `index.html` loads the two new scripts. Phaser keeps input, physics, triggers, player, particles, top-container sprites and UI; the overlay canvas sits behind the transparent Phaser canvas and hides the Phaser background, level and ground sprites with no-op `renderWebGL`/`renderCanvas`.
+- `6b1df9c` - Fix geometryweb layer camera centre so screen-space art lines up. geometryweb's world origin is the screen centre; set the layer camera to the canvas centre instead of (0,0).
+- `2af6e54` - Hide Phaser background tile when geometryweb layer draws it. The Phaser `_bg` tile was still drawn over the overlay and covered the new ground.
+- `4ed8a37` - Tile the geometryweb background from its source texture. Phaser `TileSprite.texture` is its own fill canvas; use `displayTexture`/`displayFrame`.
+- `aee95e3` - Use TileSprite displayTexture for geometryweb background tiles. Fixes the black background after hiding the Phaser tile.
+- `d4ddb86` - Scale geometryweb layer correctly in 480p mode. Phaser keeps the 1138x640 projection while shrinking the canvas to 854x480; the overlay now renders at the smaller target and scales the geometryweb camera by 0.75, so the full view is shown and the low-FPS 480p drop is not cropped. Also stops drawing extra off-screen background tiles.
+- `d7073d2` - Reflect geometryweb sprite rotation under mirrored camera. A mirrored container has negative X scale; child rotation becomes `crot - rot`, so level art matches Phaser in mirror mode.
+- `a5dfc7b` - Cache geometryweb sprite frames and draw level sprites without per-frame lists. Removes the temporary array/wrapper objects allocated for every level sprite each frame and caches frame/texture lookups per sprite; same draw order and batching, less per-frame work on object-heavy levels.
+
+Live versions checked on https://geo.wiki.gd/ after the last push:
+- `assets/scripts/render/geoweb-renderer.js?v=1`
+- `assets/scripts/render/geoweb-level-layer.js?v=8`
+- `assets/scripts/core/game-scene.js?v=70`
+- `assets/scripts/core/main.js?v=7`
+- Other scripts unchanged: `level.js?v=91`, `ui-scene.js?v=19`, `imported-levels.js?v=11`, `audio.js?v=8`, `player.js?v=52`, `animations.js?v=3`, `allObjects.js?v=17`, `config.js?v=11`, `level-editor.js?v=11`.
+
+Live checks (all on https://geo.wiki.gd/ after the pushes, 1280x720):
+- Menu / UI: main menu renders normally (logo, buttons, background) with the layer inactive (`geoweb_stage1_menu.png`). Level select pages and the Import Level flow work; imported records persisted across reloads and were listed in order after the 21 built-in levels (`geoweb_stage1_import_dialog.png`).
+- Stereo Madness (built-in): loads, plays and renders with the layer active. Ground, floor line, background, spikes and player line up with the old Phaser frame; before/after/geometryweb comparison in `geoweb_stage1_compare_stereo.png` (panels: `geoweb_ref_stereo_running.png` from geometryweb.me, `geoweb_stage1_stereo_on.png` with the new layer, `geoweb_stage1_stereo_old.png` old Phaser at the same frame).
+- Auto Level 1 (imported, 10,025 objects, 1,025 normal flat sprites, 1,269 hidden sprites): runs with the layer active and music playing; `geoweb_stage1_auto_running.png`, `geoweb_stage1_auto_paused.png`. 2 s rAF sample on v8: 33.3 FPS average, max gap 50.1 ms, 1 frame > 50 ms; earlier v4 sample was 30.0 FPS. The old Phaser baseline recorded in section 11 was about 17-21 FPS in this software-rendered VM.
+- Apple Pro Max (imported, 3,429 normal sprites, 3,453 hidden): intro text and level art render with the layer active; `geoweb_stage1_apple_running.png`, `geoweb_stage1_apple_paused.png`; 43.3 FPS average over 2 s on v5 (old Phaser baseline about 44-45 FPS). Dense later section at 10% (`yum` text, 2,487 normal sprites, 6,225 hidden) in `geoweb_stage1_apple_dense.png`.
+- 667 pit level (`Unnamed 2`, object 667): one `pit_07_001.png` sprite, tint 0, no white overlay square; black silhouette renders correctly with the layer active (`geoweb_stage1_667_paused.png`).
+- Rotate test R2 (`Rotate R2 Sequential`): object group 0 at `(500,100)` rot `90` (`1.571` rad) after 1.1 s, layer active; `geoweb_stage1_r2_paused.png`. Practice mode toggled with `P`: `_practicedMode.practiceMode=true`, checkpoint button visible, layer stays active (`geoweb_stage1_practice.png`).
+- Editor: opened through the real UI (Level Editor -> Create -> New -> edit). `window.isEditor=true`, layer inactive, hidden count 0, editor canvas renders with Phaser (`geoweb_stage1_editor3.png`).
+- 2.2 camera/portal trigger test levels imported through the UI and run with the layer:
+  - `zoom_1913`: `zoom=0.5`, container `scaleX=0.5`, layer active, wider view rendered at 9% (`geoweb_stage1_cam_zoom.png`).
+  - `rotate_2015`: `rot=0.2618` rad (15 deg), container rotation 0.2618, layer active, rotated level/ground/background render (`geoweb_stage1_cam_rotate.png`).
+  - `teleport_2064`: player teleported to the destination platform, `playerX=1004`, layer active; screenshot shows the cube at the orange destination portal (`geoweb_stage1_teleport.png`).
+- Mirror: forced `_state.mirrored=true` on R2 (`container.scaleX=-1`); new layer and old Phaser frames match (`geoweb_stage1_mirror_on.png`, `geoweb_stage1_mirror_old.png`).
+- Death/retry: Stereo Madness died and auto-retried; one overlay canvas remained, layer active, 15 hidden sprites; `geoweb_stage1_after_death.png` shows attempt 2 rendered correctly.
+- 480p low-FPS drop:
+  - Forced `_applyRenderQuality(true)`: before the fix `geoweb_stage1_480_before.png` was cropped/zoomed (overlay drawn at 854x480 with world 1138x640); after the fix `geoweb_stage1_480_after.png` shows the full view with ground/background/player aligned. Compare panel `geoweb_stage1_compare_480.png`.
+  - Automatic trigger via CDP CPU throttling (rate 25, Stereo Madness): `_lowFps480pActive=true`, `window._lowFps480pActive=true`, canvas 854x480, overlay 854x480, camera scale 0.75, full view rendered (`geoweb_stage1_480_auto_trigger.png`). After removing throttling it restored to 1138x640, camera scale 1.
+- Music/song caching: Auto Level 1 and Apple Pro Max played music (`_audio._music.isPlaying=true`) with imported cached audio; built-in Stereo Madness played music; no changes to `audio.js`, `imported-levels.js` or the song cache DB.
+
+Screenshots in this section:
+- `geoweb_ref_menu.png`, `geoweb_ref_levels.png`, `geoweb_ref_stereo_running.png` - geometryweb.me reference.
+- `geoweb_stage1_compare_stereo.png`, `geoweb_stage1_compare_480.png` - comparison panels.
+- `geoweb_stage1_menu.png`, `geoweb_stage1_import_dialog.png` - menu/import.
+- `geoweb_stage1_auto_running.png`, `geoweb_stage1_auto_paused.png`, `geoweb_stage1_apple_running.png`, `geoweb_stage1_apple_paused.png`, `geoweb_stage1_apple_dense.png`, `geoweb_stage1_667_paused.png`, `geoweb_stage1_r2_paused.png`, `geoweb_stage1_practice.png`, `geoweb_stage1_editor3.png`.
+- `geoweb_stage1_cam_zoom.png`, `geoweb_stage1_cam_rotate.png`, `geoweb_stage1_teleport.png`, `geoweb_stage1_mirror_on.png`, `geoweb_stage1_mirror_old.png`, `geoweb_stage1_after_death.png`.
+- `geoweb_stage1_480_before.png`, `geoweb_stage1_480_after.png`, `geoweb_stage1_480_auto_trigger.png`.
+
+What is done vs what is left:
+- Done in stage 1: geometryweb-style WebGL2 batched quad renderer, premultiplied output, per-vertex normal/additive blending, one upload per frame, texture-run batches, atlas frame geometry, sprite frame/texture caching, and level-art/background/ground/floor-line/shadow drawing through the overlay. The old Phaser drawing of those sprites is skipped while the layer is active, with automatic fallback when the layer is inactive (menu, level select, editor, hidden-container moments).
+- Still Phaser above the overlay: player sprites, particles, top-container sprites (checkpoints, end-portal visuals, trigger markers, sliders) and all UI/menus/editor.
+- Not ported yet: geometryweb's own level loader/object-data pipeline (`levelScene.ts`, `gd/level.ts`, `gd/objects.ts`), its own frame loop/physics sim, its post-processing/camera/portal systems, and its player/particle renderers. Glow/outline/colour sprites still come from TTG's existing level builder and are only rasterised by the new batch renderer.
+- The layer hides Phaser sprites by replacing `renderWebGL`/`renderCanvas`; sprite types other than `Image`/`Sprite`/`TileSprite` and sprites outside the level containers stay on Phaser. Section-mode containers are supported; flat mode is the default for gameplay.
+- Verification limits: geometryweb.me comparison was done for Stereo Madness at the start of the level; Auto Level 1, Apple Pro Max and the test levels do not exist on geometryweb.me as live levels, so they were compared against TTG's old Phaser frames and the real GD data/reference frames already recorded in sections 8-12. The preview browser is software-rendered in this VM, so FPS numbers are VM numbers, not phone numbers. The automatic 480p trigger was tested with CDP CPU throttling, not on a real low-end device.
+- For TTG next: if stage 2 is wanted, the next pieces are geometryweb's player/particle renderers and its level/object-data path (or a shared sprite-batch cache for static sections). Stage 1 is safe to revert per commit; each commit above is independent except the layer fixes that build on `e00e31e`.
+
