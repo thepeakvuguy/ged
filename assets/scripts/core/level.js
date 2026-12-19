@@ -2892,11 +2892,16 @@ window.LevelObject = class LevelObject {
 
     if (levelObj.id === 1007) {
       const _raw = levelObj._raw;
+      // Alpha trigger (1007): keys 10 duration, 35 opacity, 51 target group,
+      // 11 touch triggered, 30/85 easing (common Trigger fields).
       this._alphaTriggers.push({
         ...triggerBase,
         x: levelObj.x * 2,
         y: levelObj.y * 2,
+        touchTriggered: String(_raw?.[11] ?? _raw?.["11"] ?? "0") === "1",
         duration: parseFloat(_raw[10] ?? 0),
+        easingType: parseInt(_raw[30] ?? 0, 10),
+        easingRate: parseFloat(_raw[85] ?? 2),
         targetGroup: parseInt(_raw[51] ?? 0, 10),
         targetOpacity: Math.max(0, Math.min(1, parseFloat(_raw[35] ?? 1)))
       });
@@ -6295,9 +6300,13 @@ window.LevelObject = class LevelObject {
   _startAlphaTriggerTween(trig) {
     if (!trig || !this._isTriggerSaveObjectLive(trig.uid)) return;
     const currentOpacity = this._groupOpacity[trig.targetGroup] ?? 1;
+    // A new Alpha trigger on the same group replaces the running fade, like
+    // the Geometry Web trigger controller does.
+    this._activeAlphaTweens = this._activeAlphaTweens.filter(anim => anim?.trig?.targetGroup !== trig.targetGroup);
     this._activeAlphaTweens.push({
       trig,
       elapsed: 0,
+      prevProgress: 0,
       startOpacity: currentOpacity,
     });
   }
@@ -6601,8 +6610,12 @@ window.LevelObject = class LevelObject {
 
       anim.elapsed += dt;
       const progress = dur > 0 ? Math.min(anim.elapsed / dur, 1) : 1;
+      const prevProgress = anim.prevProgress ?? 0;
+      const curSample = Easing.sample(trig.easingType ?? 0, trig.easingRate ?? 2, progress);
+      const prevSample = Easing.sample(trig.easingType ?? 0, trig.easingRate ?? 2, prevProgress);
+      anim.prevProgress = progress;
 
-      const newOpacity = anim.startOpacity + (trig.targetOpacity - anim.startOpacity) * progress;
+      const newOpacity = anim.startOpacity + (trig.targetOpacity - anim.startOpacity) * curSample;
       const clamped = Math.max(0, Math.min(1, newOpacity));
       if (this._groupOpacity[trig.targetGroup] !== clamped) {
         changed = true;
