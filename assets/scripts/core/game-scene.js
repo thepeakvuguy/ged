@@ -1898,7 +1898,7 @@ class GameScene extends UIScene {
     }
 
     this._practiceBypassPending = false;
-    this._audio.reset();
+    this._audio.reset(true);
     this._pendingMusicOffset = musicOffset;
     this._paused = false;
     if (this._pauseContainer) {
@@ -2850,7 +2850,7 @@ class GameScene extends UIScene {
       if (!this._deathSoundPlayed) {
         this._level.triggerOnDeath?.(this._colorManager);
         if (!this._audio._shouldUsePracticeSong()) {
-          this._audio.stopMusic();
+          this._audio.stopMusic(false);
         }
         this._audio.playEffect("explode_11", {
           volume: 0.65 * this._sfxVolume

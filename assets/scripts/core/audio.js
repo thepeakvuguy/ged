@@ -572,18 +572,35 @@ class AudioManager {
     this._setupAnalyser();
     this._musicPlaying = true;
   }
-  stopMusic() {
-    if (this._music && !this._music._dontReset) {
-      this._music.stop();
-      if (this._music._triggeredSong) this._music.destroy();
+  stopMusic(force = true) {
+    // force=true is the leave-level / menu path: stop everything, including
+    // Song triggers with "Don't Reset". Pass false only for in-level death /
+    // restart, where Don't Reset songs must keep playing.
+    if (this._music && (force || !this._music._dontReset)) {
+      try { this._music.stop(); } catch (_error) {}
+      if (this._music._triggeredSong) {
+        try { this._music.destroy(); } catch (_error) {}
+        this._music = null;
+      }
     }
-    this._musicPlaying = !!(this._music && this._music._dontReset);
+    if (force) {
+      for (const channel of Array.from(this._songTriggerTokens.keys())) {
+        this._songTriggerTokens.set(channel, (this._songTriggerTokens.get(channel) || 0) + 1);
+      }
+    }
     for (const [channel, entry] of Array.from(this._triggeredSongChannels.entries())) {
-      if (entry && !entry._dontReset) {
+      if (entry && (force || !entry._dontReset)) {
+        try { entry.stop(); } catch (_error) {}
         try { entry.destroy(); } catch (_error) {}
+        if (entry._songInfo) {
+          entry._songInfo.playing = false;
+          if (entry._songInfo.status !== "ended" && entry._songInfo.status !== "failed") entry._songInfo.status = "stopped";
+          if (window.__lastSongTrigger === entry._songInfo) window.__lastSongTrigger = entry._songInfo;
+        }
         this._triggeredSongChannels.delete(channel);
       }
     }
+    this._musicPlaying = !!(this._music && this._music._dontReset && this._music.isPlaying !== false && !force);
   }
   _normalizeAudioSpeed(rawSpeed) {
     let value = Number(rawSpeed);
@@ -608,11 +625,6 @@ class AudioManager {
       const localUrl = window.ImportedLevels.getPlaybackUrl ? window.ImportedLevels.getPlaybackUrl(levelId) : "";
       if (localUrl) return localUrl;
       if (record.songUrl) return String(record.songUrl);
-    }
-    if (Array.isArray(window.allLevels) && window.allLevels[id]) {
-      const entry = window.allLevels[id];
-      const fileName = entry[4] || String(entry[1] || entry[0] || "").replaceAll(" ", "");
-      if (fileName) return "assets/sound/music/" + fileName + ".mp3";
     }
     if (id >= 10000000) return "https://geometrydashfiles.b-cdn.net/music/" + id + ".ogg";
     if (window.ImportedLevels && typeof window.ImportedLevels.resolveCustomSong === "function") {
@@ -752,6 +764,7 @@ class AudioManager {
       },
       destroy: () => {
         try { audio.pause(); } catch (_error) {}
+        if (audio._triggerFadeTimer) { clearInterval(audio._triggerFadeTimer); audio._triggerFadeTimer = null; }
         try { audio.removeAttribute("src"); audio.load(); } catch (_error) {}
         info.playing = false;
       },
@@ -775,14 +788,18 @@ class AudioManager {
         console.warn("Song trigger 1934 play failed", url, error);
       });
     }
+    const startFadeOut = () => this._attachTriggerFadeOut(audio, targetVolume, endSec, trig.fadeOut, !!trig.loop, startSec);
     if ((Number(trig.fadeIn) || 0) > 0) {
       const fadeState = { volume: 0 };
       this._scene.tweens.add({
         targets: fadeState,
         volume: targetVolume,
         duration: Math.max(1, Number(trig.fadeIn) || 0),
-        onUpdate: () => { audio.volume = this._clampVolume(fadeState.volume); }
+        onUpdate: () => { audio.volume = this._clampVolume(fadeState.volume); },
+        onComplete: startFadeOut
       });
+    } else {
+      startFadeOut();
     }
     info.status = "loading";
     return entry;
@@ -813,6 +830,7 @@ class AudioManager {
       playbackRate: audio.playbackRate,
       startTime: Number(trig.startTime) || 0,
       endTime: Number(trig.endTime) || 0,
+      fadeOut: Number(trig.fadeOut) || 0,
       loop: !!trig.loop,
       currentTime: 0,
       duration: 0,
@@ -854,7 +872,10 @@ class AudioManager {
       info.error = "audio element failed for " + url;
       console.warn("SFX trigger 3602 audio failed", url);
     });
-    const cleanup = () => { this._activeSfx.delete(audio); };
+    const cleanup = () => {
+      if (audio._triggerFadeTimer) { clearInterval(audio._triggerFadeTimer); audio._triggerFadeTimer = null; }
+      this._activeSfx.delete(audio);
+    };
     audio.addEventListener("ended", cleanup);
     audio.addEventListener("error", cleanup);
     this._activeSfx.add(audio);
@@ -868,19 +889,61 @@ class AudioManager {
         console.warn("SFX trigger 3602 play failed", url, error);
       });
     }
+    const startSfxFadeOut = () => this._attachTriggerFadeOut(audio, targetVolume, endSec, trig.fadeOut, !!trig.loop, startSec);
     if ((Number(trig.fadeIn) || 0) > 0) {
       const fadeState = { volume: 0 };
       this._scene.tweens.add({
         targets: fadeState,
         volume: targetVolume,
         duration: Math.max(1, Number(trig.fadeIn) || 0),
-        onUpdate: () => { audio.volume = this._clampVolume(fadeState.volume); }
+        onUpdate: () => { audio.volume = this._clampVolume(fadeState.volume); },
+        onComplete: startSfxFadeOut
       });
+    } else {
+      startSfxFadeOut();
     }
+  }
+  _attachTriggerFadeOut(audio, targetVolume, endSec, fadeOutMs, loop, startSec) {
+    const fadeMs = Number(fadeOutMs) || 0;
+    if (!(fadeMs > 0) || !audio) return;
+    if (audio._triggerFadeTimer) { clearInterval(audio._triggerFadeTimer); audio._triggerFadeTimer = null; }
+    const applyFade = () => {
+      const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
+      const endAt = endSec > 0 ? endSec : duration;
+      if (!(endAt > 0)) return;
+      const current = Number(audio.currentTime) || 0;
+      const remaining = (endAt - current) * 1000;
+      if (remaining <= 0) {
+        if (loop) audio.volume = this._clampVolume(targetVolume);
+        return;
+      }
+      if (remaining < fadeMs) {
+        audio.volume = this._clampVolume(targetVolume * (remaining / fadeMs));
+      } else if (audio.volume !== targetVolume) {
+        audio.volume = this._clampVolume(targetVolume);
+      }
+    };
+    const timer = setInterval(() => {
+      if (audio.ended) {
+        clearInterval(timer);
+        if (audio._triggerFadeTimer === timer) audio._triggerFadeTimer = null;
+        return;
+      }
+      if (audio.paused) return;
+      applyFade();
+    }, 50);
+    audio._triggerFadeTimer = timer;
+    const clear = () => {
+      clearInterval(timer);
+      if (audio._triggerFadeTimer === timer) audio._triggerFadeTimer = null;
+    };
+    audio.addEventListener("ended", clear);
+    audio.addEventListener("error", clear);
   }
   stopTriggeredSfx() {
     for (const audio of Array.from(this._activeSfx)) {
       try { audio.pause(); } catch (_error) {}
+      if (audio._triggerFadeTimer) { clearInterval(audio._triggerFadeTimer); audio._triggerFadeTimer = null; }
       try { audio.removeAttribute("src"); audio.load(); } catch (_error) {}
     }
     this._activeSfx.clear();
@@ -1062,7 +1125,7 @@ class AudioManager {
   getMeteringValue() {
     return this._meterValue;
   }
-  reset() {
+  reset(preserveDontReset = false) {
     this._meterValue = 0.1;
     this._lastAudio = 0.1;
     this._lastPeak = 0;
@@ -1075,6 +1138,6 @@ class AudioManager {
     this._pendingOnlineSongFadeDuration = null;
     this._songTriggerTokens = new Map();
     this.stopTriggeredSfx();
-    this.stopMusic();
+    this.stopMusic(!preserveDontReset);
   }
 }
