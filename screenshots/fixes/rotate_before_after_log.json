@@ -1,0 +1,291 @@
+{
+  "environment": "Playwright Chromium in Freebuff cloud VM, viewport 1280x720, live geo.wiki.gd; rotate tests R1-R5 imported via real Import UI on old live code, then re-run on new code (old records lazy-upgraded). Clean BEFORE images 86c/86d/87b-90b replay old live level.js v90 over the live site with pause UI hidden for visibility; raw old captures 86-90 kept.",
+  "expected_source": "boomlings.dev schema + GD Editor Guide p.70 + gdcreatorschool Move & Rotate + geometrydash.wiki.gg Triggers; expected coordinates computed from documented centre/clockwise/stacking rules.",
+  "coordinate_note": "Coordinates below are live Phaser sprite positions in the 1280x720 canvas (x right, y down), read from _groupSprites; rotation in degrees, positive clockwise.",
+  "tests": {
+    "r1": {
+      "title": "basic single centre, lock rotation, 90+360",
+      "record_id": "imp_mxtlfld0_dyfqoa",
+      "before": {
+        "code": "old live level.js v90",
+        "final": {
+          "g2": {
+            "x": 440,
+            "y": 60,
+            "rot": 90
+          },
+          "g3_locked": {
+            "x": 320,
+            "y": 200,
+            "rot": 0
+          },
+          "g4_450deg": {
+            "x": 520,
+            "y": 200,
+            "rot": 90
+          }
+        },
+        "mid_progress": 0.4792,
+        "mid": {
+          "g2": {
+            "x": 323.22,
+            "y": 110.63,
+            "rot": 43.12
+          },
+          "g3": {
+            "x": 247.01,
+            "y": 231.64,
+            "rot": 0
+          },
+          "g4": {
+            "x": 650.06,
+            "y": 453.2,
+            "rot": -144.37
+          }
+        },
+        "screenshots": [
+          "86_before_rotate_r1_basic.png",
+          "86b_before_rotate_r1_mid360.png",
+          "86c_before_clean_rotate_r1_basic.png",
+          "86d_before_clean_rotate_r1_mid360.png"
+        ]
+      },
+      "after": {
+        "code": "new live level.js v91",
+        "final": {
+          "g2": {
+            "x": 440,
+            "y": 60,
+            "rot": 90
+          },
+          "g3_locked": {
+            "x": 320,
+            "y": 200,
+            "rot": 0
+          },
+          "g4_450deg": {
+            "x": 520,
+            "y": 200,
+            "rot": 90
+          }
+        },
+        "mid_progress": 0.5104,
+        "mid": {
+          "g2": {
+            "x": 328.73,
+            "y": 105.03,
+            "rot": 45.94
+          },
+          "g3": {
+            "x": 250.46,
+            "y": 228.14,
+            "rot": 0
+          },
+          "g4": {
+            "x": 623.51,
+            "y": 482.0,
+            "rot": -130.31
+          }
+        },
+        "screenshots": [
+          "91_after_rotate_r1_basic.png",
+          "91b_after_rotate_r1_mid360.png"
+        ]
+      },
+      "verdict": "No defect found in R1; before and after both match expected. Groups/steps now retain ordered steps and single-object main anchor."
+    },
+    "r2": {
+      "title": "sequential rotate triggers with different centre and lock flag",
+      "record_id": "imp_mxtlbnrw_ofryu7",
+      "before": {
+        "code": "old live level.js v90",
+        "g2": {
+          "x": 520,
+          "y": 320,
+          "rot": 0
+        },
+        "bug": "new trigger overwrote centre/lock of earlier trigger; wrong final position and rotation 0",
+        "screenshots": [
+          "87_before_rotate_r2_sequential.png",
+          "87b_before_clean_rotate_r2_sequential.png"
+        ]
+      },
+      "after": {
+        "code": "new live level.js v91",
+        "g2": {
+          "x": 500,
+          "y": 100,
+          "rot": 90
+        },
+        "steps": [
+          "90deg around g1(280,220) -> (180,220) rot+90",
+          "90deg around g3(400,320), lock -> (500,100) rot stays 90"
+        ],
+        "screenshots": [
+          "92_after_rotate_r2_sequential.png"
+        ],
+        "recheck_14d0a67": {
+          "g2": {
+            "x": 500,
+            "y": 100,
+            "rot": 90
+          },
+          "note": "rechecked live after animations.js v3 + audio decoupling"
+        },
+        "practice_recheck": "P toggled practiceMode true with checkpoint button visible; R2 result unchanged."
+      },
+      "expected": {
+        "g2": {
+          "x": 500,
+          "y": 100,
+          "rot": 90
+        }
+      },
+      "verdict": "FIXED. Old expected note of (400,100) was an arithmetic typo; documented stacking + clockwise math gives (500,100)."
+    },
+    "r3": {
+      "title": "centre group with two distinct objects",
+      "record_id": "imp_mxtlbs9s_wieshf",
+      "before": {
+        "code": "old live level.js v90",
+        "g2": {
+          "x": 340,
+          "y": 140,
+          "rot": 90
+        },
+        "bug": "pivoted on average (340,300) of two centre objects",
+        "screenshots": [
+          "88_before_rotate_r3_multicenter.png",
+          "88b_before_clean_rotate_r3_multicenter.png"
+        ]
+      },
+      "after": {
+        "code": "new live level.js v91",
+        "g2": {
+          "x": 180,
+          "y": 300,
+          "rot": 90
+        },
+        "screenshots": [
+          "93_after_rotate_r3_multicenter.png"
+        ]
+      },
+      "expected": {
+        "g2": {
+          "x": 180,
+          "y": 300,
+          "rot": 90
+        }
+      },
+      "verdict": "FIXED. Invalid multi-object centre is rejected (returns null) and target rotates around its own anchor."
+    },
+    "r4": {
+      "title": "multi-part object (rod + ball child) free rotation",
+      "record_id": "imp_mxtlbwsd_6pi4z3",
+      "before": {
+        "code": "old live level.js v90",
+        "main_rod": {
+          "x": 360,
+          "y": 340,
+          "rot": 90
+        },
+        "child_ball": {
+          "x": 360,
+          "y": 278,
+          "rot": 90
+        },
+        "bug": "child sprite rotated in place instead of orbiting main anchor",
+        "screenshots": [
+          "89_before_rotate_r4_multipart.png",
+          "89b_before_clean_rotate_r4_multipart.png"
+        ]
+      },
+      "after": {
+        "code": "new live level.js v91",
+        "main_rod": {
+          "x": 360,
+          "y": 340,
+          "rot": 90
+        },
+        "child_ball": {
+          "x": 422,
+          "y": 340,
+          "rot": 90
+        },
+        "screenshots": [
+          "94_after_rotate_r4_multipart.png"
+        ]
+      },
+      "expected": {
+        "main": {
+          "x": 360,
+          "y": 340,
+          "rot": 90
+        },
+        "child": {
+          "x": 422,
+          "y": 340,
+          "rot": 90
+        }
+      },
+      "verdict": "FIXED. Main sprite anchor is used as pivot for every child part."
+    },
+    "r5": {
+      "title": "touch-triggered rotate off the player path",
+      "record_id": "imp_mxtlc16n_jret4n",
+      "before": {
+        "code": "old live level.js v90",
+        "g2": {
+          "x": 180,
+          "y": 300,
+          "rot": 90
+        },
+        "bug": "touch checkbox (field 11) ignored; fired on x-cross",
+        "screenshots": [
+          "90_before_rotate_r5_touch.png",
+          "90b_before_clean_rotate_r5_touch.png"
+        ]
+      },
+      "after": {
+        "code": "new live level.js v91",
+        "g2": {
+          "x": 180,
+          "y": 300,
+          "rot": 0
+        },
+        "screenshots": [
+          "95_after_rotate_r5_touch.png"
+        ]
+      },
+      "expected": {
+        "g2": {
+          "x": 180,
+          "y": 300,
+          "rot": 0
+        }
+      },
+      "verdict": "FIXED. Touch rotate triggers are skipped on x-cross and checked against player position/touch handler."
+    }
+  },
+  "reference": {
+    "real_gd_menu": "rotate_reference_gd_rotate_menu_2p2.png",
+    "docs_panel": "rotate_reference_docs_panel.png",
+    "comparison_panels": [
+      "rotate_compare_r1_basic.png",
+      "rotate_compare_r1_mid360.png",
+      "rotate_compare_r2_sequential.png",
+      "rotate_compare_r3_multicenter.png",
+      "rotate_compare_r4_multipart.png",
+      "rotate_compare_r5_touch.png"
+    ],
+    "real_gd_menu_description": "Official Geometry Dash Wiki File:RotateMenu2p2.png (real GD 2.2 rotate setup menu)"
+  },
+  "animation_fix": "animations.js beastAnimUpdate now iterates ordered rotData.steps (external centre orbit, lock rotation orbit without spin, own-anchor spin) instead of the old single totalRad/centerGroupId shape; code-verified and R2 rechecked, no separate real animated-object frame captured.",
+  "limitations": [
+    "_getGroupCenter includes move offsets but not a centre group that is itself rotated around another pivot",
+    "parent-ID centre objects not supported",
+    "2.2 aim/follow/dynamic/bounding-box fields not implemented",
+    "static objects still spin unless Lock Object Rotation is set",
+    "overlap/mixed Move+Rotate ordering not verified on device"
+  ]
+}

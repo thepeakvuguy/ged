@@ -1,0 +1,196 @@
+{
+  "environment": "Playwright Chromium in Freebuff cloud VM, 1280x720, live geo.wiki.gd. BEFORE = old live code commit 0d462a0; AFTER = commits d5f08c8 and 14d0a67 (script versions listed in README). Timings measured in-page with performance.now/PerformanceObserver longtask/requestAnimationFrame; same interaction script for before and after.",
+  "before": {
+    "code": "commit 0d462a0: imported-levels.js v8, level.js v90, audio.js v7, ui-scene.js v15, game-scene.js v66",
+    "auto_level_1": {
+      "record_id": "imp_mxtjuvwo_jo3ec9",
+      "mapped_objects": 10025,
+      "import_ms": 5295,
+      "tap_to_running_ms": 942.2,
+      "long_task_at_tap_ms": 557,
+      "max_frame_gap_first_2s_ms": 77.7,
+      "frames_over_50ms_first_2s": "20/37",
+      "avg_fps_first_2s": 18.4,
+      "sprites": 10025,
+      "screenshots": [
+        "82_before_auto_page.png",
+        "83_before_auto_running.png"
+      ]
+    },
+    "apple_pro_max": {
+      "record_id": "imp_mxtjw3xp_6ovqn2",
+      "mapped_objects": 64607,
+      "import_ms": 4485,
+      "tap_to_running_ms": 1756,
+      "long_task_at_tap_ms": 1556,
+      "max_frame_gap_first_2s_ms": 117.6,
+      "frames_over_50ms_first_2s": "1/76",
+      "avg_fps_first_2s": 38.0,
+      "sprites": 64607,
+      "hitch_at_plus_s": 2.25,
+      "hitch_ms": 116,
+      "screenshots": [
+        "84_before_apple_page.png",
+        "85_before_apple_running.png"
+      ]
+    }
+  },
+  "after": {
+    "code": "commits d5f08c8 + 14d0a67: imported-levels.js v11, animations.js v3, level.js v91, audio.js v8, ui-scene.js v19, game-scene.js v69",
+    "auto_level_1_legacy_upgrade": {
+      "record_id": "imp_mxtjuvwo_jo3ec9",
+      "mapped_objects": 10025,
+      "prepared_objects": 10025,
+      "sections": 53,
+      "render_sprites": 20232,
+      "prepare_on_page_entry_ms": {
+        "indexMs": 230.7,
+        "parseMs": 18.2,
+        "loadMs": 293.7,
+        "totalMs": 545.3,
+        "audioMs": 0,
+        "blobMs": 0,
+        "audioReadyMs": 1439.3,
+        "note": "after commit 14d0a67: level ready is independent of audio; audio blob attached asynchronously from SongDB cache (fromCache true)"
+      },
+      "audio": {
+        "cached": true,
+        "fromCache": true,
+        "bytes": 11560105,
+        "blob": true,
+        "note": "Windfall cached via cors.dev chunks; song resolved by existing import flow"
+      },
+      "tap_to_running_ms": 472.5,
+      "long_task_at_tap_ms": 0,
+      "largest_long_task_first_2_3s": {
+        "startRelTapMs": 32.4,
+        "duration_ms": 86
+      },
+      "frame_metrics_window": "2.3s after tap (49 frames)",
+      "max_frame_gap_ms": 76.6,
+      "frames_over_50ms": 12,
+      "frame_count": 49,
+      "avg_fps": 21.2,
+      "screenshots": [
+        "96_after_auto_page_prepared.png",
+        "97_after_auto_running.png"
+      ],
+      "note": "Auto Level 1 still has ongoing per-frame cost in this software-rendered VM (17-21 FPS depending on run). Caching removed the decode/build hitch at Play, not in-level rendering/trigger cost.",
+      "tap_to_running_ms_recheck_14d0a67": 502.7
+    },
+    "auto_level_1_fresh_import": {
+      "record_id": "imp_mxtmdltc_75vj6w",
+      "import_ms": 5034,
+      "index_built_at_import": true,
+      "prepared_store_after_import": {
+        "version": 1,
+        "sourceLength": 365686,
+        "objectCount": 10025
+      },
+      "prepare_on_page_entry_ms": {
+        "indexMs": 160.4,
+        "parseMs": 13.7,
+        "audioMs": 1869.1,
+        "blobMs": 3.6,
+        "loadMs": 245.8,
+        "totalMs": 2297.8
+      },
+      "tap_to_running_ms": 495.5,
+      "long_task_at_tap_ms": 0,
+      "first_2s_frame_metrics": {
+        "frames": 33,
+        "fps": 16.9,
+        "max_gap_ms": 102.6,
+        "over_50ms": 28
+      },
+      "offline_route_blocked_play": {
+        "tap_to_running_ms": 507.7,
+        "playing": true,
+        "music_playing": true,
+        "music_url_blob": true,
+        "external_fetch": "blocked:Failed to fetch",
+        "screenshot": "97b_after_auto_offline_route_running.png"
+      },
+      "screenshots": [
+        "97a_after_auto_fresh_import_running.png",
+        "97b_after_auto_offline_route_running.png"
+      ],
+      "note": "Fresh import built the prepared index at import time. 5.0s import includes the existing import screen flow; Play no longer decodes the level. Deleting this duplicate after tests cleaned prepared + SongDB keys for its id and kept the other 7 records; releaseMemory ran once on exit and revoked the old blob URL. 97a is the fresh-import online run (an earlier context.setOffline(true) call did not change navigator.onLine, so only 97b is used as the verified offline proof)."
+    },
+    "apple_pro_max_legacy_upgrade": {
+      "record_id": "imp_mxtjw3xp_6ovqn2",
+      "mapped_objects": 64607,
+      "prepared_objects": 64607,
+      "sections": 49,
+      "render_sprites": 63840,
+      "prepare_on_page_entry_ms": {
+        "indexMs": 364,
+        "parseMs": 169.6,
+        "audioMs": 1506.7,
+        "blobMs": 2.8,
+        "loadMs": 625.1,
+        "totalMs": 2669.9
+      },
+      "prepare_from_cache_after_exit_ms": {
+        "indexMs": 323.8,
+        "parseMs": 160.1,
+        "audioMs": 433.5,
+        "blobMs": 2.4,
+        "loadMs": 617.5,
+        "totalMs": 1546.2
+      },
+      "audio": {
+        "cached": true,
+        "fromCache": false,
+        "bytes": 2351019,
+        "blob": true
+      },
+      "tap_to_running_ms": 404.6,
+      "long_tasks_first_2_3s": [
+        {
+          "startRelTapMs": -0.5,
+          "duration_ms": 144
+        },
+        {
+          "startRelTapMs": 895,
+          "duration_ms": 84
+        }
+      ],
+      "frame_metrics_all_2_3s": {
+        "frames": 96,
+        "fps": 44.3,
+        "max_gap_ms": 83.6,
+        "over_50ms": 1
+      },
+      "first_2s_frame_metrics": {
+        "frames": 84,
+        "fps": 45.4,
+        "max_gap_ms": 83.6,
+        "over_50ms": 1
+      },
+      "screenshots": [
+        "98_after_apple_page_prepared.png",
+        "99_after_apple_running.png"
+      ],
+      "prepare_on_page_entry_recheck_14d0a67_ms": {
+        "indexMs": 178.8,
+        "parseMs": 294.4,
+        "loadMs": 749,
+        "totalMs": 1226.6,
+        "note": "level ready without waiting for audio; audioStage was reading-cache and attached asynchronously"
+      },
+      "screenshot_note": "99_after_apple_running.png is the live start/intro text section of Apple Pro Max at 8% (playerX 3300), not the later object-dense section."
+    },
+    "flow_checks": {
+      "legacy_records_upgrade": "All 7 existing imported records opened and prepared after upgrade to DB v2; R2-R5 and R1 rotate records were tested live.",
+      "release_on_exit": "releaseMemory called once on exit; old blob URL fetch failed after exit; re-entering the page recreated a new blob URL from IndexedDB cache.",
+      "delete": "Deleted fresh Auto duplicate through UI: imported count 8->7, target page reopened, prepared and SongDB keys for deleted id removed, old Auto keys kept.",
+      "back_to_menu": "Escape/back from level select restarted cleanly to main menu; Play button reopened level select.",
+      "built_in_level": "Stereo Madness still loaded, ran (3474 sprites, 2291 objects), played music and paused normally.",
+      "page_order": "21 built-in levels in order, then 7 imported records in original order.",
+      "practice_mode": "Live R2 imported level after commit 14d0a67: pressing P set _practicedMode.practiceMode true and showed the checkpoint button; R2 still ended at g2 (500,100) rot 90.",
+      "rotate_regression_after_audit": "R2 rechecked live on level.js v91 + animations.js v3: g2 at (500,100) rot 90, audioStage ready.",
+      "uncached_audio_probe": "Temporary 1-object record with dead song URL: prepareLevelForPlay returned in 379.9 ms (objects 1) while audio was still reading cache; audioReady later failed with Audio proxy HTTP 404, stage failed, failure cooldown active; temporary record removed."
+    }
+  }
+}
