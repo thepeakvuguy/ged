@@ -178,11 +178,13 @@
       const bg = this.scene._bg;
       if (!bg || !bg.visible || bg.alpha <= 0.001) return;
       this._hide(bg);
-      const tex = this._getTexture(bg.texture);
+      // TileSprite.texture is its own fill canvas; the repeating tile is
+      // displayTexture/displayFrame (the mirrored background image).
+      const srcTex = bg.displayTexture || bg.texture;
+      const tex = this._getTexture(srcTex);
       if (!tex) return;
-      // TileSprite.frame is its own fill canvas; the repeating tile is the
-      // source texture (the mirrored background canvas), so tile by tex.w/h.
-      const fw = tex.w, fh = tex.h;
+      const df = bg.displayFrame || null;
+      const fw = (df && df.cutWidth) || tex.w, fh = (df && df.cutHeight) || tex.h;
       const tsx = bg.tileScaleX !== undefined ? bg.tileScaleX : 1;
       const tsy = bg.tileScaleY !== undefined ? bg.tileScaleY : 1;
       const tileW = fw * tsx, tileH = fh * tsy;
@@ -205,7 +207,7 @@
       const bgSY = bg.scaleY !== undefined ? bg.scaleY : 1;
       const cos = Math.cos(bgRot), sin = Math.sin(bgRot);
       const flipX = !!bg.flipX;
-      const fullFrame = { x: 0, y: 0, w: fw, h: fh, rotated: false };
+      const fullFrame = { x: (df && df.cutX) || 0, y: (df && df.cutY) || 0, w: fw, h: fh, rotated: false };
       for (let ty = startY; ty < bh + tileH; ty += tileH) {
         for (let tx = startX; tx < bw + tileW; tx += tileW) {
           const lx = (tx + tileW / 2) * bgSX;
