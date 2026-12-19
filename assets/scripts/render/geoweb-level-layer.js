@@ -158,7 +158,9 @@
         const wx = px * csx, wy = py * csy;
         px = (container.x || 0) + wx * ccos - wy * csin;
         py = (container.y || 0) + wx * csin + wy * ccos;
-        worldRot = rot + crot;
+        // A mirrored container (negative X or Y scale) reflects child
+        // rotations; with one negative axis the combined angle is crot - rot.
+        worldRot = (csx * csy < 0) ? (crot - rot) : (rot + crot);
         worldSX = sx * csx;
         worldSY = sy * csy;
         if (worldSX < 0) { worldSX = -worldSX; flipX = !flipX; }
