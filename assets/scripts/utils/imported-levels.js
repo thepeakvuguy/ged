@@ -766,7 +766,10 @@
         }
         userCoinCount++;
       }
-      if (def.type === "trigger" && !SUPPORTED_TRIGGER_IDS.has(id)) {
+      // Text objects (914) are marked as triggers in the object table but are
+      // visual text, not gameplay triggers. Keep them so importing a level
+      // does not drop its text labels.
+      if (def.type === "trigger" && !def.textObject && !SUPPORTED_TRIGGER_IDS.has(id)) {
         skippedTriggers++;
         skippedTriggerIds.add(id);
         continue;
