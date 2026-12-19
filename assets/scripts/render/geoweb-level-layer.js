@@ -23,6 +23,7 @@
       this.renderer = new window.GeoWebRenderer(this.canvas);
       this.textures = new Map();
       this.frames = new Map();
+      this._spriteInfo = new WeakMap();
       this.hidden = new Set();
       this.active = false;
       this.lastW = 0;
@@ -121,10 +122,16 @@
     }
 
     _drawSprite(sprite, container, H) {
-      const frame = this._getFrame(sprite.frame);
-      if (!frame) return;
-      const tex = this._getTexture(sprite.texture);
-      if (!tex) return;
+      let info = this._spriteInfo.get(sprite);
+      if (!info || info.frameSrc !== sprite.frame || info.texSrc !== sprite.texture) {
+        const frame = this._getFrame(sprite.frame);
+        const tex = this._getTexture(sprite.texture);
+        if (!frame || !tex) return;
+        info = { frameSrc: sprite.frame, texSrc: sprite.texture, frame, tex };
+        this._spriteInfo.set(sprite, info);
+      }
+      const frame = info.frame;
+      const tex = info.tex;
       const cutW = frame.w, cutH = frame.h;
       const realW = frame.realW, realH = frame.realH;
       const originX = sprite.originX !== undefined ? sprite.originX : 0.5;
@@ -221,29 +228,29 @@
       }
     }
 
-    _collectLevelSprites(L) {
-      const out = [];
+    _drawLevelSprites(L, H) {
+      const drawList = (list, container) => {
+        if (!list) return;
+        for (let i = 0; i < list.length; i++) {
+          const s = list[i];
+          if (!this._isDrawable(s)) continue;
+          this._hide(s);
+          this._drawSprite(s, container, H);
+        }
+      };
       const fc = L._flatContainers;
       if (L._flatDepth && fc) {
-        if (fc.additive && fc.additive.list && fc.additive.list.length) {
-          for (const s of fc.additive.list) out.push({ sprite: s, container: L.additiveContainer });
-        }
-        if (fc.normal && fc.normal.list && fc.normal.list.length) {
-          for (const s of fc.normal.list) out.push({ sprite: s, container: L.container });
-        }
-        return out;
+        drawList(fc.additive && fc.additive.list, L.additiveContainer);
+        drawList(fc.normal && fc.normal.list, L.container);
+        return;
       }
       const sections = L._sectionContainers || [];
-      for (const sc of sections) {
+      for (let i = 0; i < sections.length; i++) {
+        const sc = sections[i];
         if (!sc) continue;
-        if (sc.additive && sc.additive.visible && sc.additive.list) {
-          for (const s of sc.additive.list) out.push({ sprite: s, container: L.additiveContainer });
-        }
-        if (sc.normal && sc.normal.visible && sc.normal.list) {
-          for (const s of sc.normal.list) out.push({ sprite: s, container: L.container });
-        }
+        if (sc.additive && sc.additive.visible) drawList(sc.additive.list, L.additiveContainer);
+        if (sc.normal && sc.normal.visible) drawList(sc.normal.list, L.container);
       }
-      return out;
     }
 
     _drawGround(L, H) {
@@ -302,13 +309,7 @@
       // Background and level art are drawn in screen pixels, y-up.
       this._drawBackground(baseH);
 
-      const sprites = this._collectLevelSprites(L);
-      for (const item of sprites) {
-        const s = item.sprite;
-        if (!this._isDrawable(s)) continue;
-        this._hide(s);
-        this._drawSprite(s, item.container, baseH);
-      }
+      this._drawLevelSprites(L, baseH);
 
       // Ground sits above level art in TTG Dash's depth order.
       this._drawGround(L, baseH);
