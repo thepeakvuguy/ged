@@ -284,7 +284,7 @@
         this.lastW = W; this.lastH = H;
       }
       const r = this.renderer;
-      r.camera = { x: 0, y: 0, scale: 1 };
+      r.camera = { x: W / 2, y: H / 2, scale: 1 };
       r.begin();
 
       // Background and level art are drawn in screen pixels, y-up.
