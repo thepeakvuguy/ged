@@ -12,6 +12,7 @@
   const ID_PREFIX = "imp_";
   const AUDIO_CHUNK_SIZE = 4 * 1024 * 1024;
   const AUDIO_PROXY_BASE = "https://proxy.cors.dev/";
+  const AUDIO_FAILURE_COOLDOWN_MS = 30000;
 
   const MUSIC_LIBRARY_API = "https://gd-libraries-api.m336.workers.dev/api/music";
   let _musicLibraryPromise = null;
@@ -31,6 +32,10 @@
   let _readyPromise = null;
   const _memoryAudio = new Map();
   const _audioPromises = new Map();
+  const _audioProgress = new Map();
+  const _audioFailures = new Map();
+  const _latestAudioToken = new Map();
+  let _audioTokenSeq = 0;
 
   function getObjectDefs() {
     if (!_objectDefs) {
@@ -248,18 +253,6 @@
     return { buffer, contentType: contentType || "audio/mpeg" };
   }
 
-  async function fetchExistingAudioProxy(songUrl) {
-    const proxyBase = String(window._gdProxyUrl || "").replace(/\/$/, "");
-    if (!proxyBase) throw new Error("No audio proxy configured");
-    const url = proxyBase + "/audio-proxy?url=" + encodeURIComponent(songUrl);
-    const response = await fetchWithTimeout(url, { method: "GET", referrerPolicy: "no-referrer" }, 45000);
-    if (!response || !response.ok) throw new Error("HTTP " + (response ? response.status : "error"));
-    const contentType = response.headers.get("content-type") || "";
-    const buffer = await response.arrayBuffer();
-    if (!looksLikeAudio(buffer, contentType)) throw new Error("Audio proxy did not return audio");
-    return { buffer, contentType: contentType || "audio/mpeg" };
-  }
-
   async function fetchProxyChunkedAudio(songUrl) {
     if (!/^https?:\/\//i.test(songUrl)) throw new Error("Song URL is not remote");
     const proxyUrl = AUDIO_PROXY_BASE + songUrl;
@@ -302,7 +295,6 @@
   async function downloadAudioBytes(songUrl) {
     const attempts = [
       () => fetchDirectAudio(songUrl),
-      () => fetchExistingAudioProxy(songUrl),
       () => fetchProxyChunkedAudio(songUrl)
     ];
     let lastError = null;
@@ -1009,29 +1001,48 @@
       if (!window.SongDB) return Promise.resolve({ cached: false, reason: "no-song-db" });
       const key = String(record.id);
       if (_audioPromises.has(key)) return _audioPromises.get(key);
+      _audioProgress.set(key, "reading-cache");
       const promise = (async () => {
-        await this.init();
-        const cached = await readCachedAudio(record);
-        if (cached) {
-          return { cached: true, fromCache: true, buffer: cached.buffer, contentType: cached.contentType, bytes: cached.buffer.byteLength };
-        }
         try {
-          const downloaded = await downloadAudioBytes(record.songUrl);
-          try {
-            await window.SongDB.save(audioDataKey(key), downloaded.buffer);
-            await window.SongDB.save(audioMetaKey(key), {
-              songUrl: String(record.songUrl || ""),
-              contentType: downloaded.contentType || "audio/mpeg",
-              bytes: downloaded.buffer.byteLength,
-              savedAt: Date.now()
-            });
-          } catch (error) {
-            console.warn("Could not save imported song audio for offline use", error);
+          await this.init();
+          const cached = await readCachedAudio(record);
+          if (cached) {
+            _audioProgress.set(key, "ready");
+            _audioFailures.delete(key);
+            return { cached: true, fromCache: true, buffer: cached.buffer, contentType: cached.contentType, bytes: cached.buffer.byteLength };
           }
-          return { cached: true, fromCache: false, buffer: downloaded.buffer, contentType: downloaded.contentType || "audio/mpeg", bytes: downloaded.buffer.byteLength };
+          const lastFailure = _audioFailures.get(key) || 0;
+          if (lastFailure && Date.now() - lastFailure < AUDIO_FAILURE_COOLDOWN_MS) {
+            _audioProgress.set(key, "failed");
+            return { cached: false, error: "Audio download recently failed; retry later" };
+          }
+          _audioProgress.set(key, "downloading");
+          try {
+            const downloaded = await downloadAudioBytes(record.songUrl);
+            try {
+              await window.SongDB.save(audioDataKey(key), downloaded.buffer);
+              await window.SongDB.save(audioMetaKey(key), {
+                songUrl: String(record.songUrl || ""),
+                contentType: downloaded.contentType || "audio/mpeg",
+                bytes: downloaded.buffer.byteLength,
+                savedAt: Date.now()
+              });
+            } catch (error) {
+              console.warn("Could not save imported song audio for offline use", error);
+            }
+            _audioProgress.set(key, "ready");
+            _audioFailures.delete(key);
+            return { cached: true, fromCache: false, buffer: downloaded.buffer, contentType: downloaded.contentType || "audio/mpeg", bytes: downloaded.buffer.byteLength };
+          } catch (error) {
+            _audioProgress.set(key, "failed");
+            _audioFailures.set(key, Date.now());
+            console.warn("Could not preload imported song audio", error);
+            return { cached: false, error: String(error && error.message || error || "download failed") };
+          }
         } catch (error) {
-          console.warn("Could not preload imported song audio", error);
-          return { cached: false, error: String(error && error.message || error || "download failed") };
+          _audioProgress.set(key, "failed");
+          _audioFailures.set(key, Date.now());
+          return { cached: false, error: String(error && error.message || error || "audio cache failed") };
         }
       })();
       _audioPromises.set(key, promise);
@@ -1039,49 +1050,81 @@
       return promise;
     },
 
+    attachAudioToMemory(recordId, audio, token) {
+      const key = String(recordId || "");
+      if (token !== undefined && token !== null && _latestAudioToken.get(key) !== token) {
+        return { cached: false, fromCache: false, contentType: "", bytes: 0, url: "", error: "stale audio result" };
+      }
+      if (!audio || !audio.cached || !audio.buffer) {
+        this._discardMemoryAudio(key);
+        return { cached: false, fromCache: false, contentType: "", bytes: 0, url: "", error: audio && audio.error || "audio unavailable" };
+      }
+      let audioUrl = "";
+      try {
+        const blob = new Blob([audio.buffer], { type: audio.contentType || "audio/mpeg" });
+        audioUrl = URL.createObjectURL(blob);
+        this._discardMemoryAudio(key);
+        _memoryAudio.set(key, { url: audioUrl, bytes: blob.size, fromCache: !!audio.fromCache, contentType: audio.contentType || "audio/mpeg", token });
+      } catch (_error) {
+        audioUrl = "";
+      }
+      return {
+        cached: !!audioUrl,
+        fromCache: !!audio.fromCache,
+        contentType: audio.contentType || "",
+        bytes: audio.bytes || (audio.buffer ? audio.buffer.byteLength : 0),
+        url: audioUrl,
+        error: audio.error || ""
+      };
+    },
+
+    getAudioInfo(id) {
+      const entry = _memoryAudio.get(String(id || ""));
+      if (!entry) return { cached: false, fromCache: false, contentType: "", bytes: 0, url: "", error: "" };
+      return { cached: true, fromCache: !!entry.fromCache, contentType: entry.contentType || "", bytes: entry.bytes || 0, url: entry.url, error: "" };
+    },
+
+    getAudioStage(id) {
+      return _audioProgress.get(String(id || "")) || "idle";
+    },
+
     async prepareLevelForPlay(recordOrId) {
       await this.init();
       const record = typeof recordOrId === "object" ? recordOrId : this.get(recordOrId);
       if (!record || !record.id || !record.levelString) throw new Error("Imported level not found");
+      const key = String(record.id);
       const t0 = performance.now();
       const index = await this.ensurePreparedIndex(record);
       const t1 = performance.now();
       const parsed = parsePreparedIndex(index);
       const t2 = performance.now();
-      const audio = await this.ensureAudioCached(record);
-      const t3 = performance.now();
-      let audioUrl = "";
-      this._discardMemoryAudio(record.id);
-      if (audio.cached && audio.buffer) {
-        try {
-          const blob = new Blob([audio.buffer], { type: audio.contentType || "audio/mpeg" });
-          audioUrl = URL.createObjectURL(blob);
-          _memoryAudio.set(String(record.id), { url: audioUrl, bytes: blob.size, fromCache: !!audio.fromCache });
-        } catch (_error) {
-          audioUrl = "";
-        }
+      const token = ++_audioTokenSeq;
+      _latestAudioToken.set(key, token);
+      const existingInfo = this.getAudioInfo(key);
+      let audioReady = null;
+      if (record.songUrl && window.SongDB) {
+        audioReady = this.ensureAudioCached(record).then(result => this.attachAudioToMemory(key, result, token)).catch(error => ({
+          cached: false, fromCache: false, contentType: "", bytes: 0, url: "", error: String(error && error.message || error || "audio unavailable")
+        }));
       }
-      const t4 = performance.now();
+      const audioStage = _audioProgress.get(key) || (existingInfo.cached ? "ready" : (record.songUrl ? "idle" : "none"));
+      const t3 = performance.now();
       return {
-        recordId: String(record.id),
+        recordId: key,
         parsed,
         objectCount: parsed.objects.length,
         sectionCount: index.sectionCount || 0,
         maxX: index.maxX || 0,
-        audio: {
-          cached: !!audioUrl,
-          fromCache: !!audio.fromCache,
-          contentType: audio.contentType || "",
-          bytes: audio.bytes || 0,
-          url: audioUrl,
-          error: audio.error || ""
-        },
+        audio: existingInfo,
+        audioStage,
+        audioReady,
+        audioToken: token,
         timings: {
           indexMs: Math.round((t1 - t0) * 10) / 10,
           parseMs: Math.round((t2 - t1) * 10) / 10,
-          audioMs: Math.round((t3 - t2) * 10) / 10,
-          blobMs: Math.round((t4 - t3) * 10) / 10,
-          totalMs: Math.round((t4 - t0) * 10) / 10
+          audioMs: 0,
+          blobMs: 0,
+          totalMs: Math.round((t3 - t0) * 10) / 10
         }
       };
     },
@@ -1089,6 +1132,15 @@
     getPlaybackUrl(id) {
       const entry = _memoryAudio.get(String(id || ""));
       return entry ? entry.url : "";
+    },
+
+    discardMemoryAudio(id, token) {
+      const key = String(id || "");
+      if (token !== undefined && token !== null) {
+        const entry = _memoryAudio.get(key);
+        if (!entry || entry.token !== token) return;
+      }
+      this._discardMemoryAudio(key);
     },
 
     _discardMemoryAudio(id) {

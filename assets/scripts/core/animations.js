@@ -643,16 +643,32 @@ function beastAnimUpdate(scene, deltaTime) {
           rigOffY = Number(groupMove.y) || 0;
           for (const gid of anchorSpr._eeGroups) {
             const rotData = level._groupRotations ? level._groupRotations[gid] : null;
-            if (!rotData || !rotData.totalRad) continue;
-            rigRot += rotData.totalRad;
-            if (rotData.centerGroupId > 0 && level._getGroupCenter) {
-              const pivot = level._getGroupCenter(rotData.centerGroupId);
-              const pivotDX = beast.worldX + rigOffX - pivot.cx;
-              const pivotDY = beast.baseY + rigOffY - pivot.cy;
-              const pivotCos = Math.cos(rotData.totalRad);
-              const pivotSin = Math.sin(rotData.totalRad);
-              rigOffX = pivot.cx + pivotDX * pivotCos - pivotDY * pivotSin - beast.worldX;
-              rigOffY = pivot.cy + pivotDX * pivotSin + pivotDY * pivotCos - beast.baseY;
+            if (!rotData) continue;
+            const rotSteps = Array.isArray(rotData.steps)
+              ? rotData.steps
+              : (rotData.totalRad ? [{ rad: rotData.totalRad, centerGroupId: rotData.centerGroupId || 0, lockRotation: false }] : []);
+            for (let si = 0; si < rotSteps.length; si++) {
+              const step = rotSteps[si];
+              const rad = Number(step && step.rad) || 0;
+              if (!rad) continue;
+              const centerGroupId = Number(step.centerGroupId) || 0;
+              const lockRotation = !!step.lockRotation;
+              const stepCos = Math.cos(rad);
+              const stepSin = Math.sin(rad);
+              if (centerGroupId > 0 && level._getGroupCenter) {
+                const pivot = level._getGroupCenter(centerGroupId);
+                if (pivot) {
+                  if (!lockRotation) rigRot += rad;
+                  const pivotDX = beast.worldX + rigOffX - pivot.cx;
+                  const pivotDY = beast.baseY + rigOffY - pivot.cy;
+                  rigOffX = pivot.cx + pivotDX * stepCos - pivotDY * stepSin - beast.worldX;
+                  rigOffY = pivot.cy + pivotDX * stepSin + pivotDY * stepCos - beast.baseY;
+                } else if (!lockRotation) {
+                  rigRot += rad;
+                }
+              } else if (!lockRotation) {
+                rigRot += rad;
+              }
             }
           }
         }

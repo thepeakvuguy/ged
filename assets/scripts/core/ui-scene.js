@@ -4471,12 +4471,6 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
     }
     this._openLevelSelect();
   }
-  _isImportedLevelPreparedReady(levelId) {
-    return !!(this._preparedImported
-      && this._preparedImported.id === String(levelId)
-      && this._preparedImported.status === "ready"
-      && this._preparedImported.levelLoaded);
-  }
   _applyPreparedImportedPresentation() {
     const level = this._level;
     if (!level) return;
@@ -4540,6 +4534,10 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       this.scene.restart();
       return Promise.resolve(null);
     }
+    const previousPrepared = this._preparedImported;
+    if (previousPrepared && previousPrepared.id !== levelId && !previousPrepared.levelLoaded) {
+      window.ImportedLevels.discardMemoryAudio?.(previousPrepared.id, previousPrepared.audioToken);
+    }
     const state = {
       id: levelId,
       status: "preparing",
@@ -4548,14 +4546,21 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       startedAt: performance.now(),
       promise: null,
       audio: null,
+      audioStage: "idle",
+      audioReady: null,
+      audioToken: null,
       timings: null
     };
     this._preparedImported = state;
     const work = (async () => {
       const prepared = await window.ImportedLevels.prepareLevelForPlay(record);
       const sceneActive = !this.sys || typeof this.sys.isActive !== "function" || this.sys.isActive();
-      if (!sceneActive || this._preparedImported !== state || this._level !== state.levelRef) return null;
+      if (!sceneActive || this._preparedImported !== state || this._level !== state.levelRef) {
+        window.ImportedLevels.discardMemoryAudio?.(levelId, prepared.audioToken);
+        return null;
+      }
       if (!window.currentlevel || String(window.currentlevel[2]) !== levelId) {
+        window.ImportedLevels.discardMemoryAudio?.(levelId, prepared.audioToken);
         if (this._preparedImported === state) this._preparedImported = null;
         return null;
       }
@@ -4564,6 +4569,9 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       this._applyPreparedImportedPresentation();
       const loadEnd = performance.now();
       state.audio = prepared.audio;
+      state.audioStage = prepared.audioStage || (prepared.audio && prepared.audio.cached ? "ready" : "none");
+      state.audioReady = prepared.audioReady || null;
+      state.audioToken = prepared.audioToken;
       state.timings = {
         ...prepared.timings,
         loadMs: Math.round((loadEnd - loadStart) * 10) / 10,
@@ -4579,12 +4587,41 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
           id: levelId,
           objects: state.objectCount,
           sections: state.sectionCount,
+          audioStage: state.audioStage,
           audioCached: !!(prepared.audio && prepared.audio.cached),
           audioFromCache: !!(prepared.audio && prepared.audio.fromCache),
           audioBytes: prepared.audio ? prepared.audio.bytes : 0,
           timings: state.timings
         }));
       } catch (_logError) {}
+      if (prepared.audioReady && typeof prepared.audioReady.then === "function") {
+        prepared.audioReady.then(info => {
+          const sceneActiveNow = !this.sys || typeof this.sys.isActive !== "function" || this.sys.isActive();
+          const sameState = sceneActiveNow && this._preparedImported === state && this._level === state.levelRef;
+          if (!sameState) {
+            window.ImportedLevels.discardMemoryAudio?.(levelId, prepared.audioToken);
+            return;
+          }
+          state.audio = info || { cached: false, fromCache: false, contentType: "", bytes: 0, url: "", error: "audio unavailable" };
+          state.audioStage = info && info.cached ? "ready" : "failed";
+          state.audioReadyMs = Math.round((performance.now() - state.startedAt) * 10) / 10;
+          try {
+            console.log("[TTG] imported song ready", JSON.stringify({
+              id: levelId,
+              cached: !!info?.cached,
+              fromCache: !!info?.fromCache,
+              bytes: info?.bytes || 0,
+              error: info?.error || "",
+              resolvedAtMs: state.audioReadyMs
+            }));
+          } catch (_logAudioError) {}
+        }).catch(error => {
+          if (this._preparedImported === state) {
+            state.audio = { cached: false, fromCache: false, contentType: "", bytes: 0, url: "", error: String(error && error.message || error || "audio unavailable") };
+            state.audioStage = "failed";
+          }
+        });
+      }
       return state;
     })().catch(error => {
       if (this._preparedImported === state) {
@@ -4608,12 +4645,6 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       }
     } catch (error) {
       console.warn("Could not prepare imported level", error);
-    }
-  }
-  _releasePreparedImportedLevel() {
-    this._preparedImported = null;
-    if (window.ImportedLevels && typeof window.ImportedLevels.releaseMemory === "function") {
-      window.ImportedLevels.releaseMemory();
     }
   }
   async _startImportedLevelFromList(levelEntry) {
@@ -4666,11 +4697,22 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       this._restartingForPreparedLevel = false;
       return true;
     }
-    const readyForScene = !!(prepared
+    let readyForScene = !!(prepared
       && prepared.status === "ready"
       && prepared.levelLoaded
       && this._preparedImported === prepared
       && prepared.levelRef === this._level);
+    if (readyForScene && prepared.audioStage === "reading-cache" && prepared.audioReady) {
+      await Promise.race([
+        prepared.audioReady.catch(() => null),
+        new Promise(resolve => setTimeout(resolve, 1200))
+      ]);
+      readyForScene = !!(prepared
+        && prepared.status === "ready"
+        && prepared.levelLoaded
+        && this._preparedImported === prepared
+        && prepared.levelRef === this._level);
+    }
     this._closeImportMessageDialog();
     this._closeLevelSelect(true);
     window._onlineLevelString = record.levelString;
