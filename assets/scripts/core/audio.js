@@ -77,6 +77,11 @@ class AudioManager {
     this._pendingOnlineSongLoadOffset = 0;
     this._pendingOnlineSongFadeDuration = null;
     this._importedPlaybackToken = null;
+    this._triggeredSongChannels = new Map();
+    this._songTriggerTokens = new Map();
+    this._activeSfx = new Set();
+    this._lastSongTrigger = null;
+    this._lastSfx = null;
   }
   _effectiveVolume() {
     return this._userMusicVol * 0.8;
@@ -417,6 +422,7 @@ class AudioManager {
     return true;
   }
   startMusic(StartPosOffset = 0) {
+    if (this._music && this._music._triggeredSong && this._music._dontReset && this._music.isPlaying) return;
     let savedPosition = 0;
     let savedKey = null;
     if (this._music && this._music.isPlaying) {
@@ -567,10 +573,317 @@ class AudioManager {
     this._musicPlaying = true;
   }
   stopMusic() {
-    if (this._music) {
+    if (this._music && !this._music._dontReset) {
       this._music.stop();
+      if (this._music._triggeredSong) this._music.destroy();
     }
-    this._musicPlaying = false;
+    this._musicPlaying = !!(this._music && this._music._dontReset);
+    for (const [channel, entry] of Array.from(this._triggeredSongChannels.entries())) {
+      if (entry && !entry._dontReset) {
+        try { entry.destroy(); } catch (_error) {}
+        this._triggeredSongChannels.delete(channel);
+      }
+    }
+  }
+  _normalizeAudioSpeed(rawSpeed) {
+    let value = Number(rawSpeed);
+    if (!Number.isFinite(value) || value <= 0) return 1;
+    if (value > 10) value = value / 100;
+    return Math.max(0.25, Math.min(4, value));
+  }
+  _clampVolume(value) {
+    const n = Number(value);
+    return Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 1;
+  }
+  _getSfxUserVolume() {
+    const raw = Number(this._scene?._sfxVolume ?? localStorage.getItem("userSfxVol") ?? 1);
+    return Number.isFinite(raw) ? Math.max(0, Math.min(1, raw)) : 1;
+  }
+  async _resolveTriggeredSongUrl(songId) {
+    const id = parseInt(songId, 10) || 0;
+    if (id <= 0) return "";
+    const levelId = window.currentlevel?.[2];
+    const record = this._isImportedLevel() && window.ImportedLevels ? window.ImportedLevels.get(levelId) : null;
+    if (record && Number(record.customSongId) === id) {
+      const localUrl = window.ImportedLevels.getPlaybackUrl ? window.ImportedLevels.getPlaybackUrl(levelId) : "";
+      if (localUrl) return localUrl;
+      if (record.songUrl) return String(record.songUrl);
+    }
+    if (Array.isArray(window.allLevels) && window.allLevels[id]) {
+      const entry = window.allLevels[id];
+      const fileName = entry[4] || String(entry[1] || entry[0] || "").replaceAll(" ", "");
+      if (fileName) return "assets/sound/music/" + fileName + ".mp3";
+    }
+    if (id >= 10000000) return "https://geometrydashfiles.b-cdn.net/music/" + id + ".ogg";
+    if (window.ImportedLevels && typeof window.ImportedLevels.resolveCustomSong === "function") {
+      try {
+        const resolved = await window.ImportedLevels.resolveCustomSong(id);
+        if (resolved && resolved.url) return String(resolved.url);
+      } catch (_error) {}
+    }
+    return "";
+  }
+  _stopTriggeredSongChannel(channel) {
+    const existing = this._triggeredSongChannels.get(channel);
+    if (existing) {
+      try { existing.stop(); } catch (_error) {}
+      try { existing.destroy(); } catch (_error) {}
+      this._triggeredSongChannels.delete(channel);
+    }
+    if (channel === 1 && this._music) {
+      try { this._music.stop(); } catch (_error) {}
+      if (this._music._triggeredSong) {
+        try { this._music.destroy(); } catch (_error) {}
+      }
+      this._music = null;
+      this._musicPlaying = false;
+    }
+  }
+  triggerSong(trig) {
+    if (!trig) return;
+    const channel = Math.max(1, parseInt(trig.channel ?? 1, 10) || 1);
+    const token = (this._songTriggerTokens.get(channel) || 0) + 1;
+    this._songTriggerTokens.set(channel, token);
+    const info = {
+      songId: parseInt(trig.songId ?? 0, 10) || 0,
+      channel,
+      volume: Number.isFinite(Number(trig.volume)) ? Number(trig.volume) : 1,
+      speed: Number.isFinite(Number(trig.speed)) ? Number(trig.speed) : 1,
+      loop: !!trig.loop,
+      startTime: Number(trig.startTime) || 0,
+      endTime: Number(trig.endTime) || 0,
+      fadeIn: Number(trig.fadeIn) || 0,
+      fadeOut: Number(trig.fadeOut) || 0,
+      dontReset: !!trig.dontReset,
+      url: "",
+      status: "resolving",
+      playing: false,
+      plays: 0,
+      at: Date.now()
+    };
+    this._lastSongTrigger = info;
+    window.__lastSongTrigger = info;
+    this._stopTriggeredSongChannel(channel);
+    if (info.songId <= 0) {
+      info.status = "stopped";
+      return;
+    }
+    (async () => {
+      try {
+        const url = await this._resolveTriggeredSongUrl(info.songId);
+        if (this._songTriggerTokens.get(channel) !== token) return;
+        if (!url) throw new Error("No playable song source for song ID " + info.songId);
+        info.url = url;
+        const entry = this._startTriggeredSongAudio(trig, channel, url, info);
+        this._triggeredSongChannels.set(channel, entry);
+        if (channel === 1) {
+          this._music = entry;
+          this._musicPlaying = true;
+        }
+        window.__lastSongTrigger = info;
+      } catch (error) {
+        if (this._songTriggerTokens.get(channel) !== token) return;
+        info.status = "failed";
+        info.error = String(error && error.message || error || "song trigger failed");
+        console.warn("Song trigger 1934 could not play song", info.songId, error);
+      }
+    })();
+  }
+  _startTriggeredSongAudio(trig, channel, url, info) {
+    const audio = new Audio();
+    audio.preload = "auto";
+    audio.referrerPolicy = "no-referrer";
+    const startSec = Math.max(0, (Number(trig.startTime) || 0) / 1000);
+    const endSec = Math.max(0, (Number(trig.endTime) || 0) / 1000);
+    const targetVolume = this._clampVolume(this._effectiveVolume() * Math.max(0, Math.min(2, Number(trig.volume) || 0)));
+    audio.loop = !!trig.loop && endSec <= 0;
+    audio.playbackRate = this._normalizeAudioSpeed(trig.speed);
+    audio.volume = (Number(trig.fadeIn) || 0) > 0 ? 0 : targetVolume;
+    const applyStart = () => {
+      if (startSec > 0 && Number.isFinite(audio.duration)) {
+        try { audio.currentTime = Math.min(startSec, Math.max(0, audio.duration - 0.02)); } catch (_error) {}
+      }
+    };
+    audio.addEventListener("loadedmetadata", applyStart, { once: true });
+    audio.addEventListener("playing", () => {
+      info.playing = true;
+      info.status = "playing";
+      info.plays = (info.plays || 0) + 1;
+      window.__lastSongTrigger = info;
+    });
+    audio.addEventListener("pause", () => {
+      info.playing = false;
+      if (info.status === "playing") info.status = "paused";
+    });
+    audio.addEventListener("ended", () => {
+      info.playing = false;
+      info.status = "ended";
+    });
+    audio.addEventListener("error", () => {
+      info.playing = false;
+      info.status = "failed";
+      info.error = "audio element failed for " + url;
+      console.warn("Song trigger 1934 audio failed", url);
+    });
+    const handleTime = () => {
+      info.time = audio.currentTime;
+      if (endSec > 0 && audio.currentTime >= endSec) {
+        if (trig.loop && endSec > startSec) {
+          try { audio.currentTime = startSec; } catch (_error) {}
+        } else {
+          audio.pause();
+          info.playing = false;
+          info.status = "ended";
+        }
+      }
+    };
+    audio.addEventListener("timeupdate", handleTime);
+    const entry = {
+      key: "song_trigger_" + info.songId,
+      _triggeredSong: true,
+      _dontReset: !!trig.dontReset,
+      _songInfo: info,
+      audio,
+      get isPlaying() { return !audio.paused && !audio.ended; },
+      get isPaused() { return audio.paused && !audio.ended; },
+      get seek() { return audio.currentTime || 0; },
+      stop: () => {
+        try { audio.pause(); } catch (_error) {}
+      },
+      destroy: () => {
+        try { audio.pause(); } catch (_error) {}
+        try { audio.removeAttribute("src"); audio.load(); } catch (_error) {}
+        info.playing = false;
+      },
+      pause: () => { try { audio.pause(); } catch (_error) {} },
+      resume: () => { audio.play().catch(() => {}); },
+      setLoop: (value) => { audio.loop = !!value; },
+      get volume() { return audio.volume; },
+      set volume(value) { audio.volume = Math.max(0, Math.min(1, Number(value) || 0)); }
+    };
+    audio.addEventListener("error", () => { try { entry.destroy(); } catch (_error) {} });
+    if (startSec > 0) {
+      if (audio.readyState >= 1) applyStart();
+    }
+    audio.src = url;
+    const playPromise = audio.play();
+    if (playPromise && typeof playPromise.catch === "function") {
+      playPromise.catch(error => {
+        info.playing = false;
+        info.status = "failed";
+        info.error = String(error && error.message || error || "play was blocked");
+        console.warn("Song trigger 1934 play failed", url, error);
+      });
+    }
+    if ((Number(trig.fadeIn) || 0) > 0) {
+      const fadeState = { volume: 0 };
+      this._scene.tweens.add({
+        targets: fadeState,
+        volume: targetVolume,
+        duration: Math.max(1, Number(trig.fadeIn) || 0),
+        onUpdate: () => { audio.volume = this._clampVolume(fadeState.volume); }
+      });
+    }
+    info.status = "loading";
+    return entry;
+  }
+  playTriggeredSfx(trig) {
+    if (!trig) return;
+    const sfxId = parseInt(trig.sfxId ?? 0, 10) || 0;
+    if (sfxId <= 0) return;
+    const url = "https://geometrydashfiles.b-cdn.net/sfx/s" + sfxId + ".ogg";
+    const audio = new Audio();
+    audio.preload = "auto";
+    audio.referrerPolicy = "no-referrer";
+    const baseVolume = Number.isFinite(Number(trig.volume)) ? Number(trig.volume) : 1;
+    const targetVolume = this._clampVolume(baseVolume * this._getSfxUserVolume());
+    const rate = this._normalizeAudioSpeed(trig.speed) * Math.pow(2, (Number(trig.pitch) || 0) / 12);
+    audio.playbackRate = Math.max(0.25, Math.min(4, rate));
+    audio.volume = (Number(trig.fadeIn) || 0) > 0 ? 0 : targetVolume;
+    audio.loop = !!trig.loop;
+    const startSec = Math.max(0, (Number(trig.startTime) || 0) / 1000);
+    const endSec = Math.max(0, (Number(trig.endTime) || 0) / 1000);
+    const info = {
+      sfxId,
+      url,
+      status: "loading",
+      playing: false,
+      plays: 0,
+      volume: targetVolume,
+      playbackRate: audio.playbackRate,
+      startTime: Number(trig.startTime) || 0,
+      endTime: Number(trig.endTime) || 0,
+      loop: !!trig.loop,
+      currentTime: 0,
+      duration: 0,
+      at: Date.now()
+    };
+    this._lastSfx = info;
+    window.__lastSfx = info;
+    audio.addEventListener("loadedmetadata", () => {
+      info.duration = audio.duration || 0;
+      if (startSec > 0 && Number.isFinite(audio.duration)) {
+        try { audio.currentTime = Math.min(startSec, Math.max(0, audio.duration - 0.02)); } catch (_error) {}
+      }
+    });
+    audio.addEventListener("playing", () => {
+      info.playing = true;
+      info.status = "playing";
+      info.plays = (info.plays || 0) + 1;
+      window.__lastSfx = info;
+    });
+    audio.addEventListener("timeupdate", () => {
+      info.currentTime = audio.currentTime || 0;
+      if (endSec > 0 && audio.currentTime >= endSec) {
+        if (trig.loop && endSec > startSec) {
+          try { audio.currentTime = startSec; } catch (_error) {}
+        } else {
+          audio.pause();
+          info.playing = false;
+          info.status = "ended";
+        }
+      }
+    });
+    audio.addEventListener("ended", () => {
+      info.playing = false;
+      info.status = "ended";
+    });
+    audio.addEventListener("error", () => {
+      info.playing = false;
+      info.status = "failed";
+      info.error = "audio element failed for " + url;
+      console.warn("SFX trigger 3602 audio failed", url);
+    });
+    const cleanup = () => { this._activeSfx.delete(audio); };
+    audio.addEventListener("ended", cleanup);
+    audio.addEventListener("error", cleanup);
+    this._activeSfx.add(audio);
+    audio.src = url;
+    const playPromise = audio.play();
+    if (playPromise && typeof playPromise.catch === "function") {
+      playPromise.catch(error => {
+        info.playing = false;
+        info.status = "failed";
+        info.error = String(error && error.message || error || "play was blocked");
+        console.warn("SFX trigger 3602 play failed", url, error);
+      });
+    }
+    if ((Number(trig.fadeIn) || 0) > 0) {
+      const fadeState = { volume: 0 };
+      this._scene.tweens.add({
+        targets: fadeState,
+        volume: targetVolume,
+        duration: Math.max(1, Number(trig.fadeIn) || 0),
+        onUpdate: () => { audio.volume = this._clampVolume(fadeState.volume); }
+      });
+    }
+  }
+  stopTriggeredSfx() {
+    for (const audio of Array.from(this._activeSfx)) {
+      try { audio.pause(); } catch (_error) {}
+      try { audio.removeAttribute("src"); audio.load(); } catch (_error) {}
+    }
+    this._activeSfx.clear();
   }
   isplaying() {
     return this._music != null && this._music.isPlaying != false;
@@ -760,6 +1073,8 @@ class AudioManager {
     this._pendingOnlineSongLoadKey = null;
     this._pendingOnlineSongLoadOffset = 0;
     this._pendingOnlineSongFadeDuration = null;
+    this._songTriggerTokens = new Map();
+    this.stopTriggeredSfx();
     this.stopMusic();
   }
 }

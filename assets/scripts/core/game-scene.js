@@ -1539,6 +1539,8 @@ class GameScene extends UIScene {
     this._level.resetPulseTriggers();
     this._level.resetEnterEffectTriggers();
     this._level.resetSpawnTriggers();
+    this._level.resetSongTriggers?.();
+    this._level.resetSfxTriggers?.();
     this._level.resetMoveTriggers();
     this._level.resetStopTriggers?.();
     this._level.resetFollowPlayerYTriggers?.();
@@ -1809,6 +1811,8 @@ class GameScene extends UIScene {
     this._level.resetPulseTriggers();
     this._level.resetEnterEffectTriggers();
     this._level.resetSpawnTriggers();
+    this._level.resetSongTriggers?.();
+    this._level.resetSfxTriggers?.();
     this._level.resetMoveTriggers();
     this._level.resetStopTriggers?.();
     this._level.resetFollowPlayerYTriggers?.();
@@ -2185,6 +2189,8 @@ class GameScene extends UIScene {
     this._level.resetPulseTriggers();
     this._level.resetEnterEffectTriggers();
     this._level.resetSpawnTriggers();
+    this._level.resetSongTriggers?.();
+    this._level.resetSfxTriggers?.();
     this._level.resetMoveTriggers();
     this._level.resetStopTriggers?.();
     this._level.resetFollowPlayerYTriggers?.();
@@ -3168,7 +3174,17 @@ class GameScene extends UIScene {
           }
         }
         this._level.checkMoveTriggers(playerX);
+        this._level.checkSongTriggers?.(playerX);
+        this._level.checkSfxTriggers?.(playerX);
         this._level.checkSpawnTriggers(playerX);
+        if (this._level.checkTouchSongTriggers) {
+            this._level.checkTouchSongTriggers(playerX, this._state.y);
+            if (this._isDual && !this._state2.isDead) this._level.checkTouchSongTriggers(playerX, this._state2.y);
+        }
+        if (this._level.checkTouchSfxTriggers) {
+            this._level.checkTouchSfxTriggers(playerX, this._state.y);
+            if (this._isDual && !this._state2.isDead) this._level.checkTouchSfxTriggers(playerX, this._state2.y);
+        }
         if (this._level.checkTouchSpawnTriggers) {
             this._level.checkTouchSpawnTriggers(playerX, this._state.y);
             if (this._isDual && !this._state2.isDead) {

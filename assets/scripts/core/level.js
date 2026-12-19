@@ -945,6 +945,13 @@ window.LevelObject = class LevelObject {
     this._spawnTriggers = [];
     this._spawnTriggerIdx = 0;
     this._activeSpawnDelays = [];
+    // Audio triggers: 1934 Song (key 392 = song ID) and 3602 SFX (key 392 = SFX ID).
+    this._songTriggers = [];
+    this._songTriggerIdx = 0;
+    this._touchSongTriggerActivated = new Set();
+    this._sfxTriggers = [];
+    this._sfxTriggerIdx = 0;
+    this._touchSfxTriggerActivated = new Set();
     // Camera trigger family: 1913 Zoom / 1914 Static / 1916 Offset / 2015 Rotate.
     this._cameraTriggers = [];
     this._cameraTriggerIdx = 0;
@@ -2981,6 +2988,50 @@ window.LevelObject = class LevelObject {
       });
     }
 
+    // Song trigger (1934). Boomlings level-string docs point 2.2 object props to
+    // FlowVix gd-info-explorer: 392 song ID, 406 volume, 404 speed, 432 channel,
+    // 408/410 start/end ms, 409/411 fade in/out ms, 413 loop, 595 don't reset.
+    if (levelObj.id === 1934) {
+      const _raw = levelObj._raw || {};
+      this._songTriggers.push({
+        ...triggerBase,
+        x: levelObj.x * 2,
+        y: levelObj.y * 2,
+        touchTriggered: String(_raw[11] ?? _raw["11"] ?? "0") === "1",
+        songId: parseInt(_raw[392] ?? _raw["392"] ?? 0, 10) || 0,
+        volume: _raw[406] !== undefined || _raw["406"] !== undefined ? parseFloat(_raw[406] ?? _raw["406"]) : 1,
+        speed: _raw[404] !== undefined || _raw["404"] !== undefined ? parseFloat(_raw[404] ?? _raw["404"]) : 1,
+        channel: Math.max(1, parseInt(_raw[432] ?? _raw["432"] ?? 1, 10) || 1),
+        loop: String(_raw[413] ?? _raw["413"] ?? "0") === "1",
+        startTime: Math.max(0, parseFloat(_raw[408] ?? _raw["408"] ?? 0) || 0),
+        endTime: Math.max(0, parseFloat(_raw[410] ?? _raw["410"] ?? 0) || 0),
+        fadeIn: Math.max(0, parseFloat(_raw[409] ?? _raw["409"] ?? 0) || 0),
+        fadeOut: Math.max(0, parseFloat(_raw[411] ?? _raw["411"] ?? 0) || 0),
+        dontReset: String(_raw[595] ?? _raw["595"] ?? "0") === "1"
+      });
+    }
+
+    // SFX trigger (3602): key 392 SFX ID, 404 speed, 405 pitch (semitones),
+    // 406 volume, 408/410 start/end ms, 409/411 fade in/out ms, 413 loop.
+    if (levelObj.id === 3602) {
+      const _raw = levelObj._raw || {};
+      this._sfxTriggers.push({
+        ...triggerBase,
+        x: levelObj.x * 2,
+        y: levelObj.y * 2,
+        touchTriggered: String(_raw[11] ?? _raw["11"] ?? "0") === "1",
+        sfxId: parseInt(_raw[392] ?? _raw["392"] ?? 0, 10) || 0,
+        volume: _raw[406] !== undefined || _raw["406"] !== undefined ? parseFloat(_raw[406] ?? _raw["406"]) : 1,
+        speed: _raw[404] !== undefined || _raw["404"] !== undefined ? parseFloat(_raw[404] ?? _raw["404"]) : 1,
+        pitch: _raw[405] !== undefined || _raw["405"] !== undefined ? parseFloat(_raw[405] ?? _raw["405"]) : 0,
+        loop: String(_raw[413] ?? _raw["413"] ?? "0") === "1",
+        startTime: Math.max(0, parseFloat(_raw[408] ?? _raw["408"] ?? 0) || 0),
+        endTime: Math.max(0, parseFloat(_raw[410] ?? _raw["410"] ?? 0) || 0),
+        fadeIn: Math.max(0, parseFloat(_raw[409] ?? _raw["409"] ?? 0) || 0),
+        fadeOut: Math.max(0, parseFloat(_raw[411] ?? _raw["411"] ?? 0) || 0)
+      });
+    }
+
     // Camera Guide (2016): invisible marker group used as the Static/zoom target.
     if (levelObj.id === 2016) {
       const guideGids = this._getLevelObjectGroupIds(levelObj);
@@ -4410,6 +4461,8 @@ window.LevelObject = class LevelObject {
     this._moveTriggers.sort((a, b) => a.x - b.x);
     this._alphaTriggers.sort((a, b) => a.x - b.x);
     this._rotateTriggers.sort((a, b) => a.x - b.x);
+    this._songTriggers.sort((a, b) => a.x - b.x);
+    this._sfxTriggers.sort((a, b) => a.x - b.x);
     this._stopTriggers.sort((a, b) => a.x - b.x);
     this._followPlayerYTriggers.sort((a, b) => a.x - b.x);
     this._followTriggers.sort((a, b) => a.x - b.x);
@@ -6340,6 +6393,80 @@ window.LevelObject = class LevelObject {
     }
   }
 
+  _executeSongTrigger(trig) {
+    if (!trig || !this._isTriggerSaveObjectLive(trig.uid)) return;
+    if (this._isTriggerToggledOff?.(trig)) return;
+    const audio = this._scene?._audio;
+    if (audio && typeof audio.triggerSong === "function") audio.triggerSong(trig);
+  }
+
+  _executeSfxTrigger(trig) {
+    if (!trig || !this._isTriggerSaveObjectLive(trig.uid)) return;
+    if (this._isTriggerToggledOff?.(trig)) return;
+    const audio = this._scene?._audio;
+    if (audio && typeof audio.playTriggeredSfx === "function") audio.playTriggeredSfx(trig);
+  }
+
+  checkSongTriggers(playerX) {
+    while (this._songTriggerIdx < this._songTriggers.length) {
+      const trig = this._songTriggers[this._songTriggerIdx];
+      if (trig.x > playerX) break;
+      if (!trig.spawnTriggered && !trig.touchTriggered) this._executeSongTrigger(trig);
+      this._songTriggerIdx++;
+    }
+  }
+
+  checkSfxTriggers(playerX) {
+    while (this._sfxTriggerIdx < this._sfxTriggers.length) {
+      const trig = this._sfxTriggers[this._sfxTriggerIdx];
+      if (trig.x > playerX) break;
+      if (!trig.spawnTriggered && !trig.touchTriggered) this._executeSfxTrigger(trig);
+      this._sfxTriggerIdx++;
+    }
+  }
+
+  checkTouchSongTriggers(playerX, playerY) {
+    const px = Number(playerX) || 0;
+    const py = Number(playerY) || 0;
+    this._touchSongTriggerActivated ||= new Set();
+    const halfHitbox = 30 + (typeof playerSize === "number" ? playerSize : 20);
+    for (const trig of this._nearTrigs(this._songTriggers, px, halfHitbox)) {
+      if (!trig || !trig.touchTriggered || trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
+      const uid = trig.uid ?? `song:${trig.x},${trig.y},${trig.songId}`;
+      if (this._touchSongTriggerActivated.has(uid)) continue;
+      if (Math.abs(px - trig.x) <= halfHitbox && Math.abs(py - (trig.y ?? 0)) <= halfHitbox) {
+        this._touchSongTriggerActivated.add(uid);
+        this._executeSongTrigger(trig);
+      }
+    }
+  }
+
+  checkTouchSfxTriggers(playerX, playerY) {
+    const px = Number(playerX) || 0;
+    const py = Number(playerY) || 0;
+    this._touchSfxTriggerActivated ||= new Set();
+    const halfHitbox = 30 + (typeof playerSize === "number" ? playerSize : 20);
+    for (const trig of this._nearTrigs(this._sfxTriggers, px, halfHitbox)) {
+      if (!trig || !trig.touchTriggered || trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
+      const uid = trig.uid ?? `sfx:${trig.x},${trig.y},${trig.sfxId}`;
+      if (this._touchSfxTriggerActivated.has(uid)) continue;
+      if (Math.abs(px - trig.x) <= halfHitbox && Math.abs(py - (trig.y ?? 0)) <= halfHitbox) {
+        this._touchSfxTriggerActivated.add(uid);
+        this._executeSfxTrigger(trig);
+      }
+    }
+  }
+
+  resetSongTriggers() {
+    this._songTriggerIdx = 0;
+    this._touchSongTriggerActivated = new Set();
+  }
+
+  resetSfxTriggers() {
+    this._sfxTriggerIdx = 0;
+    this._touchSfxTriggerActivated = new Set();
+  }
+
   _activateSpawnedGroup(groupId, colorManager) {
     const targetGroup = parseInt(groupId ?? 0, 10);
     if (!Number.isFinite(targetGroup) || targetGroup <= 0) return;
@@ -6374,6 +6501,8 @@ window.LevelObject = class LevelObject {
     for (const trig of spawnMatches(this._pulseTriggers)) this._startPulseTrigger(trig);
     for (const trig of spawnMatches(this._timeWarpTriggers)) this._executeTimeWarpTrigger(trig);
     for (const trig of spawnMatches(this._spawnTriggers)) this._queueSpawnTrigger(trig);
+    for (const trig of spawnMatches(this._songTriggers)) this._executeSongTrigger(trig);
+    for (const trig of spawnMatches(this._sfxTriggers)) this._executeSfxTrigger(trig);
     for (const trig of spawnMatches(this._onDeathTriggers)) this._armOnDeathTrigger(trig);
     for (const trig of spawnMatches(this._touchTriggers)) this._armTouchTrigger(trig);
     for (const trig of spawnMatches(this._pickupTriggers)) this._executePickupTrigger(trig, colorManager);
