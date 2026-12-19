@@ -391,10 +391,11 @@ What was ported in stage 1 (commits on `fixes`):
 - `d4ddb86` - Scale geometryweb layer correctly in 480p mode. Phaser keeps the 1138x640 projection while shrinking the canvas to 854x480; the overlay now renders at the smaller target and scales the geometryweb camera by 0.75, so the full view is shown and the low-FPS 480p drop is not cropped. Also stops drawing extra off-screen background tiles.
 - `d7073d2` - Reflect geometryweb sprite rotation under mirrored camera. A mirrored container has negative X scale; child rotation becomes `crot - rot`, so level art matches Phaser in mirror mode.
 - `a5dfc7b` - Cache geometryweb sprite frames and draw level sprites without per-frame lists. Removes the temporary array/wrapper objects allocated for every level sprite each frame and caches frame/texture lookups per sprite; same draw order and batching, less per-frame work on object-heavy levels.
+- `090df12` - Fix flipped sprite placement and harden geometryweb layer (audit follow-up). Remove the frame-size flip offset added to `_drawSprite`; Phaser mirrors flipped sprites in place, and the offset moved origin-0/1 sprites (right ground shadow and ceiling tiles/lines/shadows) away from their Phaser position. Also check additive/normal container visibility and recreate renderer resources after WebGL context loss.
 
 Live versions checked on https://geo.wiki.gd/ after the last push:
 - `assets/scripts/render/geoweb-renderer.js?v=1`
-- `assets/scripts/render/geoweb-level-layer.js?v=8`
+- `assets/scripts/render/geoweb-level-layer.js?v=9`
 - `assets/scripts/core/game-scene.js?v=70`
 - `assets/scripts/core/main.js?v=7`
 - Other scripts unchanged: `level.js?v=91`, `ui-scene.js?v=19`, `imported-levels.js?v=11`, `audio.js?v=8`, `player.js?v=52`, `animations.js?v=3`, `allObjects.js?v=17`, `config.js?v=11`, `level-editor.js?v=11`.
@@ -411,7 +412,11 @@ Live checks (all on https://geo.wiki.gd/ after the pushes, 1280x720):
   - `zoom_1913`: `zoom=0.5`, container `scaleX=0.5`, layer active, wider view rendered at 9% (`geoweb_stage1_cam_zoom.png`).
   - `rotate_2015`: `rot=0.2618` rad (15 deg), container rotation 0.2618, layer active, rotated level/ground/background render (`geoweb_stage1_cam_rotate.png`).
   - `teleport_2064`: player teleported to the destination platform, `playerX=1004`, layer active; screenshot shows the cube at the orange destination portal (`geoweb_stage1_teleport.png`).
-- Mirror: forced `_state.mirrored=true` on R2 (`container.scaleX=-1`); new layer and old Phaser frames match (`geoweb_stage1_mirror_on.png`, `geoweb_stage1_mirror_old.png`).
+- Mirror: forced `_state.mirrored=true` on R2 (`container.scaleX=-1`); new layer and old Phaser frames match (`geoweb_stage1_mirror_on.png`, `geoweb_stage1_mirror_old.png`). R2's test objects are 90-degree squares (reflection-symmetric), so these images prove mirrored container alignment/reflection, not the sign of a rotated non-square sprite; the `crot - rot` rule is derived from the transform math.
+- Audit follow-up on `090df12` / layer `v9`:
+  - Right ground shadow on Stereo Madness: overlay quad centre `x=1048.35` now matches old Phaser bounds centre `x=1049.4` (was about 178 px off-screen). Pixel at `(1270,600)`: old Phaser `(0,11,114)`, new layer `(1,12,112)`; before the fix the auditor measured `(0,14,149)`.
+  - Forced ceiling tile at `x=600,y=200` (originY 1, flipY true), ceiling floor line, and left/right ceiling shadows: overlay quad centres `cy=568`, `cy=441.5`, `cy=568`, `cy=568` match Phaser; pixels at `(728,72)`, `(640,198)`, `(909,72)`, `(988,72)` are identical between layer-on and old Phaser screenshots (`geoweb_stage1_ceiling_on.png`, `geoweb_stage1_ceiling_old.png`).
+  - Rechecked layer active on v9: Stereo Madness, Auto Level 1, Apple Pro Max (6% Apple logo, 3,901 normal sprites, 4,903 hidden), 667 pit (38%, black silhouette), rotate_2015 (`rot=0.2618`, 96 sprites), with refreshed screenshots for those levels.
 - Death/retry: Stereo Madness died and auto-retried; one overlay canvas remained, layer active, 15 hidden sprites; `geoweb_stage1_after_death.png` shows attempt 2 rendered correctly.
 - 480p low-FPS drop:
   - Forced `_applyRenderQuality(true)`: before the fix `geoweb_stage1_480_before.png` was cropped/zoomed (overlay drawn at 854x480 with world 1138x640); after the fix `geoweb_stage1_480_after.png` shows the full view with ground/background/player aligned. Compare panel `geoweb_stage1_compare_480.png`.
@@ -423,7 +428,7 @@ Screenshots in this section:
 - `geoweb_stage1_compare_stereo.png`, `geoweb_stage1_compare_480.png` - comparison panels.
 - `geoweb_stage1_menu.png`, `geoweb_stage1_import_dialog.png` - menu/import.
 - `geoweb_stage1_auto_running.png`, `geoweb_stage1_auto_paused.png`, `geoweb_stage1_apple_running.png`, `geoweb_stage1_apple_paused.png`, `geoweb_stage1_apple_dense.png`, `geoweb_stage1_667_paused.png`, `geoweb_stage1_r2_paused.png`, `geoweb_stage1_practice.png`, `geoweb_stage1_editor3.png`.
-- `geoweb_stage1_cam_zoom.png`, `geoweb_stage1_cam_rotate.png`, `geoweb_stage1_teleport.png`, `geoweb_stage1_mirror_on.png`, `geoweb_stage1_mirror_old.png`, `geoweb_stage1_after_death.png`.
+- `geoweb_stage1_cam_zoom.png`, `geoweb_stage1_cam_rotate.png`, `geoweb_stage1_teleport.png`, `geoweb_stage1_mirror_on.png`, `geoweb_stage1_mirror_old.png`, `geoweb_stage1_after_death.png`, `geoweb_stage1_ceiling_on.png`, `geoweb_stage1_ceiling_old.png`.
 - `geoweb_stage1_480_before.png`, `geoweb_stage1_480_after.png`, `geoweb_stage1_480_auto_trigger.png`.
 
 What is done vs what is left:
@@ -431,6 +436,6 @@ What is done vs what is left:
 - Still Phaser above the overlay: player sprites, particles, top-container sprites (checkpoints, end-portal visuals, trigger markers, sliders) and all UI/menus/editor.
 - Not ported yet: geometryweb's own level loader/object-data pipeline (`levelScene.ts`, `gd/level.ts`, `gd/objects.ts`), its own frame loop/physics sim, its post-processing/camera/portal systems, and its player/particle renderers. Glow/outline/colour sprites still come from TTG's existing level builder and are only rasterised by the new batch renderer.
 - The layer hides Phaser sprites by replacing `renderWebGL`/`renderCanvas`; sprite types other than `Image`/`Sprite`/`TileSprite` and sprites outside the level containers stay on Phaser. Section-mode containers are supported; flat mode is the default for gameplay.
-- Verification limits: geometryweb.me comparison was done for Stereo Madness at the start of the level; Auto Level 1, Apple Pro Max and the test levels do not exist on geometryweb.me as live levels, so they were compared against TTG's old Phaser frames and the real GD data/reference frames already recorded in sections 8-12. The preview browser is software-rendered in this VM, so FPS numbers are VM numbers, not phone numbers. The automatic 480p trigger was tested with CDP CPU throttling, not on a real low-end device.
+- Verification limits: geometryweb.me comparison was done for Stereo Madness at the start of the level; Auto Level 1, Apple Pro Max and the test levels do not exist on geometryweb.me as live levels, so they were compared against TTG's old Phaser frames and the real GD data/reference frames already recorded in sections 8-12. No new real-device GD frame was captured for this stage. The preview browser is software-rendered in this VM, so FPS numbers are VM numbers, not phone numbers. The automatic 480p trigger was tested by CDP CPU throttling (rate 25), not on a real low-end device. Apple, 667 and the camera/portal trigger tests were first run on layer v5-v7 and rechecked on v9 for layer state/visuals after the flip fix; the zoom/teleport/mirror/practice/editor/retry FPS and pixel details above come from those earlier layer builds except where marked v9. The WebGL context-loss listener was code-checked only; no forced context-loss test was run.
 - For TTG next: if stage 2 is wanted, the next pieces are geometryweb's player/particle renderers and its level/object-data path (or a shared sprite-batch cache for static sections). Stage 1 is safe to revert per commit; each commit above is independent except the layer fixes that build on `e00e31e`.
 
