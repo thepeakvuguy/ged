@@ -447,8 +447,9 @@ Commits pushed to `fixes` (each deployed and checked on live `https://geo.wiki.g
 - `7e6db69` Add Song (1934) and SFX (3602) trigger playback.
 - `a7775c9` Apply level setting Spawn Group (kA36) only when one object has the group.
 - `f274657` Fix touch-triggered Alpha (1007) and add easing and fade replacement.
+- `8570778` Fix Song trigger lifecycle, fade-out, and low song ID lookup (audit pass).
 
-Live versions after the three commits (read from `index.html`): `imported-levels.js?v=12`, `level.js?v=93`, `audio.js?v=9`, `level-editor.js?v=12`, `game-scene.js?v=72`. Before this job: `imported-levels.js?v=11`, `level.js?v=91`, `audio.js?v=8`, `level-editor.js?v=11`, `game-scene.js?v=70`.
+Live versions after the four commits (read from `index.html`): `imported-levels.js?v=12`, `level.js?v=93`, `audio.js?v=10`, `level-editor.js?v=12`, `game-scene.js?v=73`. Before this job: `imported-levels.js?v=11`, `level.js?v=91`, `audio.js?v=8`, `level-editor.js?v=11`, `game-scene.js?v=70`.
 
 ### Docs and IDs used (no guessed IDs)
 
@@ -474,7 +475,13 @@ After (`7e6db69`, live versions above): importing `/tmp/gmdtests/song_sfx_test.g
 - SFX trigger: `window.__lastSfx = {sfxId:1000, url:"https://geometrydashfiles.b-cdn.net/sfx/s1000.ogg", status:"ended", playing:false, plays:1, duration:4.547}`. SFX 1000 is "Rope Crackle and Lock" in `sfxlibrary.dat` (117542 bytes).
 - Screenshot: `song_after_running.png` (level end effect frame, 100%; audio state is the numeric proof above).
 
-Behaviour: Song 1934 resolves the song through the existing cache/imported-song music code (official levels -> `assets/sound/music/<file>.mp3`, GD library IDs >= 10000000 -> GD music CDN `music/<id>.ogg`, imported custom song records -> cached playback URL, else Newgrounds/custom song lookup); it handles channel replacement, volume, speed, start/end ms, fades, loop, don't reset. SFX 3602 uses `sfx/s{id}.ogg` with pitch `2^(pitch/12)`, speed, volume, reverb/FFT/loop/start/end/fades, and stops/cleans up on reset.
+Behaviour: Song 1934 resolves the song through the existing cache/imported-song music code (GD library IDs >= 10000000 -> GD music CDN `music/<id>.ogg`, imported custom song records -> cached playback URL, all other IDs including low Newgrounds IDs 1-23 -> Newgrounds/custom song resolver via `ImportedLevels.resolveCustomSong`); it handles channel replacement, volume, speed, start/end ms, fade in/out, loop, and don't reset. SFX 3602 uses `sfx/s{id}.ogg` with pitch `2^(pitch/12)`, speed, volume, loop, start/end ms, and fade in/out, and stops/cleans up on reset. Reverb (407), FFT (412), unique ID (416), SFX group (455) and preload (433) are documented fields but are NOT implemented; Song prepare/load-prepare keys 399/400 are also not implemented.
+
+Audit pass (`8570778`, live `audio.js?v=10` / `game-scene.js?v=73`) live probes on `geo.wiki.gd`:
+- `_resolveTriggeredSongUrl(1)` -> `https://audio.ngfiles.com/0/1_newgrounds_consin.mp3?...`; `(23)` -> `.../23_newgrounds_spooky.mp3?...`; `(10010668)` -> `https://geometrydashfiles.b-cdn.net/music/10010668.ogg`; `(0)` -> `""`. The wrong `allLevels` built-in music branch was removed.
+- dontReset lifecycle: `triggerSong({songId:10010668, channel:1, dontReset:true})` played; `stopMusic(false)` (death path) kept it playing; `reset(true)` (restart path) kept it playing; `stopMusic()` (leave/menu default) gave `{playing:false, status:"stopped", isplaying:false, music:null, channels:0}`; `reset()` also stopped it. Previously `dontReset` songs kept playing in the menu and other levels.
+- fadeOut: SFX `{sfxId:1000, volume:0.8, fadeOut:600}` had `fadeOut:600` in `__lastSfx`, timer active, and volume fell from 0.8 to 0.346 near the end; reset cleared active SFX to 0. Song `{songId:10010668, volume:0.8, fadeOut:600}` had target 0.64 and volume fell to 0.386 near the last 0.3 s with timer active (`fadeOut:600` in `__lastSongTrigger`).
+- `node --check` passed on `audio.js` and `game-scene.js`.
 
 Level `141161785` ("Stale 77hanz ver", `lvl_141161785.gmd`): `files/` is empty and the repo has no such file. Download attempts failed earlier (boomlings `downloadGJLevel22.php` returned 17 bytes `error code: 1005`; gdbrowser blocked by Cloudflare; browser fetch failed). This level is **not checked**; the small constructed `Song SFX Test` level was used instead.
 
@@ -485,14 +492,14 @@ Implementation: `_getSpawnGroupPosition()` in `level-editor.js` reads `window.se
 Before (old live `game-scene.js?v=70` / `level-editor.js?v=11` served from `bc39dc0` on the live page, same `spawn_one.gmd` imported): `settingsMap.kA36 = "7"`, `window.__spawnGroupDebug = null`, no `_applySpawnGroupStart` method, and restart gave `px:0, y:30, cam:-419` (`spawn_before_old_restart.png`).
 
 After (`a7775c9`, live `game-scene.js?v=72` / `level-editor.js?v=12`):
-- One object with group 7 (`spawn_one.gmd`, object ID 113 at x=120, y=45): `__spawnGroupDebug = {group:7, valid:true, count:1, x:240, y:90, objectId:113}`; during start the player spawned in the air near x=240 and landed (`spawn_one_after_start.png`); `_restartLevel()` respawn gave `px:240, y:90, attempts:2, cam:-179` (`spawn_one_after_respawn.png`); level card `spawn_one_card.png`.
+- One object with group 7 (`spawn_one.gmd`, object ID 113 at x=120, y=45): `__spawnGroupDebug = {group:7, valid:true, count:1, x:240, y:90, objectId:113}`; during start the player spawned in the air near x=240 and landed (`spawn_one_after_start.png`); `_restartLevel()` respawn gave `px:240, y:90, attempts:2, cam:-179`. The numeric state above is the proof; `spawn_one_after_start.png` and `spawn_one_after_respawn.png` are later/completion frames and `spawn_one_card.png` is the level card.
 - Two objects share group 7 (`spawn_two.gmd`): `__spawnGroupDebug = {group:7, valid:false, count:2, x:null, y:null, objectId:113}`; normal start `px:966, y:157` then after `_restartLevel()` `px:0, y:30, cam:-419`, attempts 2 (`spawn_two_after_import.png`, `spawn_two_after_restart.png`). The wrong/duplicate group was not used.
 
 ### Fix 3: Alpha (1007), Rotate (1346) and Move (901) - group targets and single-object targets
 
 Existing code already parsed and ran the main paths of 1007/1346/901 (group transform batch, `_groupOpacity`, `_groupOffsets`, `_groupRotations`, combo sprite/collider transforms). Live testing found one real gap: Alpha 1007 did not parse key 11 (`Touch Triggered`) or keys 30/85 (`Easing`/`Easing Rate`), so a touch-triggered Alpha fired as a normal pass-by trigger; a new Alpha on the same group also did not replace the running fade.
 
-Before (`f274657` parent live `level.js?v=92`) with `touch_alpha.gmd` (touch Alpha at x=30, y=150 / world y=300 targeting group 9; normal Alpha at x=120 targeting group 10; player at ground y=30): parsed Alpha had no `touch` field, and after passing x=60 the state was `_groupOpacity = {9:0.2, 10:0.2}`, group 9 sprite alpha `0.2` - the unreachable touch trigger fired (`alpha_touch_before_fix.png`).
+Before (`f274657` parent live `level.js?v=92`) with `touch_alpha.gmd` (touch Alpha at x=30, y=150 / world y=300 targeting group 9; normal Alpha at x=120 targeting group 10; player at ground y=30): parsed Alpha had no `touch` field, and after passing x=60 the state was `_groupOpacity = {9:0.2, 10:0.2}`, group 9 sprite alpha `0.2` - the unreachable touch trigger fired. Both `alpha_touch_before_fix.png` and `alpha_touch_after_fix.png` are end-of-level effect frames, so the opacity/sprite values here are the proof.
 
 After (`f274657`, live `level.js?v=93`): parsed Alpha `{x:60, y:300, g:9, op:0.2, touch:true, spawn:false, ease:0, rate:2}`; after passing, `_groupOpacity = {10:0.2}` only, group 9 sprite alpha `1`, group 10 sprite alpha `0.2` - touch trigger waits for touch, normal Alpha still fades (`alpha_touch_after_fix.png`). Code now parses `touchTriggered`, `easingType` (30), `easingRate` (85), uses `Easing.sample` in `stepAlphaTriggers`, and filters old same-group alpha tweens in `_startAlphaTriggerTween`.
 
@@ -500,6 +507,6 @@ After (`arm_blocks.gmd`, `level.js?v=93`; 3-block groups and 1-block groups, all
 
 ### Regression checks and limits
 
-- Checked on live: main menu -> level select -> coming soon import page, GMD import dialogs, imported level cards, playing imported levels, Song/SFX audio state, Spawn Group start and restart, Alpha/Rotate/Move transforms, existing rotate test still works through same code, and live `index.html` serves the new script versions. No new JS syntax errors (`node --check` on changed files).
+- Checked on live: main menu -> level select -> coming soon import page, GMD import dialogs, imported level cards, playing imported levels, Song/SFX audio state and post-audit lifecycle/fadeOut probes, Spawn Group start and restart, Alpha/Rotate/Move transforms, the Rotate 1346 path inside the Alpha/Rotate/Move test (the earlier R2 rotate test suite was not re-run this turn), and live `index.html` serves the new script versions. No new JS syntax errors (`node --check` on changed files).
 - Did not re-run the full editor, practice-mode or music-library flows this turn; those files were not changed except `level-editor.js` spawn helper, and the earlier sections 1-13 remain the proof for those flows. The preview browser is software-rendered in this VM, so live screenshots are low-FPS captures of a short test level.
 - Still not checked: real level `141161785` (file missing and downloads blocked), real-device audio output (SFX status is read from `window.__lastSfx`), and Game Center/other official levels beyond the small test levels. Geometry Web does not implement Song/SFX, so those two are checked only against the boomlings.dev docs and live TTG audio state.
