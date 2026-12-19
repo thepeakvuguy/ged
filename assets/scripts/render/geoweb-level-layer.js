@@ -208,8 +208,8 @@
       const cos = Math.cos(bgRot), sin = Math.sin(bgRot);
       const flipX = !!bg.flipX;
       const fullFrame = { x: (df && df.cutX) || 0, y: (df && df.cutY) || 0, w: fw, h: fh, rotated: false };
-      for (let ty = startY; ty < bh + tileH; ty += tileH) {
-        for (let tx = startX; tx < bw + tileW; tx += tileW) {
+      for (let ty = startY; ty < bh; ty += tileH) {
+        for (let tx = startX; tx < bw; tx += tileW) {
           const lx = (tx + tileW / 2) * bgSX;
           const ly = (ty + tileH / 2) * bgSY;
           const px = (bg.x || 0) + lx * cos - ly * sin;
@@ -281,29 +281,35 @@
       this.active = true;
       this.canvas.style.display = "block";
       this._syncRect();
-      const W = gameCanvas.width, H = gameCanvas.height;
-      if (W <= 0 || H <= 0) return;
-      if (W !== this.lastW || H !== this.lastH) {
-        this.renderer.resize(W, H);
-        this.lastW = W; this.lastH = H;
+      const canvasW = gameCanvas.width, canvasH = gameCanvas.height;
+      if (canvasW <= 0 || canvasH <= 0) return;
+      // In 480p mode Phaser shrinks the canvas but keeps the 1138x640 game
+      // projection. Draw the overlay at the smaller target and scale the
+      // geometryworld camera by the same factor so nothing is cropped.
+      const baseW = scene._autoQualityBaseW || canvasW;
+      const baseH = scene._autoQualityBaseH || canvasH;
+      if (canvasW !== this.lastW || canvasH !== this.lastH) {
+        this.renderer.resize(canvasW, canvasH);
+        this.lastW = canvasW; this.lastH = canvasH;
       }
+      const scale = Math.min(canvasW / baseW, canvasH / baseH) || 1;
       const r = this.renderer;
-      r.camera = { x: W / 2, y: H / 2, scale: 1 };
+      r.camera = { x: baseW / 2, y: baseH / 2, scale };
       r.begin();
 
       // Background and level art are drawn in screen pixels, y-up.
-      this._drawBackground(H);
+      this._drawBackground(baseH);
 
       const sprites = this._collectLevelSprites(L);
       for (const item of sprites) {
         const s = item.sprite;
         if (!this._isDrawable(s)) continue;
         this._hide(s);
-        this._drawSprite(s, item.container, H);
+        this._drawSprite(s, item.container, baseH);
       }
 
       // Ground sits above level art in TTG Dash's depth order.
-      this._drawGround(L, H);
+      this._drawGround(L, baseH);
 
       r.flush();
     }
