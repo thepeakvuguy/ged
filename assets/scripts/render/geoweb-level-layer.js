@@ -156,19 +156,26 @@
       const originY = sprite.originY !== undefined ? sprite.originY : 0.5;
       const displayOriginX = sprite.displayOriginX !== undefined ? sprite.displayOriginX : originX * realW;
       const displayOriginY = sprite.displayOriginY !== undefined ? sprite.displayOriginY : originY * realH;
-      let sx = sprite.scaleX !== undefined ? sprite.scaleX : 1;
-      let sy = sprite.scaleY !== undefined ? sprite.scaleY : 1;
-      let flipX = !!sprite.flipX;
-      let flipY = !!sprite.flipY;
-      if (sx < 0) { sx = -sx; flipX = !flipX; }
-      if (sy < 0) { sy = -sy; flipY = !flipY; }
-      // Phaser flips a sprite by mirroring its UVs in place; the frame keeps
-      // the same display-origin position for every origin (0, 0.5 or 1).
-      const tx = -displayOriginX + frame.trimX;
-      const ty = -displayOriginY + frame.trimY;
-      const localCX = tx + cutW / 2;
-      const localCY = ty + cutH / 2;
-      const lx = localCX * sx, ly = localCY * sy;
+      // Match Phaser's WebGL batchSprite exactly. Flip flags offset the
+      // trimmed rect and negate scale; negative scaleX/scaleY mirrors around
+      // the display origin without that trim offset. Both cases must keep the
+      // signed local centre, then mirror only the UVs in the quad.
+      const rawSX = sprite.scaleX !== undefined ? sprite.scaleX : 1;
+      const rawSY = sprite.scaleY !== undefined ? sprite.scaleY : 1;
+      const spriteFlipX = !!sprite.flipX;
+      const spriteFlipY = !!sprite.flipY;
+      let baseLX = -displayOriginX + frame.trimX;
+      let baseLY = -displayOriginY + frame.trimY;
+      if (spriteFlipX) baseLX += -realW + 2 * displayOriginX;
+      if (spriteFlipY) baseLY += -realH + 2 * displayOriginY;
+      const signedSX = rawSX * (spriteFlipX ? -1 : 1);
+      const signedSY = rawSY * (spriteFlipY ? -1 : 1);
+      const lx = signedSX * (baseLX + cutW / 2);
+      const ly = signedSY * (baseLY + cutH / 2);
+      let sx = Math.abs(rawSX);
+      let sy = Math.abs(rawSY);
+      let flipX = signedSX < 0;
+      let flipY = signedSY < 0;
       const rot = sprite.rotation || 0;
       const cos = Math.cos(rot), sin = Math.sin(rot);
       let px = sprite.x + lx * cos - ly * sin;
@@ -196,8 +203,13 @@
       const r = ((tint >> 16) & 255) / 255;
       const g = ((tint >> 8) & 255) / 255;
       const b = (tint & 255) / 255;
-      const a = sprite.alpha !== undefined ? sprite.alpha : 1;
-      const blend = (sprite.blendMode === BLEND_ADD || sprite._eeChannelAdditive) ? "additive" : "normal";
+      let a = sprite.alpha !== undefined ? sprite.alpha : 1;
+      for (let pc = sprite.parentContainer; pc; pc = pc.parentContainer) {
+        if (pc.alpha !== undefined) a *= pc.alpha;
+      }
+      // Phaser decides the blend mode, including TTG's custom modes
+      // 28 (window.S: SRC_ALPHA, ONE) and 29 (window.E: DST_COLOR, ONE_MINUS_SRC_ALPHA).
+      const blend = sprite.blendMode !== undefined ? sprite.blendMode : 0;
       this.renderer.draw(tex.tex, tex.w, tex.h, frame, px, H - py, w, h, -worldRot, r, g, b, a, blend, flipX, flipY);
     }
 
@@ -241,7 +253,7 @@
           const ly = (ty + tileH / 2) * bgSY;
           const px = (bg.x || 0) + lx * cos - ly * sin;
           const py = (bg.y || 0) + lx * sin + ly * cos;
-          this.renderer.draw(tex.tex, tex.w, tex.h, fullFrame, px, H - py, tileW * Math.abs(bgSX), tileH * Math.abs(bgSY), -bgRot, r, g, b, a, "normal", flipX, false);
+          this.renderer.draw(tex.tex, tex.w, tex.h, fullFrame, px, H - py, tileW * Math.abs(bgSX), tileH * Math.abs(bgSY), -bgRot, r, g, b, a, 0, flipX, false);
         }
       }
     }

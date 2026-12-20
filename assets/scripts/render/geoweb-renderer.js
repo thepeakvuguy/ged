@@ -1,6 +1,7 @@
 // WebGL2 batched quad renderer adapted from skornuta/geometry-web-dash-demo
-// (web-port/src/engine/renderer.ts + atlas.ts). One draw call per texture run,
-// premultiplied output with normal/additive blending carried per vertex.
+// (web-port/src/engine/renderer.ts + atlas.ts). One draw call per texture and
+// blend mode run. Textures stay premultiplied, and blend functions match
+// TTGEngine/Phaser, including the custom additive (S) and multiply (E) modes.
 (function () {
   "use strict";
 
@@ -31,17 +32,19 @@ in vec4 vColor;
 uniform sampler2D uTex;
 out vec4 outColor;
 void main() {
-  float add = step(1.5, vColor.a);
   vec4 t = texture(uTex, vUV);
-  float alpha = vColor.a - 2.0 * add;
-  float a = t.a * alpha;
   // Textures are uploaded premultiplied, so t.rgb already holds t.rgb * t.a.
-  // Bilinear filtering then stays correct at frame edges over any background.
-  outColor = vec4(t.rgb * vColor.rgb * alpha, a * (1.0 - add));
+  // Phaser's shader outputs the same premultiplied value before blending.
+  outColor = vec4(t.rgb * vColor.rgb * vColor.a, t.a * vColor.a);
 }`;
 
   const FLOATS_PER_VERTEX = 8;
   const MAX_QUADS = 16384;
+
+  // Window.S (custom additive) and window.E (custom multiply) are added to the
+  // renderer after Phaser's 28 built-in modes.
+  const CUSTOM_ADD = 28;
+  const CUSTOM_MULTIPLY = 29;
 
   function makeProgram(ctx, vsSrc, fsSrc) {
     const compile = (type, src) => {
@@ -61,6 +64,13 @@ void main() {
       throw new Error("link: " + ctx.getProgramInfoLog(prog));
     }
     return prog;
+  }
+
+  function normalizeBlend(blend) {
+    if (blend === undefined || blend === null || blend === "normal") return 0;
+    if (blend === "additive") return 1;
+    const n = Number(blend);
+    return Number.isFinite(n) ? n : 0;
   }
 
   class GeoWebRenderer {
@@ -111,6 +121,7 @@ void main() {
       this.batchStart = 0;
       this.batches = [];
       this.curTex = null;
+      this.curBlend = 0;
       this.currentCamera = { x: 0, y: 0, scale: 1 };
       this._corners = [[0, 0], [0, 0], [0, 0], [0, 0]];
       this._uvs = [[0, 0], [0, 0], [0, 0], [0, 0]];
@@ -133,24 +144,33 @@ void main() {
     begin() {
       const ctx = this.ctx;
       ctx.bindFramebuffer(ctx.FRAMEBUFFER, null);
-      ctx.clearColor(0, 0, 0, 0);
+      // The layer replaces Phaser's canvas output, which clears to opaque black
+      // before drawing. Keep destination alpha at 1 so Phaser ADD
+      // (ONE, DST_ALPHA) matches the old renderer over transparent background art.
+      ctx.clearColor(0, 0, 0, 1);
       ctx.clear(ctx.COLOR_BUFFER_BIT);
       ctx.useProgram(this.prog);
       ctx.bindVertexArray(this.vao);
       ctx.uniform2f(this.uResolution, this.canvas.width, this.canvas.height);
       this.quadCount = 0;
       this.curTex = null;
+      this.curBlend = 0;
       this.batchStart = 0;
       this.batches.length = 0;
     }
 
-    draw(tex, texW, texH, frame, cx, cy, w, h, rot, r, g, b, a, blend, flipX, flipY) {
-      if (this.quadCount >= MAX_QUADS) this.flush();
-      if (tex !== this.curTex) {
+    _setCurrent(tex, blend) {
+      const mode = normalizeBlend(blend);
+      if (tex !== this.curTex || mode !== this.curBlend) {
         this.closeBatch();
         this.curTex = tex;
+        this.curBlend = mode;
       }
-      const ab = blend === "additive" ? 2 : 0;
+    }
+
+    draw(tex, texW, texH, frame, cx, cy, w, h, rot, r, g, b, a, blend, flipX, flipY) {
+      if (this.quadCount >= MAX_QUADS) this.flush();
+      this._setCurrent(tex, blend);
       const d = this.data;
       let o = this.quadCount * 4 * FLOATS_PER_VERTEX;
       const cos = Math.cos(rot), sin = Math.sin(rot);
@@ -191,7 +211,7 @@ void main() {
         d[o + 1] = cy + lx * sin + ly * cos;
         d[o + 2] = uvs[k][0];
         d[o + 3] = uvs[k][1];
-        d[o + 4] = r; d[o + 5] = g; d[o + 6] = b; d[o + 7] = a + ab;
+        d[o + 4] = r; d[o + 5] = g; d[o + 6] = b; d[o + 7] = a;
         o += FLOATS_PER_VERTEX;
       }
       this.quadCount++;
@@ -199,16 +219,12 @@ void main() {
 
     drawQuadRaw(tex, blend, x0, y0, u0, v0, a0, x1, y1, u1, v1, a1, x2, y2, u2, v2, a2, x3, y3, u3, v3, a3, r, g, b) {
       if (this.quadCount >= MAX_QUADS) this.flush();
-      if (tex !== this.curTex) {
-        this.closeBatch();
-        this.curTex = tex;
-      }
-      const ab = blend === "additive" ? 2 : 0;
+      this._setCurrent(tex, blend);
       const d = this.data;
       let o = this.quadCount * 4 * FLOATS_PER_VERTEX;
       const put = (x, y, u, v, a) => {
         d[o] = x; d[o + 1] = y; d[o + 2] = u; d[o + 3] = v;
-        d[o + 4] = r; d[o + 5] = g; d[o + 6] = b; d[o + 7] = a + ab;
+        d[o + 4] = r; d[o + 5] = g; d[o + 6] = b; d[o + 7] = a;
         o += FLOATS_PER_VERTEX;
       };
       put(x0, y0, u0, v0, a0);
@@ -220,16 +236,12 @@ void main() {
 
     drawColorQuad(tex, u, v, blend, corners) {
       if (this.quadCount >= MAX_QUADS) this.flush();
-      if (tex !== this.curTex) {
-        this.closeBatch();
-        this.curTex = tex;
-      }
-      const ab = blend === "additive" ? 2 : 0;
+      this._setCurrent(tex, blend);
       const d = this.data;
       let o = this.quadCount * 4 * FLOATS_PER_VERTEX;
       for (const c of corners) {
         d[o] = c.x; d[o + 1] = c.y; d[o + 2] = u; d[o + 3] = v;
-        d[o + 4] = c.r; d[o + 5] = c.g; d[o + 6] = c.b; d[o + 7] = c.a + ab;
+        d[o + 4] = c.r; d[o + 5] = c.g; d[o + 6] = c.b; d[o + 7] = c.a;
         o += FLOATS_PER_VERTEX;
       }
       this.quadCount++;
@@ -238,9 +250,36 @@ void main() {
     closeBatch() {
       const n = this.quadCount - this.batchStart;
       if (n > 0 && this.curTex) {
-        this.batches.push({ tex: this.curTex, camera: this.currentCamera, start: this.batchStart, count: n });
+        this.batches.push({ tex: this.curTex, blend: this.curBlend, camera: this.currentCamera, start: this.batchStart, count: n });
       }
       this.batchStart = this.quadCount;
+    }
+
+    _applyBlend(mode) {
+      const ctx = this.ctx, gl = ctx;
+      ctx.blendEquation(gl.FUNC_ADD);
+      switch (mode) {
+        case 1: // Phaser ADD: ONE, DST_ALPHA
+          ctx.blendFunc(gl.ONE, gl.DST_ALPHA);
+          break;
+        case 2: // Phaser MULTIPLY
+        case CUSTOM_MULTIPLY: // window.E: DST_COLOR, ONE_MINUS_SRC_ALPHA
+          ctx.blendFunc(gl.DST_COLOR, gl.ONE_MINUS_SRC_ALPHA);
+          break;
+        case 3: // Phaser SCREEN
+          ctx.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR);
+          break;
+        case 17: // Phaser ERASE
+          ctx.blendEquation(gl.FUNC_REVERSE_SUBTRACT);
+          ctx.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA);
+          break;
+        case CUSTOM_ADD: // window.S: SRC_ALPHA, ONE
+          ctx.blendFunc(gl.SRC_ALPHA, gl.ONE);
+          break;
+        default: // NORMAL: ONE, ONE_MINUS_SRC_ALPHA (premultiplied)
+          ctx.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+          break;
+      }
     }
 
     flush() {
@@ -253,9 +292,12 @@ void main() {
       ctx.bindBuffer(ctx.ARRAY_BUFFER, this.vbo);
       ctx.bufferData(ctx.ARRAY_BUFFER, this.data.subarray(0, this.quadCount * 4 * FLOATS_PER_VERTEX), ctx.DYNAMIC_DRAW);
       ctx.enable(ctx.BLEND);
-      ctx.blendFunc(ctx.ONE, ctx.ONE_MINUS_SRC_ALPHA);
-      let cam = null, tex = null;
+      let cam = null, tex = null, blend = -1;
       for (const b of this.batches) {
+        if (b.blend !== blend) {
+          blend = b.blend;
+          this._applyBlend(blend);
+        }
         if (b.camera !== cam) {
           cam = b.camera;
           ctx.uniform4f(this.uCamera, cam.x, cam.y, cam.scale, cam.flipScale ?? (cam.mirrorX ? -1 : 1));
