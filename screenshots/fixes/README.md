@@ -574,3 +574,60 @@ Live proof:
 Screenshots in this section:
 - `regression1_before_switch_sheet.png`, `regression1_after_switch_sheet.png`, `regression1_after_custom_card.png`, `regression1_after_custom_play.png`, `regression1_after_builtin_arrow.png`, `regression1_after_builtin_play.png`.
 - `regression2_before_v1_white_seams.png`, `regression2_after_v2_white_clean.png`, `regression2_before_v1_alpha.png`, `regression2_after_v2_alpha.png`.
+
+## 16. Outline objects, 2.2 triggers, break particles, level select and optimisation
+
+Commits pushed to `fixes`:
+- `b3eb38f` Fix outline object child transforms and hide invisible outlines in play
+- `a7253ca` Add 2.2 area, teleport, options, camera edge, lens and counter label triggers
+- `7899912` Centre block break particles on the drawn block sprite
+- `424439f` Keep the level-select slide smooth
+- `42b4a09` Add frame skip and draw player layers in the WebGL batch
+
+Live versions checked on `https://geo.wiki.gd` after the last push: `allObjects.js?v=18`, `imported-levels.js?v=14`, `level.js?v=98`, `ui-scene.js?v=22`, `geoweb-renderer.js?v=3`, `geoweb-level-layer.js?v=11`, `game-scene.js?v=76`.
+
+### 16.1 Line collision objects in Stale 77hanz ver (141161785)
+
+Cause: outline children in `allObjects.js` lacked full child `rot`/`scaleX`/`scaleY`, and `level.js` rejected negative child scale. Hidden `invisibleOutline_*` helper objects were also being spawned into gameplay. Fix: complete child transforms and frames, allow mirrored child scale, and keep `invisibleOutline_*` objects and special blocks editor-only.
+
+Live proof (`b3eb38f`, route-served live test with the local files): re-imported `lvl_141161785.gmd` gives a 71654-byte record with `skipped: []`. At `x = 2760` outline objects draw with full frames; `_invisibleBlockEntries.length === 0`; six `invisibleOutline` sprites exist in the editor data but are hidden in play. Screenshot `outline_stale_x2760_after.png`. Limit: checked this level's outline objects and frame renders, not every object id in the game table against boomlings.dev.
+
+### 16.2 Area triggers and skipped 2.2 triggers
+
+Added to import support: 1615, 1915, 2062, 2067, 2899, 2913, 3006–3015, 3017–3024, 3641. Implemented area fade/move/rotate/scale/tint (edit, enter and stop variants), teleport, camera edge bounds, options, persistent items, no-enter-effect, lens overlay and Counter Label 1615. Also fixed `parseLevel` stripping a trailing NUL so built-in level files such as `22.txt` (`A==\x00`) load.
+
+Live proof (`a7253ca`, route-served live test): re-imported 141161785 changed from 9 skipped triggers to `skipped: []`. At start the loaded level has 4 area triggers (3 active), 1 teleport, 1 camera edge, 1 options, 1 persistent item, 1 lens, 2 no-enter and 1 counter label showing `1`. Step test: area 3006 (group 8, inwards, moveDist 21) moved 34 of 294 sprites with a visible offset up to 33.9 px; area 3009 (group 4) changed alphas (about 0.11–0.84). Teleport fired at world x 5160 and moved the player to the group 10 target at 5160. Built-in levels 21 and 22 load with the new triggers; level 22 loads area 7, edit 1, camera-edge 4, options 10, lens 9, no-enter 4, pickups 3 and counters 2; level 21 loads a counter label showing `0`. Screenshots `triggers_stale_start_after.png`, `triggers_builtin_level21_after.png`. Limits: lens is an approximate ring/sheen, not real refraction; not every trigger variant was stepped in every direction.
+
+### 16.3 Block break particles
+
+Cause: `_breakblock` spawned debris at the raw collider point and added 5 px below the block centre; blocks with a visual offset were further off. Fix (`7899912`): debris now uses the rendered sprite's world position plus its visual offset, with the collider as fallback.
+
+Proof: on a test level with one breakable block (object 143) at world x 640, the emitter before the fix was at `(640, 405)` while the block centre was `(640, 400)`; after the fix the emitter is at `(640, 400)` and matches the block sprite. Screenshot `break_after_aligned.png` shows a red particle burst centred inside the block. Limit: checked the breakable-block path on the test level and built-in breakable blocks, not a long gameplay video.
+
+### 16.4 Level select slide and stutter
+
+Cause: the level-select overlay kept rendering the covered menu scene and running its camera/rainbow/ground updates; `drawOverlay` drew 60 fullscreen strips; `refreshDots` destroyed and recreated up to 28 graphics objects on every page switch; and imported-level preparation/loading (`loadLevel`, measured 57–105 ms) ran during the card slide.
+
+Fix (`424439f`): hide all scene objects beneath the opaque overlay and restore them on close; skip the hidden menu animation while the overlay is open; draw the overlay gradient as one quad; reuse dot graphics; defer imported-level preparation until the slide settles and wait for the slide to finish before rebuilding the prepared level.
+
+Measurements in the headless software renderer (1280x720):
+- Level-select idle frames: about 86–98 ms before, about 48–55 ms after (menu baseline about 44 ms).
+- Built-in page switch after: frames average 54–55 ms, worst 66–94 ms, no spike over 150 ms.
+- Imported page switch after: slide frames average 52–55 ms; preparation starts after the slide settles (marks at about 650–730 ms) and the ready state follows about 110–130 ms later; the single load frame was 108–127 ms instead of blocking the slide (before: 162–202 ms on the switch frame during the slide).
+- Play on the prepared imported level after: `_startImportedLevelFromList` returns in 21 ms, closes the overlay, `_menuActive=false`, `_geowebLayer.active=true`, player moves, loaded id `imp_mxw3nt1u_n0k4sw`.
+Screenshots: `levelselect_after_custom_card.png` (real imported record `imp_mxw3nt1u_n0k4sw`, Stale 77hanz ver), `levelselect_after_custom_play.png`. Limits: numbers are from software rendering in this workspace; real hardware was not measured. Loading the prepared imported level still causes one short hitch after the card settles.
+
+### 16.5 Optimisation work
+
+Done (`42b4a09`):
+- Frame skip: when a frame takes more than 60 ms, `_quantizeDelta` catches up at most 12 physics steps (50 ms) and drops the rest of the delta buffer. Probe: `16.67 ms -> 1 step`, `120 ms -> 3 steps, buffer 0, skip count +1`, then `16.67 ms -> 1 step`. The automatic 480p drop is kept: forced test changed the canvas and WebGL layer from 1138x640 to 854x480 and back to 1138x640.
+- Player icon layers: visible Player 1 and Player 2 icon layer images are hidden from Phaser and drawn in the same WebGL batch after level art and ground. Verified on Stereo Madness and a test level: two visible icon layers are hidden from Phaser and the cube renders in the WebGL layer at the player position; no page errors. Screenshots `optim_builtin_before_phaser_player.png`, `optim_builtin_after_webgl_player.png`, `optim_player_webgl.png`.
+- Static sprite cache: `_drawSprite` reuses the computed quad transform, tint, alpha, blend and flip data when the sprite and container inputs did not change, and skips `cos`/`sin` when rotation is zero.
+
+Left for later:
+- Particles are still drawn by Phaser. Porting all particle emitters (glitter, trails, death burst, pads, coins, portals) to the WebGL renderer was not done.
+- geometryweb's own loader/object-data path and full shared static-section vertex-buffer batching were not ported; only the player layer port and per-sprite quad cache above were added.
+- Because the player now draws on the WebGL canvas below the Phaser canvas, Phaser-drawn effects and top-container objects always render above the player.
+- Not re-tested after the optimisation change: editor, practice mode, dual mode, every trigger, and imported playback in a full run.
+
+Screenshots in this section: `outline_stale_x2760_after.png`, `triggers_stale_start_after.png`, `triggers_builtin_level21_after.png`, `break_after_aligned.png`, `levelselect_after_custom_card.png`, `levelselect_after_custom_play.png`, `optim_builtin_before_phaser_player.png`, `optim_builtin_after_webgl_player.png`, `optim_player_webgl.png`.
