@@ -33,8 +33,11 @@ out vec4 outColor;
 void main() {
   float add = step(1.5, vColor.a);
   vec4 t = texture(uTex, vUV);
-  float a = t.a * (vColor.a - 2.0 * add);
-  outColor = vec4(t.rgb * vColor.rgb * a, a * (1.0 - add));
+  float alpha = vColor.a - 2.0 * add;
+  float a = t.a * alpha;
+  // Textures are uploaded premultiplied, so t.rgb already holds t.rgb * t.a.
+  // Bilinear filtering then stays correct at frame edges over any background.
+  outColor = vec4(t.rgb * vColor.rgb * alpha, a * (1.0 - add));
 }`;
 
   const FLOATS_PER_VERTEX = 8;
@@ -280,7 +283,7 @@ void main() {
   function createTexture(ctx, img) {
     const tex = ctx.createTexture();
     ctx.bindTexture(ctx.TEXTURE_2D, tex);
-    ctx.pixelStorei(ctx.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    ctx.pixelStorei(ctx.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     ctx.texImage2D(ctx.TEXTURE_2D, 0, ctx.RGBA, ctx.RGBA, ctx.UNSIGNED_BYTE, img);
     ctx.texParameteri(ctx.TEXTURE_2D, ctx.TEXTURE_MIN_FILTER, ctx.LINEAR);
     ctx.texParameteri(ctx.TEXTURE_2D, ctx.TEXTURE_MAG_FILTER, ctx.LINEAR);
