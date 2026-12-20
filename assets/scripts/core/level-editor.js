@@ -4217,7 +4217,7 @@ class LevelEditor {
 
   _getSpawnGroupPosition() {
     const group = parseInt(window.settingsMap?.["kA36"] ?? 0, 10) || 0;
-    const debug = { group, valid: false, count: 0, x: null, y: null, objectId: null };
+    const debug = { group, valid: false, count: 0, candidates: 0, x: null, y: null, objectId: null };
     if (!(group > 0)) {
       this._spawnGroupDebug = debug;
       window.__spawnGroupDebug = debug;
@@ -4226,40 +4226,41 @@ class LevelEditor {
     const source = Array.isArray(this._level?._sourceLevelObjects)
       ? this._level._sourceLevelObjects
       : (Array.isArray(window.levelObjects) ? window.levelObjects : []);
-    let match = null;
+    // Spawn Group works for a group of any size. Real GD picks a random
+    // object when several objects share the group.
+    const matches = [];
     let count = 0;
     for (let i = 0; i < source.length; i++) {
       const obj = source[i];
       if (!obj) continue;
-      const ids = String(obj.groups ?? "")
+      const rawGroups = Array.isArray(obj.groups) ? obj.groups.join(".") : (obj.groups ?? "");
+      const ids = String(rawGroups)
         .split(".")
         .map(value => parseInt(value, 10))
         .filter(value => Number.isFinite(value) && value > 0);
       if (!ids.includes(group)) continue;
       count++;
-      if (!match) match = obj;
-      if (count > 1) break;
+      const x = parseFloat(obj.x) * 2;
+      const y = parseFloat(obj.y) * 2;
+      if (Number.isFinite(x) && Number.isFinite(y)) {
+        matches.push({ x, y, id: obj.id ?? null });
+      }
     }
     debug.count = count;
-    debug.objectId = match ? (match.id ?? null) : null;
-    if (count !== 1 || !match) {
+    debug.candidates = matches.length;
+    if (!matches.length) {
       this._spawnGroupDebug = debug;
       window.__spawnGroupDebug = debug;
       return null;
     }
-    const x = parseFloat(match.x) * 2;
-    const y = parseFloat(match.y) * 2;
-    if (!Number.isFinite(x) || !Number.isFinite(y)) {
-      this._spawnGroupDebug = debug;
-      window.__spawnGroupDebug = debug;
-      return null;
-    }
+    const match = matches[Math.floor(Math.random() * matches.length)];
     debug.valid = true;
-    debug.x = x;
-    debug.y = y;
+    debug.x = match.x;
+    debug.y = match.y;
+    debug.objectId = match.id;
     this._spawnGroupDebug = debug;
     window.__spawnGroupDebug = debug;
-    return { x, y, group, objectId: match.id ?? null };
+    return { x: match.x, y: match.y, group, objectId: match.id };
   }
 
   _applySpawnGroupStart(snapCamera = true) {
