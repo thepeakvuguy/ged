@@ -632,3 +632,88 @@ Left for later:
 - Not re-tested after the optimisation change: editor, practice mode, dual mode, every trigger, and imported playback in a full run.
 
 Screenshots in this section: `outline_stale_x2760_after.png`, `triggers_stale_start_after.png`, `triggers_builtin_level21_after.png`, `break_after_aligned.png`, `levelselect_after_custom_card.png`, `levelselect_after_custom_play.png`, `optim_builtin_before_phaser_player.png`, `optim_builtin_after_webgl_player.png`, `optim_player_webgl.png`, `optim_particles_after.png`.
+
+## 17. Apple Pro Max lag and seams, duration -1, Spawn Group, delete-all button
+
+Commits pushed to `fixes`:
+- `7463713` Fix seams in WebGL level renderer
+- `f4c88bb` Fix Apple Pro Max lag and frame skip sync
+- `d4ccf1d` Support duration -1 and scale trigger
+- `effc832` Fix Spawn Group for any group size
+- `2d5c5a2` Remove menu social links and add custom level delete button
+- `20ca15e` Bump script versions and add section 17 proof
+
+Live versions checked on `https://geo.wiki.gd` after the push: `imported-levels.js?v=15`, `triggers.js?v=9`, `level.js?v=99`, `audio.js?v=11`, `level-editor.js?v=13`, `ui-scene.js?v=24`, `geoweb-renderer.js?v=4`, `geoweb-level-layer.js?v=13`, `game-scene.js?v=77`.
+
+### 17.1 Apple Pro Max lag and frame skip sync
+
+Cause: `_drawDynamicLayer` walked every container in the level on each frame. For the real Apple Pro Max level (64,622 objects) this scanned the full sprite tree. Fix: a shallow scan that never enters level art containers, plus level-owned emitter lists and a guard on emitters that left the scene.
+
+Measured on the real Apple Pro Max level in the workspace browser (software rendering, 1138x640, natural run from x 8500 to 17000):
+- Dynamic layer scan: before `1.38 ms` average, `1.8 ms` p95; after `0.13 ms` average, `0.2 ms` p95 (about 10x faster).
+- Full WebGL layer render: before `3.27 ms` average, `5.1 ms` p95; after `2.0 ms` average, `3.4 ms` p95.
+- rAF frame rate in the VM was 45.8 FPS for both builds, with frame p95 33.4 ms for both. The 17 FPS report came from the user's hardware, which was not measured here.
+
+Frame skip cause: a frame longer than 60 ms was capped at 12 physics steps (50 ms) and the rest was dropped, so game time ran slower than audio on slow frames. Fix: a frame up to 60 steps (about 250 ms) simulates the full delta; only a frame longer than 60 steps drops the excess backlog. Probe after the fix:
+- `16.67 ms -> 4 steps, 16.7 ms simulated`; `58.8 ms -> 14 steps, 58.3 ms`; `70 ms -> 17 steps, 70.8 ms`; `120 ms -> 29 steps, 120.8 ms`; `240 ms -> 58 steps, 241.7 ms`; `260 ms -> 60 steps, 250 ms, skip count 1`; `300 ms -> 60 steps, 250 ms, skip count 1`.
+- Ten frames at 58.8 ms (17 FPS) simulate 587.5 ms of game time in 588 ms of real time with skip count 0.
+Limit: the 250 ms drop threshold is a deliberate cap for extreme stalls (under 4 FPS); the VM frame rate was the same before and after, so real-hardware FPS was not verified.
+
+### 17.2 Seams in Level art
+
+Cause: `geoweb-renderer.js` used raw frame UV edges with LINEAR filtering, so atlas neighbours bled into each quad edge. Fix: inset frame UVs by half a texel, the same method as `main.js` `insetFrameUVs`; full-texture frames are not inset.
+
+Proof on the real Apple Pro Max level (natural run, no teleport):
+- 24.50%: before shows seam lines on the red shape; after has clean edges. `apm_245_before_seams.png`, `apm_245_after_clean.png`, `apm_245_after_clean_zoom.png`.
+- 42%: before shows seam lines on the green arrows; after has clean edges. `apm_42_before_seams.png`, `apm_42_after_clean.png`, `apm_42_after_clean_zoom.png`.
+- Blast Processing (built-in `level_17`) at 4.12%: clean blocks, no seam lines. `blast_processing_4pct_after.png`.
+Limit: visual check was on these two levels at these positions, not on every object atlas frame.
+
+### 17.3 Duration -1
+
+Helpers: `triggerIsInfinite` (value `=== -1`), `triggerIsDisabledNegative` (value `< 0` and not `-1`), `triggerProgress` (`-1` gives unbounded elapsed seconds), `triggerSample` (unbounded linear for `-1`), `triggerSampleClamped` (stops at 1 for `-1`).
+
+Probe (synthetic level, local scripts, fresh page):
+- Move `-1`: dx 5 at 0.5 s, 10 at 1 s, 20 at 2 s, still active. Move `-2`: dx 0. Move 0.5 s: dx 10 at end.
+- Rotate `-1`: 45, 90, 180 degrees at 0.5, 1, 2 s, still active.
+- Alpha `-1`: group opacity 0.75, 0.5, 0.5 at 0.5, 1, 2 s, still active. Scale `-1`: scale 1.5, 2, 2; reset restores 1.
+- Camera zoom `-1`: 1.5, 2, 2, active. Lens strength `-1`: 1, 2, 2, active. Shake `-1`: end time is Infinity.
+- Area 3006 move `-1`: dy 10 at 0.5 s, about 19.3 at 1 s, about 37.4 at 2 s. Area 3009 fade `-1`: `_eeAreaOpacity` 0.75, 0.5, 0.5. Area 3007 rotate 1 s: 45, 90 degrees. Area 3008 scale `-1`: 1.5, 2, 2.
+- Colour `TriggerStepper` `-1`: linear, stops at 255, never done. ColorManager opacity `-1`: 0.875, 0.75, 0.5, active.
+- Scale trigger 2067 was added: parse, start, step, touch and reset, with center-group support. `resetScaleTriggers` runs in the four reset paths.
+
+Limit: tested one synthetic case per trigger type, not every trigger variant, and Follow/FollowPlayerY negative handling was reviewed in code only.
+
+### 17.4 Spawn Group (level option kA36)
+
+Cause: `_getSpawnGroupPosition` handled only group sizes 1 and 2. Fix: collect all objects in the group, pick a random candidate and set its x/y; debug data is in `window.__spawnGroupDebug` (`group`, `valid`, `count`, `candidates`, `x`, `y`, `objectId`).
+
+Proof:
+- Group 36 with 3 objects: `{valid:true,count:3,candidates:3}`; picks vary between (200,100), (600,120), (1000,140); `_applySpawnGroupStart` sets player x/y and camera.
+- Imported synthetic level `imp_spawn_int` (3 group-36 blocks, `kA36=36`): start from level select, 4 restarts, practice restart and practice start from level select all give `{valid:true,count:3,candidates:3}` with random picks and no page errors.
+Limit: tested group size 3 and the 1/2-object paths; larger groups use the same random-candidate loop but were not each tested.
+
+### 17.5 Area trigger family
+
+See 17.3 for the `-1` results. Also verified: area fade opacity is clamped to `[0,1]`; alpha, scale, camera and lens bounded values clamp at 1 and stay active. A fresh import of `lvl_141161785.gmd` loads 1603 objects, 0 invisible block entries and 1 counter label. Built-in levels 21 and 22 load their area, edit, camera-edge, options, lens, no-enter, pickups and counter objects (section 16.2).
+
+### 17.6 Menu social links and Coming Soon delete button
+
+Social links: all 12 `_socialIcons` entries have empty frames and URLs and are non-interactive. Probe at the main menu: `visible: 0`, `interactive: 0`.
+
+Fire button: only on the Coming Soon page, top left, at (116,48), 54 px high, frame `Fire_02_looped_006.png`, tint `0xff9a20`. Probe: `coming: true`, `visible: true`, size 33x59; hidden on normal level-select pages. Screenshot `comingsoon_fire_icon.png`.
+
+Dialog and delete (real mouse clicks):
+- Click fire: dialog text is exactly `["Are you sure you want to delete all custom levels?", "No", "Yes"]`. Screenshot `comingsoon_delete_dialog.png`.
+- No closes the dialog only: all 28 levels stay and the page stays on Coming Soon.
+- Yes deletes IndexedDB `levels:0` and `prepared:0`, imported `SongDB` keys (non-import key `786563` stays), imported `bestPercent_*` keys (`bestPercent_level_17` stays), `_levels` becomes 0, 21 built-in levels stay visible and the overlay returns to Coming Soon with the fire button visible (`current level level_21`). Screenshots `comingsoon_before_click.png`, `comingsoon_after_delete.png`.
+Limit: the dialog is a 2-button confirm using `_showImportDialog`; the delete runs on the imported-level stores only, not other site storage.
+
+### 17.7 Re-checks of earlier fixes
+
+- Break particles: synthetic breakable block 143 at world (640,400), `_breakblock` returns true, two emitters are in `topContainer` at (640,400), alive particles 7 and 13; WebGL `_drawEmitter` draws both at depth 1014. `_drawDynamicLayer` scans direct children of `topContainer`, so these emitters stay visible with the new shallow scan.
+- Counter label: synthetic object 1615 with item 5 shows `0`, then `_setItemCount(5,7)` changes the sprite text and stored text to `7`.
+- Stale 77hanz ver: fresh load of `lvl_141161785.gmd` gives 1603 objects, 0 invisible block entries, 1 counter label, no page errors.
+- Level-select slide: `rightbuttoncallback()` switches cards while the overlay stays open; earlier slide proof in section 16.4 still applies.
+
+Screenshots in this section: `apm_245_before_seams.png`, `apm_245_after_clean.png`, `apm_245_after_clean_zoom.png`, `apm_42_before_seams.png`, `apm_42_after_clean.png`, `apm_42_after_clean_zoom.png`, `blast_processing_4pct_after.png`, `comingsoon_before_click.png`, `comingsoon_delete_dialog.png`, `comingsoon_after_delete.png`, `comingsoon_fire_icon.png`.
