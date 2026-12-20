@@ -1558,19 +1558,25 @@ window.LevelObject = class LevelObject {
   resetForReload() {
     const scene = this._scene;
     if (!scene) return;
+    let firstError = null;
+    const noteError = (error) => { if (!firstError) firstError = error; };
     const preserved = [];
     const detachForeign = (container, kind) => {
       if (!container || !Array.isArray(container.list)) return;
       const owned = new Set((this._ownedContainerChildren && this._ownedContainerChildren[kind]) || []);
       for (const child of container.list.slice()) {
         if (owned.has(child)) continue;
-        container.remove(child, false);
-        preserved.push({ kind, child });
+        try {
+          container.remove(child, false);
+          preserved.push({ kind, child });
+        } catch (error) {
+          noteError(error);
+        }
       }
     };
-    try { if (this._endPortalContainer) this._endPortalContainer.destroy(true); } catch (_error) {}
-    try { if (this._endPortalShine) this._endPortalShine.destroy(); } catch (_error) {}
-    try { if (this._endPortalEmitter) this._endPortalEmitter.destroy(); } catch (_error) {}
+    try { if (this._endPortalContainer) this._endPortalContainer.destroy(true); } catch (error) { noteError(error); }
+    try { if (this._endPortalShine) this._endPortalShine.destroy(); } catch (error) { noteError(error); }
+    try { if (this._endPortalEmitter) this._endPortalEmitter.destroy(); } catch (error) { noteError(error); }
     this._endPortalContainer = null;
     this._endPortalShine = null;
     this._endPortalEmitter = null;
@@ -1579,7 +1585,7 @@ window.LevelObject = class LevelObject {
     detachForeign(this.topContainer, "top");
     const killTweensDeep = (object) => {
       if (!object) return;
-      try { scene.tweens.killTweensOf(object); } catch (_error) {}
+      try { scene.tweens.killTweensOf(object); } catch (error) { noteError(error); }
       if (Array.isArray(object.list)) {
         for (const child of object.list.slice()) killTweensDeep(child);
       }
@@ -1587,7 +1593,7 @@ window.LevelObject = class LevelObject {
     const destroyOwned = (object) => {
       if (!object) return;
       killTweensDeep(object);
-      try { object.destroy(true); } catch (_error) {}
+      try { object.destroy(true); } catch (error) { noteError(error); }
     };
     const owned = this._ownedContainerChildren || {};
     for (const kind of ["additive", "normal", "top"]) {
@@ -1603,7 +1609,7 @@ window.LevelObject = class LevelObject {
     ]);
     for (const object of groundObjects) destroyOwned(object);
     for (const container of [this.additiveContainer, this.container, this.topContainer]) {
-      try { if (container) container.destroy(); } catch (_error) {}
+      try { if (container) container.destroy(); } catch (error) { noteError(error); }
     }
     const cameraXRef = this._cameraXRef;
     const fresh = new window.LevelObject(scene, cameraXRef);
@@ -1612,8 +1618,9 @@ window.LevelObject = class LevelObject {
     for (const entry of preserved) {
       const target = entry.kind === "additive" ? this.additiveContainer : (entry.kind === "normal" ? this.container : this.topContainer);
       if (!target || !entry.child || entry.child.active === false) continue;
-      try { target.add(entry.child); } catch (_error) {}
+      try { target.add(entry.child); } catch (error) { noteError(error); }
     }
+    if (firstError) throw firstError;
   }
 
   _isOfficialLevel() {

@@ -4531,26 +4531,8 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
     if (this._preparedImported && this._preparedImported.levelLoaded && this._preparedImported.id !== levelId) {
       const previousLoaded = this._preparedImported;
       window.ImportedLevels.discardMemoryAudio?.(previousLoaded.id, previousLoaded.audioToken);
-      try { this._geowebLayer?._restoreAll?.(); } catch (_error) {}
-      let swappedInPlace = false;
-      if (this._level && typeof this._level.resetForReload === "function") {
-        // Swap the prepared imported level in place so browsing custom pages
-        // does not restart the scene or show the home menu.
-        try {
-          this._level.resetForReload();
-          swappedInPlace = true;
-        } catch (swapError) {
-          console.warn("Could not swap the prepared imported level in place", swapError);
-        }
-      }
-      if (!swappedInPlace) {
-        this._preparedImported = null;
-        this._restartingForPreparedLevel = true;
-        window._reopenLevelSelectAfterPreparedRestart = true;
-        try { this._closeLevelSelect(true); } catch (_error) {}
-        this.scene.restart();
-        return Promise.resolve(null);
-      }
+      // Keep the loaded level in place until the next one is ready; the swap
+      // happens in place instead of restarting the scene while browsing.
       this._preparedImported = null;
     }
     const previousPrepared = this._preparedImported;
@@ -4584,7 +4566,17 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
         return null;
       }
       const loadStart = performance.now();
+      if (this._level._loadedImportedId) {
+        // Reset only after the next level is prepared, so a failed preparation
+        // leaves the previous prepared level intact.
+        try { this._geowebLayer?._restoreAll?.(); } catch (_error) {}
+        if (typeof this._level.resetForReload !== "function") {
+          throw new Error("LevelObject.resetForReload is missing");
+        }
+        this._level.resetForReload();
+      }
       this._level.loadLevel(record.levelString, prepared.parsed);
+      this._level._loadedImportedId = levelId;
       this._applyPreparedImportedPresentation();
       const loadEnd = performance.now();
       state.audio = prepared.audio;
@@ -4750,6 +4742,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       this._startGame();
       return true;
     }
+    window.settingsMap = null;
     this.game.registry.set("autoStartGame", true);
     this.scene.restart();
     return true;
