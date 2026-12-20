@@ -1051,8 +1051,11 @@ window.LevelObject = class LevelObject {
     if (brokenCollider && !window.enableLDM && !window.isEditor && !this._scene?._editorPlaytestActive) {
       const sourceSprite = spriteList?.find(sprite => sprite && !sprite._eeIsGlowSprite);
       const debriscolor = sourceSprite?.tintTopLeft ?? 0xffffff;
-      const debrisX = brokenCollider.x;
-      const debrisY = b(brokenCollider.y) + 5;
+      // Spawn debris at the centre of the sprite the renderer actually draws
+      // (world position plus its visual offset), not at the raw collider point.
+      const hasSpriteCentre = sourceSprite && Number.isFinite(sourceSprite._eeWorldX) && Number.isFinite(sourceSprite._eeBaseY);
+      const debrisX = hasSpriteCentre ? sourceSprite._eeWorldX + (sourceSprite._eeVisOffX || 0) : brokenCollider.x;
+      const debrisY = hasSpriteCentre ? sourceSprite._eeBaseY + (sourceSprite._eeVisOffY || 0) : b(brokenCollider.y);
       const debrisCount = 6 + Math.floor(Math.random() * 5);
       const debris = this._scene.add.particles(debrisX, debrisY, "GJ_WebSheet", {
         frame: "square.png",
