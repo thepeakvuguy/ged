@@ -150,67 +150,83 @@
       }
       const frame = info.frame;
       const tex = info.tex;
-      const cutW = frame.w, cutH = frame.h;
-      const realW = frame.realW, realH = frame.realH;
-      const originX = sprite.originX !== undefined ? sprite.originX : 0.5;
-      const originY = sprite.originY !== undefined ? sprite.originY : 0.5;
-      const displayOriginX = sprite.displayOriginX !== undefined ? sprite.displayOriginX : originX * realW;
-      const displayOriginY = sprite.displayOriginY !== undefined ? sprite.displayOriginY : originY * realH;
-      // Match Phaser's WebGL batchSprite exactly. Flip flags offset the
-      // trimmed rect and negate scale; negative scaleX/scaleY mirrors around
-      // the display origin without that trim offset. Both cases must keep the
-      // signed local centre, then mirror only the UVs in the quad.
       const rawSX = sprite.scaleX !== undefined ? sprite.scaleX : 1;
       const rawSY = sprite.scaleY !== undefined ? sprite.scaleY : 1;
       const spriteFlipX = !!sprite.flipX;
       const spriteFlipY = !!sprite.flipY;
-      let baseLX = -displayOriginX + frame.trimX;
-      let baseLY = -displayOriginY + frame.trimY;
-      if (spriteFlipX) baseLX += -realW + 2 * displayOriginX;
-      if (spriteFlipY) baseLY += -realH + 2 * displayOriginY;
-      const signedSX = rawSX * (spriteFlipX ? -1 : 1);
-      const signedSY = rawSY * (spriteFlipY ? -1 : 1);
-      const lx = signedSX * (baseLX + cutW / 2);
-      const ly = signedSY * (baseLY + cutH / 2);
-      let sx = Math.abs(rawSX);
-      let sy = Math.abs(rawSY);
-      let flipX = signedSX < 0;
-      let flipY = signedSY < 0;
       const rot = sprite.rotation || 0;
-      const cos = Math.cos(rot), sin = Math.sin(rot);
-      let px = sprite.x + lx * cos - ly * sin;
-      let py = sprite.y + lx * sin + ly * cos;
-      let worldRot = rot;
-      let worldSX = sx, worldSY = sy;
-      if (container) {
-        const csx = container.scaleX !== undefined ? container.scaleX : 1;
-        const csy = container.scaleY !== undefined ? container.scaleY : 1;
-        const crot = container.rotation || 0;
-        const ccos = Math.cos(crot), csin = Math.sin(crot);
-        const wx = px * csx, wy = py * csy;
-        px = (container.x || 0) + wx * ccos - wy * csin;
-        py = (container.y || 0) + wx * csin + wy * ccos;
-        // A mirrored container (negative X or Y scale) reflects child
-        // rotations; with one negative axis the combined angle is crot - rot.
-        worldRot = (csx * csy < 0) ? (crot - rot) : (rot + crot);
-        worldSX = sx * csx;
-        worldSY = sy * csy;
-        if (worldSX < 0) { worldSX = -worldSX; flipX = !flipX; }
-        if (worldSY < 0) { worldSY = -worldSY; flipY = !flipY; }
-      }
-      const w = cutW * worldSX, h = cutH * worldSY;
+      const originX = sprite.originX !== undefined ? sprite.originX : 0.5;
+      const originY = sprite.originY !== undefined ? sprite.originY : 0.5;
+      const displayOriginX = sprite.displayOriginX !== undefined ? sprite.displayOriginX : originX * frame.realW;
+      const displayOriginY = sprite.displayOriginY !== undefined ? sprite.displayOriginY : originY * frame.realH;
+      const csx = container ? (container.scaleX !== undefined ? container.scaleX : 1) : 1;
+      const csy = container ? (container.scaleY !== undefined ? container.scaleY : 1) : 1;
+      const cx = container ? (container.x || 0) : 0;
+      const cy = container ? (container.y || 0) : 0;
+      const crot = container ? (container.rotation || 0) : 0;
       const tint = sprite.isTinted ? sprite.tintTopLeft : 0xffffff;
-      const r = ((tint >> 16) & 255) / 255;
-      const g = ((tint >> 8) & 255) / 255;
-      const b = (tint & 255) / 255;
-      let a = sprite.alpha !== undefined ? sprite.alpha : 1;
-      for (let pc = sprite.parentContainer; pc; pc = pc.parentContainer) {
-        if (pc.alpha !== undefined) a *= pc.alpha;
-      }
-      // Phaser decides the blend mode, including TTG's custom modes
-      // 28 (window.S: SRC_ALPHA, ONE) and 29 (window.E: DST_COLOR, ONE_MINUS_SRC_ALPHA).
       const blend = sprite.blendMode !== undefined ? sprite.blendMode : 0;
-      this.renderer.draw(tex.tex, tex.w, tex.h, frame, px, H - py, w, h, -worldRot, r, g, b, a, blend, flipX, flipY);
+      let parentAlpha = 1;
+      for (let pc = sprite.parentContainer; pc; pc = pc.parentContainer) {
+        if (pc.alpha !== undefined) parentAlpha *= pc.alpha;
+      }
+      let geom = info.geom;
+      // Static sprites keep the same inputs every frame; reuse their computed
+      // quad instead of rebuilding the full transform each frame.
+      if (!geom || geom.x !== sprite.x || geom.y !== sprite.y || geom.rot !== rot ||
+          geom.sx !== rawSX || geom.sy !== rawSY || geom.fx !== spriteFlipX || geom.fy !== spriteFlipY ||
+          geom.ox !== originX || geom.oy !== originY || geom.dox !== displayOriginX || geom.doy !== displayOriginY ||
+          geom.csx !== csx || geom.csy !== csy || geom.cx !== cx || geom.cy !== cy || geom.crot !== crot ||
+          geom.tint !== tint || geom.blend !== blend || geom.pa !== parentAlpha) {
+        const cutW = frame.w, cutH = frame.h;
+        const realW = frame.realW, realH = frame.realH;
+        // Match Phaser's WebGL batchSprite exactly. Flip flags offset the
+        // trimmed rect and negate scale; negative scaleX/scaleY mirrors around
+        // the display origin without that trim offset. Both cases must keep the
+        // signed local centre, then mirror only the UVs in the quad.
+        let baseLX = -displayOriginX + frame.trimX;
+        let baseLY = -displayOriginY + frame.trimY;
+        if (spriteFlipX) baseLX += -realW + 2 * displayOriginX;
+        if (spriteFlipY) baseLY += -realH + 2 * displayOriginY;
+        const signedSX = rawSX * (spriteFlipX ? -1 : 1);
+        const signedSY = rawSY * (spriteFlipY ? -1 : 1);
+        const lx = signedSX * (baseLX + cutW / 2);
+        const ly = signedSY * (baseLY + cutH / 2);
+        const sx = Math.abs(rawSX);
+        const sy = Math.abs(rawSY);
+        let flipX = signedSX < 0;
+        let flipY = signedSY < 0;
+        const cos = rot ? Math.cos(rot) : 1;
+        const sin = rot ? Math.sin(rot) : 0;
+        let px = sprite.x + lx * cos - ly * sin;
+        let py = sprite.y + lx * sin + ly * cos;
+        let worldRot = rot;
+        let worldSX = sx, worldSY = sy;
+        if (container) {
+          const ccos = crot ? Math.cos(crot) : 1;
+          const csin = crot ? Math.sin(crot) : 0;
+          const wx = px * csx, wy = py * csy;
+          px = cx + wx * ccos - wy * csin;
+          py = cy + wx * csin + wy * ccos;
+          // A mirrored container (negative X or Y scale) reflects child
+          // rotations; with one negative axis the combined angle is crot - rot.
+          worldRot = (csx * csy < 0) ? (crot - rot) : (rot + crot);
+          worldSX = sx * csx;
+          worldSY = sy * csy;
+          if (worldSX < 0) { worldSX = -worldSX; flipX = !flipX; }
+          if (worldSY < 0) { worldSY = -worldSY; flipY = !flipY; }
+        }
+        geom = {
+          x: sprite.x, y: sprite.y, rot, sx: rawSX, sy: rawSY, fx: spriteFlipX, fy: spriteFlipY,
+          ox: originX, oy: originY, dox: displayOriginX, doy: displayOriginY,
+          csx, csy, cx, cy, crot, tint, blend, pa: parentAlpha,
+          px, py, w: cutW * worldSX, h: cutH * worldSY, worldRot, flipX, flipY,
+          cr: ((tint >> 16) & 255) / 255, cg: ((tint >> 8) & 255) / 255, cb: (tint & 255) / 255,
+          a: (sprite.alpha !== undefined ? sprite.alpha : 1) * parentAlpha
+        };
+        info.geom = geom;
+      }
+      this.renderer.draw(tex.tex, tex.w, tex.h, frame, geom.px, H - geom.py, geom.w, geom.h, -geom.worldRot, geom.cr, geom.cg, geom.cb, geom.a, geom.blend, geom.flipX, geom.flipY);
     }
 
     _drawBackground(H) {
@@ -305,6 +321,27 @@
       }
     }
 
+    _drawPlayerSprites(H) {
+      const sprites = [];
+      for (const player of [this.scene._player, this.scene._player2]) {
+        if (!player) continue;
+        for (const layer of (player._allLayers || [])) {
+          const s = layer && layer.sprite ? layer.sprite : layer;
+          if (s && this._isDrawable(s)) sprites.push(s);
+        }
+        for (const flame of (player._swingFlames || [])) {
+          const s = flame && flame.sprite ? flame.sprite : flame;
+          if (s && this._isDrawable(s)) sprites.push(s);
+        }
+      }
+      sprites.sort((a, b) => (a.depth || 0) - (b.depth || 0));
+      for (let i = 0; i < sprites.length; i++) {
+        const s = sprites[i];
+        this._hide(s);
+        this._drawSprite(s, null, H);
+      }
+    }
+
     render() {
       if (this._contextLost) return;
       const scene = this.scene;
@@ -346,6 +383,11 @@
 
       // Ground sits above level art in TTG Dash's depth order.
       this._drawGround(L, baseH);
+
+      // Draw the player icon layers in the same WebGL batch so the icon does
+      // not pay for a separate Phaser draw batch. Particles, trails and UI stay
+      // on Phaser above this layer.
+      if (!window.isEditor) this._drawPlayerSprites(baseH);
 
       r.flush();
     }

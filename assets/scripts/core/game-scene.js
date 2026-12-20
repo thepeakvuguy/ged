@@ -2389,16 +2389,26 @@ class GameScene extends UIScene {
   _quantizeDelta(_0x654f39) {
     const speed = window.speedHack || 1;
     let _0x578d1b = (_0x654f39 * speed) / 1000 + this._deltaBuffer;
-    let _0x53e02e = Math.round(_0x578d1b / u);
+    let rawSteps = Math.round(_0x578d1b / u);
+    let _0x53e02e = rawSteps;
     if (_0x53e02e < 0) {
       _0x53e02e = 0;
     }
     if (_0x53e02e > 60) {
       _0x53e02e = 60;
     }
-    let _0xd8019e = _0x53e02e * u;
-    this._deltaBuffer = _0x578d1b - _0xd8019e;
-    return _0xd8019e * 60;
+    // Frame skip: when the game falls behind (frame took more than 60 ms),
+    // catch up at most 12 steps (50 ms) and drop the rest of the backlog.
+    // This stops the physics catch-up spiral on slow frames.
+    if (_0x654f39 > 60 && _0x53e02e > 12) {
+      _0x53e02e = 12;
+      this._deltaBuffer = 0;
+      this._frameSkipCount = (this._frameSkipCount || 0) + 1;
+    } else {
+      let _0xd8019e = _0x53e02e * u;
+      this._deltaBuffer = _0x578d1b - _0xd8019e;
+    }
+    return _0x53e02e * u * 60;
   }
   _renderQualitySize(low) {
     const canvas = this.game && this.game.canvas;
