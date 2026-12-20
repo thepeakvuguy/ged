@@ -1556,6 +1556,13 @@ class GameScene extends UIScene {
     this._level.resetCountTriggers?.();
     this._level.resetCollisionTriggers?.();
     this._level.resetInstantCountTriggers?.();
+    this._level.resetAreaTriggers?.();
+    this._level.resetTeleportTriggers?.();
+    this._level.resetCameraEdges?.();
+    this._level.resetOptionTriggers?.();
+    this._level.resetPersistentItemTriggers?.();
+    this._level.resetNoEnterEffectTriggers?.();
+    this._level.resetLensTriggers?.();
     this._level.resetTimeWarpTriggers();
     this._level.checkPickupTriggers?.(0, this._colorManager);
     this._level.checkCountTriggers?.(0, this._colorManager);
@@ -1828,6 +1835,13 @@ class GameScene extends UIScene {
     this._level.resetCountTriggers?.();
     this._level.resetCollisionTriggers?.();
     this._level.resetInstantCountTriggers?.();
+    this._level.resetAreaTriggers?.();
+    this._level.resetTeleportTriggers?.();
+    this._level.resetCameraEdges?.();
+    this._level.resetOptionTriggers?.();
+    this._level.resetPersistentItemTriggers?.();
+    this._level.resetNoEnterEffectTriggers?.();
+    this._level.resetLensTriggers?.();
     this._level.resetTimeWarpTriggers();
     this._level.checkToggleTriggers?.(0);
     this._level.checkPickupTriggers?.(0, this._colorManager);
@@ -2207,7 +2221,23 @@ class GameScene extends UIScene {
     this._level.resetCountTriggers?.();
     this._level.resetCollisionTriggers?.();
     this._level.resetInstantCountTriggers?.();
+    this._level.resetAreaTriggers?.();
+    this._level.resetTeleportTriggers?.();
+    this._level.resetCameraEdges?.();
+    this._level.resetOptionTriggers?.();
+    this._level.resetPersistentItemTriggers?.();
+    this._level.resetNoEnterEffectTriggers?.();
+    this._level.resetLensTriggers?.();
     this._level.resetTimeWarpTriggers();
+    this._level.checkPersistentItemTriggers?.(checkpoint.x);
+    this._level.checkOptionTriggers?.(checkpoint.x);
+    this._level.checkAreaTriggers?.(checkpoint.x);
+    this._level.checkAreaEditTriggers?.(checkpoint.x);
+    this._level.checkAreaStopTriggers?.(checkpoint.x);
+    this._level.checkTeleportTriggers?.(checkpoint.x);
+    this._level.checkCameraEdgeTriggers?.(checkpoint.x);
+    this._level.checkLensTriggers?.(checkpoint.x);
+    this._level.stepLensTriggers?.(1000);
     this._level.checkToggleTriggers?.(checkpoint.x);
     this._level.restoreTimeWarpState(checkpoint.timeWarpState, checkpoint.x);
     this._level.checkPickupTriggers?.(checkpoint.x, this._colorManager);
@@ -2612,7 +2642,8 @@ class GameScene extends UIScene {
     } else if (!this._labelTextCurrent(this._cpsIndicator, 0)) {
       this._setLabelText(this._cpsIndicator, 0, "0 CPS");
     }
-    if (this._state.upKeyDown && !this._levelWon && !this._state.isDead){
+    const _optOff = this._level?._optionsState?.controlsOff;
+    if (this._state.upKeyDown && !this._levelWon && !this._state.isDead && !_optOff?.[0]){
       if (this._cpsIndicator.tint !== 0x00ff00) {
         this._cpsIndicator.setTint(0x00ff00);
         if (!this._clickHistory) this._clickHistory = [];
@@ -2804,7 +2835,7 @@ class GameScene extends UIScene {
       this.cameras.main
     ).length > 0;
 
-    if (!!this.input.activePointer.isDown && !this._state.upKeyDown && !this._state.isDead) {
+    if (!!this.input.activePointer.isDown && !this._state.upKeyDown && !this._state.isDead && !this._level?._optionsState?.controlsOff?.[0]) {
       this._state.upKeyDown = true;
       this._state.queuedHold = true;
       this._state._orbActivationConsumedForPress = false;
@@ -3210,6 +3241,31 @@ class GameScene extends UIScene {
           }
         }
         this._level.stepAlphaTriggers(subStepDelta / 60);
+        this._level.checkAreaTriggers?.(playerX);
+        if (this._level.checkTouchAreaTriggers) {
+          this._level.checkTouchAreaTriggers(playerX, this._state.y);
+          if (this._isDual && !this._state2.isDead) this._level.checkTouchAreaTriggers(playerX, this._state2.y);
+        }
+        this._level.checkAreaEditTriggers?.(playerX);
+        if (this._level.checkTouchAreaEditTriggers) {
+          this._level.checkTouchAreaEditTriggers(playerX, this._state.y);
+          if (this._isDual && !this._state2.isDead) this._level.checkTouchAreaEditTriggers(playerX, this._state2.y);
+        }
+        this._level.checkAreaStopTriggers?.(playerX);
+        if (this._level.checkTouchAreaStopTriggers) {
+          this._level.checkTouchAreaStopTriggers(playerX, this._state.y);
+          if (this._isDual && !this._state2.isDead) this._level.checkTouchAreaStopTriggers(playerX, this._state2.y);
+        }
+        this._level.stepAreaTriggers?.(subStepDelta / 60);
+        this._level.checkPersistentItemTriggers?.(playerX);
+        this._level.checkOptionTriggers?.(playerX);
+        if (this._level.checkTouchOptionTriggers) {
+          this._level.checkTouchOptionTriggers(playerX, this._state.y);
+          if (this._isDual && !this._state2.isDead) this._level.checkTouchOptionTriggers(playerX, this._state2.y);
+        }
+        this._level.checkNoEnterEffectTriggers?.(playerX);
+        this._level.applyOptionsState?.(this);
+        this._level.checkTouchTeleportTriggers?.(playerX, this._state.y);
         this._level.checkRotateTriggers(playerX);
         if (this._level.checkTouchRotateTriggers) {
           this._level.checkTouchRotateTriggers(playerX, this._state.y);
@@ -3316,6 +3372,7 @@ class GameScene extends UIScene {
             this._level.checkTouchInstantCountTriggers(playerX, this._state2.y, this._colorManager);
           }
         }
+        this._level.checkTeleportTriggers?.(playerX);
         this._level.checkPulseTriggers(playerX);
         this._level.stepPulseTriggers(subStepDelta / 60, this._colorManager);
         this._colorManager.step(subStepDelta / 60);
@@ -3379,7 +3436,18 @@ class GameScene extends UIScene {
           this._level.checkTouchCameraTriggers(this._playerWorldX, this._state2.y);
         }
       }
+      this._level.checkCameraEdgeTriggers?.(this._playerWorldX);
+      if (this._level.checkTouchCameraEdgeTriggers) {
+        this._level.checkTouchCameraEdgeTriggers(this._playerWorldX, this._state.y);
+        if (this._isDual && !this._state2.isDead) this._level.checkTouchCameraEdgeTriggers(this._playerWorldX, this._state2.y);
+      }
+      this._level.checkLensTriggers?.(this._playerWorldX);
+      if (this._level.checkTouchLensTriggers) {
+        this._level.checkTouchLensTriggers(this._playerWorldX, this._state.y);
+        if (this._isDual && !this._state2.isDead) this._level.checkTouchLensTriggers(this._playerWorldX, this._state2.y);
+      }
       this._level.stepCameraTriggers?.(quantizedDelta / 60);
+      this._level.stepLensTriggers?.(quantizedDelta / 60);
     }
     this._applyCameraTriggerFx();
     this._level.additiveContainer.x = -this._cameraX + (this._level.shakeOffsetX || 0);
@@ -3586,6 +3654,11 @@ _applyMirrorEffect() {
     }
     camX += fx.offX || 0;
     camY += fx.offY || 0;
+    if (typeof this._level.clampCameraToEdges === "function") {
+      const clamped = this._level.clampCameraToEdges(camX, camY);
+      camX = clamped.x;
+      camY = clamped.y;
+    }
     const dx = camX - this._cameraX;
     const dy = camY - this._cameraY;
     this._cameraX = camX;

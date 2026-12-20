@@ -195,6 +195,7 @@ function parseObject(objectString) {
 }
 function parseLevel(levelString) {
   let decompressedString = null;
+  levelString = String(levelString ?? "").replace(/^\uFEFF/, "").replace(/\0+$/g, "").trim();
   try{
     decompressedString = function (compressedString) {
       let getBase64 = function (compressedString) {
@@ -947,6 +948,32 @@ window.LevelObject = class LevelObject {
     this._instantCountTriggerIdx = 0;
     this._touchInstantCountTriggerActivated = new Set();
     this._itemCounts = {};
+    this._counterLabels = [];
+    this._areaTriggers = [];
+    this._areaTriggerIdx = 0;
+    this._activeAreaEffects = [];
+    this._areaEditTriggers = [];
+    this._areaEditTriggerIdx = 0;
+    this._areaStopTriggers = [];
+    this._areaStopTriggerIdx = 0;
+    this._teleportTriggers = [];
+    this._teleportTriggerIdx = 0;
+    this._cameraEdgeTriggers = [];
+    this._cameraEdgeTriggerIdx = 0;
+    this._optionTriggers = [];
+    this._optionTriggerIdx = 0;
+    this._persistentItemTriggers = [];
+    this._persistentItemTriggerIdx = 0;
+    this._persistentItemFlags = {};
+    this._noEnterEffectTriggers = [];
+    this._noEnterEffectTriggerIdx = 0;
+    this._lensTriggers = [];
+    this._lensTriggerIdx = 0;
+    this._lensState = { strength: 0, size: 0, fade: 0, offX: 0, offY: 0, target: 1 };
+    this._lensTweens = [];
+    this._groupAreaOpacity = {};
+    this._optionsState = { hideAttempts: false, hideGround: false, hideMg: false, hideP1: false, hideP2: false, controlsOff: [false, false], audioOnDeath: true, noDeathSfx: false };
+    this._camEdges = [0, 0, 0, 0];
     this._pulseTriggers = [];
     this._pulseTriggerIdx = 0;
     this._activePulses = [];
@@ -967,6 +994,8 @@ window.LevelObject = class LevelObject {
     this._touchCameraTriggerActivated = new Set();
     this._activeCameraTweens = [];
     this._camFx = { zoom: 1, rot: 0, offX: 0, offY: 0, locks: { X: null, Y: null } };
+    // 2062 Camera Edge bounds: left/right/bottom/top target groups.
+    this._camEdges = [0, 0, 0, 0];
     // 2016 Camera Guide markers: invisible group positions used by Static locks.
     this._cameraGuides = {};
     this._gravityTriggers = [];
@@ -2918,6 +2947,16 @@ window.LevelObject = class LevelObject {
     levelObj._eeObjectId = linkedObjectId;
     if (levelObj._raw) delete levelObj._raw._eeObjectId;
     const triggerBase = this._makeTriggerBase(levelObj, linkedObjectId);
+    const rawT = levelObj._raw || {};
+    const tNum = (k, dflt) => {
+      const v = parseFloat(rawT[k] ?? rawT[String(k)]);
+      return Number.isFinite(v) ? v : dflt;
+    };
+    const tInt = (k, dflt) => {
+      const v = parseInt(rawT[k] ?? rawT[String(k)], 10);
+      return Number.isFinite(v) ? v : dflt;
+    };
+    const tFlag = (k) => String(rawT[k] ?? rawT[String(k)] ?? "0") === "1";
 
     if (Number(levelObj.id) === 1935) {
       this._timeWarpTriggers.push({ ...triggerBase, x: levelObj.x * 2, y: levelObj.y * 2,
@@ -3205,6 +3244,261 @@ window.LevelObject = class LevelObject {
       });
     }
 
+    // 2.2 Area trigger family: 3006 Move, 3007 Rotate, 3008 Scale, 3009 Fade, 3010 Tint.
+    if ([3006, 3007, 3008, 3009, 3010].includes(levelObj.id)) {
+      const ownGroups = triggerBase.groups || [];
+      const area = {
+        ...triggerBase,
+        kind: levelObj.id,
+        x: levelObj.x * 2,
+        y: levelObj.y * 2,
+        touchTriggered: tFlag(11),
+        effectId: ownGroups.length ? ownGroups[0] : tInt(51, 0),
+        targetGroup: tInt(51, 0),
+        centerGroup: tInt(71, 0),
+        centerSpecial: tInt(538, 0),
+        length: Math.max(1, tNum(222, 150)),
+        offsetX: tNum(220, 0) * 2,
+        offsetY: tNum(252, 0) * 2,
+        deadzone: Math.max(0, Math.min(0.95, tNum(282, 0))),
+        modFront: tNum(263, 1),
+        modBack: tNum(264, 1),
+        areaEasing: tInt(242, 0),
+        areaEasingRate: tNum(243, 2),
+        areaEasing2: tInt(248, 0),
+        areaEasing2Rate: tNum(249, 2),
+        inwards: tFlag(276),
+        doubleArrow: tFlag(283),
+        duration: Math.max(0, tNum(10, 0)),
+        easingType: tInt(30, 0),
+        easingRate: tNum(85, 2),
+        active: false,
+        stopped: false,
+        elapsed: 0
+      };
+      if (levelObj.id === 3006) {
+        area.moveDist = tNum(218, 0);
+        area.moveAngle = tNum(231, 0);
+        area.relative = tFlag(287);
+        area.rfade = tNum(288, 0);
+        area.xyMode = tFlag(241);
+        area.moveX = tNum(237, 0);
+        area.moveY = tNum(239, 0);
+      } else if (levelObj.id === 3007) {
+        area.rotation = tNum(270, 0);
+      } else if (levelObj.id === 3008) {
+        area.scaleX = tNum(233, 1);
+        area.scaleY = tNum(235, 1);
+      } else if (levelObj.id === 3009) {
+        area.fromOpacity = Math.max(0, Math.min(1, tNum(286, 1)));
+        area.toOpacity = Math.max(0, Math.min(1, tNum(275, 1)));
+      } else if (levelObj.id === 3010) {
+        area.tintChannel = tInt(260, 0);
+        area.tintAmount = tNum(265, 0);
+        area.hsvOn = tFlag(278);
+        area.mainOnly = tFlag(65);
+        area.secondaryOnly = tFlag(66);
+      }
+      this._areaTriggers.push(area);
+    }
+
+    // Edit Area family: 3011 Move, 3012 Rotate, 3013 Scale, 3014 Fade, 3015 Tint.
+    if ([3011, 3012, 3013, 3014, 3015].includes(levelObj.id)) {
+      const edit = {
+        ...triggerBase,
+        kind: levelObj.id - 5,
+        x: levelObj.x * 2,
+        y: levelObj.y * 2,
+        touchTriggered: tFlag(11),
+        useEid: tFlag(255),
+        groupEffectId: tInt(51, 0),
+        effectId: tInt(225, 0),
+        duration: Math.max(0, tNum(10, 0)),
+        easingType: tInt(30, 0),
+        easingRate: tNum(85, 2)
+      };
+      const setEdit = (key, field, isInt = false) => {
+        const value = rawT[key] ?? rawT[String(key)];
+        if (value === undefined || value === "") return;
+        const num = isInt ? parseInt(value, 10) : parseFloat(value);
+        if (Number.isFinite(num) && num !== -99) edit[field] = num;
+      };
+      setEdit(222, "length"); setEdit(220, "offsetX"); setEdit(252, "offsetY");
+      if (edit.offsetX !== undefined) edit.offsetX *= 2;
+      if (edit.offsetY !== undefined) edit.offsetY *= 2;
+      setEdit(282, "deadzone"); setEdit(263, "modFront"); setEdit(264, "modBack");
+      setEdit(242, "areaEasing", true); setEdit(243, "areaEasingRate");
+      setEdit(248, "areaEasing2", true); setEdit(249, "areaEasing2Rate");
+      setEdit(218, "moveDist"); setEdit(231, "moveAngle"); setEdit(288, "rfade");
+      setEdit(241, "xyMode", true); setEdit(237, "moveX"); setEdit(239, "moveY");
+      setEdit(270, "rotation"); setEdit(233, "scaleX"); setEdit(235, "scaleY");
+      setEdit(286, "fromOpacity"); setEdit(275, "toOpacity");
+      setEdit(260, "tintChannel", true); setEdit(265, "tintAmount");
+      this._areaEditTriggers.push(edit);
+    }
+
+    // Enter trigger variants (3017 Move, 3018 Rotate, 3019 Scale, 3020 Fade, 3021 Tint).
+    if ([3017, 3018, 3019, 3020, 3021].includes(levelObj.id)) {
+      const ownGroups = triggerBase.groups || [];
+      this._areaTriggers.push({
+        ...triggerBase,
+        kind: levelObj.id - 11,
+        enter: true,
+        x: levelObj.x * 2,
+        y: levelObj.y * 2,
+        touchTriggered: tFlag(11),
+        enterExitOnly: tInt(217, 0),
+        enterChannel: tInt(344, 0),
+        effectId: ownGroups.length ? ownGroups[0] : 0,
+        targetGroup: tInt(51, 0),
+        centerGroup: tInt(71, 0),
+        centerSpecial: tInt(538, 0),
+        length: Math.max(1, tNum(222, 150)),
+        offsetX: tNum(220, 0) * 2,
+        offsetY: tNum(252, 0) * 2,
+        deadzone: Math.max(0, Math.min(0.95, tNum(282, 0))),
+        modFront: tNum(263, 1),
+        modBack: tNum(264, 1),
+        areaEasing: tInt(242, 0),
+        areaEasingRate: tNum(243, 2),
+        areaEasing2: tInt(248, 0),
+        areaEasing2Rate: tNum(249, 2),
+        inwards: tFlag(276),
+        duration: Math.max(0, tNum(10, 0)),
+        easingType: tInt(30, 0),
+        easingRate: tNum(85, 2),
+        moveDist: tNum(218, 0), moveAngle: tNum(231, 0), relative: tFlag(287), rfade: tNum(288, 0), xyMode: tFlag(241), moveX: tNum(237, 0), moveY: tNum(239, 0),
+        rotation: tNum(270, 0), scaleX: tNum(233, 1), scaleY: tNum(235, 1),
+        fromOpacity: Math.max(0, Math.min(1, tNum(286, 1))),
+        toOpacity: levelObj.id === 3020 ? Math.max(0, Math.min(1, tNum(275, 0))) : Math.max(0, Math.min(1, tNum(275, 1))),
+        tintChannel: tInt(260, 0), tintAmount: tNum(265, 0), active: false, stopped: false, elapsed: 0
+      });
+    }
+
+    if (levelObj.id === 3023 || levelObj.id === 3024) {
+      const ownGroups = triggerBase.groups || [];
+      this._areaStopTriggers.push({
+        ...triggerBase,
+        kind: levelObj.id,
+        x: levelObj.x * 2,
+        y: levelObj.y * 2,
+        touchTriggered: tFlag(11),
+        targetGroup: tInt(51, 0),
+        effectId: ownGroups.length ? ownGroups[0] : 0,
+        dualMode: tFlag(89)
+      });
+    }
+
+    // 2.2 Teleport trigger (3022).
+    if (levelObj.id === 3022) {
+      this._teleportTriggers.push({
+        ...triggerBase,
+        x: levelObj.x * 2,
+        y: levelObj.y * 2,
+        touchTriggered: tFlag(11),
+        targetGroup: tInt(51, 0),
+        smoothEase: tFlag(55),
+        staticForce: tFlag(345),
+        staticForceAdditive: tFlag(443),
+        redirectForce: tFlag(347),
+        redirectForceMin: tNum(348, 0),
+        redirectForceMax: tNum(349, 0),
+        redirectForceMod: tNum(350, 0),
+        staticForceValue: tNum(346, 1),
+        saveOffset: tFlag(351),
+        ignoreX: tFlag(352),
+        ignoreY: tFlag(353),
+        exitGravity: tInt(354, 0),
+        instantCamera: tFlag(464),
+        snapGround: tFlag(510),
+        redirectDash: tFlag(591),
+        duration: Math.max(0, tNum(10, 0))
+      });
+    }
+
+    // 2.2 Camera Edge trigger (2062).
+    if (levelObj.id === 2062) {
+      this._cameraEdgeTriggers.push({
+        ...triggerBase,
+        x: levelObj.x * 2,
+        y: levelObj.y * 2,
+        touchTriggered: tFlag(11),
+        edge: tInt(164, 0),
+        targetGroup: tInt(51, 0)
+      });
+    }
+
+    // 2.2 Options trigger (2899).
+    if (levelObj.id === 2899) {
+      const optionVal = (k) => tInt(k, 0);
+      this._optionTriggers.push({
+        ...triggerBase,
+        x: levelObj.x * 2,
+        y: levelObj.y * 2,
+        touchTriggered: tFlag(11),
+        streakAdditive: optionVal(159),
+        unlinkDualGravity: optionVal(160),
+        hideGround: optionVal(161),
+        hideP1: optionVal(162),
+        hideP2: optionVal(163),
+        disableP1Controls: optionVal(165),
+        hideMg: optionVal(195),
+        disableP2Controls: optionVal(199),
+        hideAttempts: optionVal(532),
+        audioOnDeath: optionVal(575),
+        noDeathSfx: optionVal(576)
+      });
+    }
+
+    // 2.2 Persistent Item Setup trigger (3641).
+    if (levelObj.id === 3641) {
+      this._persistentItemTriggers.push({
+        ...triggerBase,
+        x: levelObj.x * 2,
+        y: levelObj.y * 2,
+        touchTriggered: tFlag(11),
+        itemId: tInt(80, 0),
+        timer: tFlag(494),
+        persistent: tFlag(491),
+        targetAll: tFlag(492),
+        reset: tFlag(493)
+      });
+    }
+
+    // 2.2 Lens Circle Shader trigger (2913).
+    if (levelObj.id === 2913) {
+      this._lensTriggers.push({
+        ...triggerBase,
+        x: levelObj.x * 2,
+        y: levelObj.y * 2,
+        touchTriggered: tFlag(11),
+        enterExitOnly: tInt(217, 0),
+        targetPlayer1: tFlag(138),
+        targetGroup: tInt(51, 0),
+        colorChannel: tInt(71, 0),
+        strength: tNum(176, 1),
+        size: tNum(179, 1),
+        fade: tNum(181, 0),
+        offX: tNum(290, 0),
+        offY: tNum(291, 0),
+        duration: Math.max(0, tNum(10, 0)),
+        easingType: tInt(30, 0),
+        easingRate: tNum(85, 2)
+      });
+    }
+
+    // 2.2 No Enter Effect trigger (1915).
+    if (levelObj.id === 1915) {
+      this._noEnterEffectTriggers.push({
+        ...triggerBase,
+        x: levelObj.x * 2,
+        y: levelObj.y * 2,
+        touchTriggered: tFlag(11),
+        enterExitOnly: tInt(217, 0),
+        channel: tInt(344, 0)
+      });
+    }
+
     if (levelObj.id === 1616) {
       const _raw = levelObj._raw;
       this._stopTriggers.push({
@@ -3360,7 +3654,11 @@ window.LevelObject = class LevelObject {
         y: levelObj.y * 2,
         touchTriggered: String(_raw?.[11] ?? _raw?.["11"] ?? "0") === "1",
         itemId: parseInt(_raw[80] ?? 0, 10),
-        count: parseInt(_raw[77] ?? 1, 10)
+        count: parseInt(_raw[77] ?? 1, 10),
+        override: String(_raw?.[139] ?? _raw?.["139"] ?? "0") === "1",
+        subtract: String(_raw?.[78] ?? _raw?.["78"] ?? "0") === "1",
+        multiplyDivide: parseInt(_raw?.[88] ?? _raw?.["88"] ?? 0, 10) || 0,
+        modifier: parseFloat(_raw?.[449] ?? _raw?.["449"] ?? 1) || 0
       });
     }
 
@@ -3405,6 +3703,11 @@ window.LevelObject = class LevelObject {
         mirrored: levelObj.mirrored,
         gravityFlipped: levelObj.flipGravity
       });
+    }
+
+    if (parseInt(levelObj.id, 10) === 1615) {
+      this._spawnCounterLabel(levelObj, objectDef, linkedObjectId);
+      if (!window.isEditor) return objectDef;
     }
 
     if (objectDef.textObject) {
@@ -4532,6 +4835,18 @@ window.LevelObject = class LevelObject {
     this._cameraGuides = {};
     this._gravityTriggers.length = 0;
     this._backgroundEffectTriggers.length = 0;
+    this._areaTriggers.length = 0;
+    this._activeAreaEffects.length = 0;
+    this._areaEditTriggers.length = 0;
+    this._areaStopTriggers.length = 0;
+    this._teleportTriggers.length = 0;
+    this._cameraEdgeTriggers.length = 0;
+    this._optionTriggers.length = 0;
+    this._persistentItemTriggers.length = 0;
+    this._noEnterEffectTriggers.length = 0;
+    this._lensTriggers.length = 0;
+    this._counterLabels = [];
+    this._camEdges = [0, 0, 0, 0];
     this._invisibleBlockEntries.length = 0;
     this._activeInvisibleBlocks.clear();
     this._lastObjectX = 0;
@@ -4579,6 +4894,15 @@ window.LevelObject = class LevelObject {
     this._instantCountTriggers.sort((a, b) => a.x - b.x);
     this._pulseTriggers.sort((a, b) => a.x - b.x);
     this._collisionTriggers.sort((a, b) => a.x - b.x);
+    this._areaTriggers.sort((a, b) => a.x - b.x);
+    this._areaEditTriggers.sort((a, b) => a.x - b.x);
+    this._areaStopTriggers.sort((a, b) => a.x - b.x);
+    this._teleportTriggers.sort((a, b) => a.x - b.x);
+    this._cameraEdgeTriggers.sort((a, b) => a.x - b.x);
+    this._optionTriggers.sort((a, b) => a.x - b.x);
+    this._persistentItemTriggers.sort((a, b) => a.x - b.x);
+    this._noEnterEffectTriggers.sort((a, b) => a.x - b.x);
+    this._lensTriggers.sort((a, b) => a.x - b.x);
     this._buildTouchColorTriggers();
 
     for (let si = 0; si < this._sectionContainers.length; si++) {
@@ -5852,8 +6176,8 @@ window.LevelObject = class LevelObject {
       if (!spr || !spr.active) continue;
       const startX = spr._eeInitialWorldX !== undefined ? spr._eeInitialWorldX : (spr._origWorldX ?? spr.x);
       const startY = spr._eeInitialBaseY !== undefined ? spr._eeInitialBaseY : (spr._origBaseY ?? spr.y);
-      let finalX = startX + mx;
-      let finalY = startY + my;
+      let finalX = startX + mx + (spr._eeAreaMoveX || 0);
+      let finalY = startY + my + (spr._eeAreaMoveY || 0);
       for (let k = 0; k < stepEnd; k += 6) {
         let px;
         let py;
@@ -5880,7 +6204,10 @@ window.LevelObject = class LevelObject {
         }
         spr.x = finalX + visX;
         spr.y = finalY + visY;
-        if (spin) spr.rotation = (spr._eeInitialRotationRad !== undefined ? spr._eeInitialRotationRad : 0) + rotAdd;
+        const areaRot = spr._eeAreaRot || 0;
+        if (spin) spr.rotation = (spr._eeInitialRotationRad !== undefined ? spr._eeInitialRotationRad : 0) + rotAdd + areaRot;
+        else if (areaRot || spr._eeAreaRotApplied) spr.rotation = (spr._eeInitialRotationRad !== undefined ? spr._eeInitialRotationRad : 0) + areaRot;
+        spr._eeAreaRotApplied = !!areaRot;
       }
       spr._eeWorldX = finalX;
       spr._eeBaseY = finalY;
@@ -5916,8 +6243,8 @@ window.LevelObject = class LevelObject {
       if (!col) continue;
       const startX = col._eeInitialBaseX !== undefined ? col._eeInitialBaseX : (col._origBaseX ?? col.x);
       const startY = col._eeInitialBaseY !== undefined ? col._eeInitialBaseY : (col._origBaseY ?? col.y);
-      let finalX = startX + mx;
-      let finalY = startY - my;
+      let finalX = startX + mx + (col._eeAreaMoveX || 0);
+      let finalY = startY - my - (col._eeAreaMoveY || 0);
       for (let k = 0; k < flippedEnd; k += 6) {
         let px;
         let py;
@@ -5938,12 +6265,14 @@ window.LevelObject = class LevelObject {
       col.y = finalY;
       col._baseX = finalX;
       col._baseY = finalY;
-      if (spin) {
-        const rotDeg = (col._eeInitialRotationDegrees !== undefined ? col._eeInitialRotationDegrees : 0) + combo.rotAddDeg;
+      const colAreaRot = col._eeAreaRot || 0;
+      if (spin || colAreaRot || col._eeAreaRotApplied) {
+        const rotDeg = (col._eeInitialRotationDegrees !== undefined ? col._eeInitialRotationDegrees : 0) + (spin ? combo.rotAddDeg : 0) + (colAreaRot * 180 / Math.PI);
         col.rotationDegrees = rotDeg;
         col._baseRotationDegrees = rotDeg;
         if (col._origRotationDegrees !== undefined) col._origRotationDegrees = rotDeg;
       }
+      col._eeAreaRotApplied = !!colAreaRot;
       if (col._eeCollisionSectionIndex !== Math.max(0, Math.floor(finalX / 400))) this._refreshCollisionSection(col);
     }
   }
@@ -6394,6 +6723,752 @@ window.LevelObject = class LevelObject {
     }
   }
 
+  _spawnCounterLabel(levelObj, objectDef, linkedObjectId) {
+    const scene = this._scene;
+    if (!scene || !levelObj) return null;
+    const worldX = levelObj.x * 2;
+    const baseY = b(levelObj.y * 2);
+    const raw = levelObj._raw || {};
+    const itemId = parseInt(raw[80] ?? raw["80"] ?? 0, 10) || 0;
+    const textScale = parseFloat(raw[32] ?? raw["32"] ?? 1) || 1;
+    const size = Math.max(18, Math.round(40 * textScale));
+    let label = null;
+    if (scene.cache?.bitmapFont?.has && scene.cache.bitmapFont.has("bigFont")) {
+      label = scene.add.bitmapText(worldX, baseY, "bigFont", "0", size).setOrigin(0.5);
+    } else {
+      label = scene.add.text(worldX, baseY, "0", {
+        fontFamily: "Pusab, Arial, sans-serif",
+        fontSize: `${size}px`,
+        color: "#ffffff",
+        stroke: "#000000",
+        strokeThickness: 4
+      }).setOrigin(0.5);
+    }
+    label.setDepth(9.5);
+    label._eeLayer = 1;
+    label._eeWorldX = worldX;
+    label._eeBaseY = baseY;
+    label._eeZDepth = 9.5;
+    label._eeOrigAlpha = 1;
+    label._eeTextObject = true;
+    label._eeCounterLabel = true;
+    const colorChannel = parseInt(raw[21] ?? raw["21"] ?? 0, 10) || 0;
+    this._counterLabels.push({ sprite: label, itemId, colorChannel, text: "0" });
+    this._addToSection(label);
+    if (Number.isInteger(linkedObjectId)) {
+      if (!this.objectSprites[linkedObjectId]) this.objectSprites[linkedObjectId] = [];
+      this.objectSprites[linkedObjectId].push(label);
+    }
+    this._updateCounterLabels();
+    return label;
+  }
+
+  _updateCounterLabels() {
+    if (!this._counterLabels || !this._counterLabels.length) return;
+    const cm = this._scene && this._scene._colorManager;
+    for (const entry of this._counterLabels) {
+      const spr = entry.sprite;
+      if (!spr || !spr.active) continue;
+      const value = this._itemCounts[entry.itemId] || 0;
+      const text = String(value);
+      if (entry.text !== text) {
+        entry.text = text;
+        if (typeof spr.setText === "function") spr.setText(text);
+      }
+      if (entry.colorChannel && cm && typeof cm.getHex === "function" && typeof spr.setTint === "function") {
+        const hex = cm.getHex(entry.colorChannel);
+        if (spr.tintTopLeft !== hex) spr.setTint(hex);
+      }
+    }
+  }
+
+  _persistentItemKey(itemId) {
+    return "ttg_persistItem_" + (window.currentlevel?.[2] || "level") + "_" + itemId;
+  }
+  _loadPersistentItem(itemId) {
+    try {
+      const raw = localStorage.getItem(this._persistentItemKey(itemId));
+      if (raw === null) return null;
+      const num = Number(raw);
+      return Number.isFinite(num) ? num : null;
+    } catch (_e) { return null; }
+  }
+  _savePersistentItem(itemId, value) {
+    try { localStorage.setItem(this._persistentItemKey(itemId), String(value)); } catch (_e) {}
+  }
+  _setItemCount(itemId, value) {
+    const id = parseInt(itemId, 10) || 0;
+    if (!id) return;
+    const next = Math.round(Number(value) || 0);
+    this._itemCounts[id] = next;
+    if (this._persistentItemFlags && this._persistentItemFlags[id]) this._savePersistentItem(id, next);
+    this._updateCounterLabels();
+    this._checkCountTriggers(id, this._scene?._colorManager);
+  }
+
+  _parseTriggerGroups(rawValue) {
+    return String(rawValue ?? "").split(".").map(n => parseInt(n, 10)).filter(n => Number.isFinite(n) && n > 0);
+  }
+
+  _getAreaCenter(trig) {
+    const scene = this._scene || {};
+    const special = parseInt(trig.centerSpecial ?? 0, 10);
+    let cx = Number(scene._playerWorldX ?? this._cameraXRef?._v ?? 0) || 0;
+    let cy = 460 - (Number(scene._state?.y ?? 0) || 0);
+    if (special === -2) {
+      cy = 460 - (Number(scene._state2?.y ?? 0) || 0);
+    } else if (special === -3) {
+      const camX = Number(scene._cameraX ?? 0) || 0;
+      const camY = Number(scene._cameraY ?? 0) || 0;
+      cx = camX + screenWidth / 2;
+      cy = camY + screenHeight / 2;
+    }
+    if ((trig.centerGroup || 0) > 0) {
+      const c = this._getGroupCenter(trig.centerGroup);
+      if (c) { cx = c.cx; cy = c.cy; }
+    }
+    return { x: cx + (trig.offsetX || 0), y: cy - (trig.offsetY || 0) };
+  }
+
+  _getAreaFactor(trig, wx, wy, center) {
+    const dx = wx - center.x;
+    const dy = wy - center.y;
+    const radius = Math.max(1, (Number(trig.length) || 150) * 2);
+    let t = Math.min(1, Math.sqrt(dx * dx + dy * dy) / radius);
+    const dz = Math.max(0, Math.min(0.95, Number(trig.deadzone) || 0));
+    if (dz > 0) t = Math.max(0, Math.min(1, (t - dz) / (1 - dz)));
+    if (trig.inwards) t = 1 - t;
+    const easing = Number(trig.areaEasing) || 0;
+    if (easing) t = Easing.sample(easing, Number(trig.areaEasingRate) || 2, t);
+    return Math.max(0, Math.min(1, t));
+  }
+
+  _areaMoveVector(trig, t, wx, wy, center) {
+    if (trig.xyMode) return { dx: (Number(trig.moveX) || 0) * 2 * t, dy: -(Number(trig.moveY) || 0) * 2 * t };
+    if (trig.relative) {
+      let dx = wx - center.x;
+      let dy = wy - center.y;
+      const len = Math.sqrt(dx * dx + dy * dy) || 1;
+      const rfade = Math.max(0, Math.min(0.95, Number(trig.rfade) || 0));
+      const dist = (Number(trig.moveDist) || 0) * 2 * t * (1 - rfade);
+      return { dx: (dx / len) * dist, dy: (dy / len) * dist };
+    }
+    const rad = (Number(trig.moveAngle) || 0) * Math.PI / 180;
+    const dist = (Number(trig.moveDist) || 0) * 2 * t;
+    return { dx: Math.sin(rad) * dist, dy: Math.cos(rad) * dist };
+  }
+
+  _applyAreaEdit(edit) {
+    if (!edit || !this._areaTriggers || !this._areaTriggers.length) return;
+    const wanted = edit.useEid ? edit.effectId : edit.groupEffectId;
+    let target = this._activeAreaEffects.find(t => t && !t.stopped && t.effectId === wanted);
+    if (!target) target = this._areaTriggers.find(t => t && t.effectId === wanted);
+    if (!target && edit.useEid && edit.effectId > 0) target = this._areaTriggers.find(t => t && t.effectId === edit.effectId);
+    if (!target) return;
+    const fields = ["length", "offsetX", "offsetY", "deadzone", "modFront", "modBack", "areaEasing", "areaEasingRate", "areaEasing2", "areaEasing2Rate", "moveDist", "moveAngle", "rfade", "xyMode", "moveX", "moveY", "rotation", "scaleX", "scaleY", "fromOpacity", "toOpacity", "tintChannel", "tintAmount"];
+    for (const field of fields) {
+      if (edit[field] !== undefined) target[field] = edit[field];
+    }
+  }
+
+  checkAreaTriggers(playerX) {
+    while (this._areaTriggerIdx < this._areaTriggers.length) {
+      const trig = this._areaTriggers[this._areaTriggerIdx];
+      if (trig.x > playerX) break;
+      this._areaTriggerIdx++;
+      if (trig.spawnTriggered || trig.touchTriggered || trig.stopped || trig.active) continue;
+      if (!this._isTriggerSaveObjectLive(trig.uid) || this._isTriggerToggledOff(trig)) continue;
+      trig.active = true;
+      trig.elapsed = 0;
+      if (!this._activeAreaEffects.includes(trig)) this._activeAreaEffects.push(trig);
+    }
+  }
+
+  checkTouchAreaTriggers(playerX, playerY) {
+    const px = Number(playerX) || 0;
+    const py = Number(playerY) || 0;
+    this._touchAreaTriggerActivated ||= new Set();
+    const halfHitbox = 30 + (typeof playerSize === "number" ? playerSize : 20);
+    for (const trig of this._nearTrigs(this._areaTriggers, px, halfHitbox)) {
+      if (!trig || !trig.touchTriggered || trig.spawnTriggered || trig.stopped || trig.active) continue;
+      if (!this._isTriggerSaveObjectLive(trig.uid) || this._isTriggerToggledOff(trig)) continue;
+      const uid = trig.uid ?? `${trig.x},${trig.y},${trig.kind}`;
+      if (this._touchAreaTriggerActivated.has(uid)) continue;
+      if (Math.abs(px - trig.x) <= halfHitbox && Math.abs(py - (trig.y ?? 0)) <= halfHitbox) {
+        this._touchAreaTriggerActivated.add(uid);
+        trig.active = true;
+        trig.elapsed = 0;
+        if (!this._activeAreaEffects.includes(trig)) this._activeAreaEffects.push(trig);
+      }
+    }
+  }
+
+  checkAreaEditTriggers(playerX) {
+    while (this._areaEditTriggerIdx < this._areaEditTriggers.length) {
+      const trig = this._areaEditTriggers[this._areaEditTriggerIdx];
+      if (trig.x > playerX) break;
+      this._areaEditTriggerIdx++;
+      if (trig.spawnTriggered || trig.touchTriggered || !this._isTriggerSaveObjectLive(trig.uid) || this._isTriggerToggledOff(trig)) continue;
+      this._applyAreaEdit(trig);
+    }
+  }
+
+  checkTouchAreaEditTriggers(playerX, playerY) {
+    const px = Number(playerX) || 0;
+    const py = Number(playerY) || 0;
+    this._touchAreaEditTriggerActivated ||= new Set();
+    const halfHitbox = 30 + (typeof playerSize === "number" ? playerSize : 20);
+    for (const trig of this._nearTrigs(this._areaEditTriggers, px, halfHitbox)) {
+      if (!trig || !trig.touchTriggered || trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
+      const uid = trig.uid ?? `${trig.x},${trig.y},${trig.kind}`;
+      if (this._touchAreaEditTriggerActivated.has(uid)) continue;
+      if (Math.abs(px - trig.x) <= halfHitbox && Math.abs(py - (trig.y ?? 0)) <= halfHitbox) {
+        this._touchAreaEditTriggerActivated.add(uid);
+        this._applyAreaEdit(trig);
+      }
+    }
+  }
+
+  checkAreaStopTriggers(playerX) {
+    while (this._areaStopTriggerIdx < this._areaStopTriggers.length) {
+      const trig = this._areaStopTriggers[this._areaStopTriggerIdx];
+      if (trig.x > playerX) break;
+      this._areaStopTriggerIdx++;
+      if (trig.spawnTriggered || trig.touchTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
+      this._applyAreaStop(trig);
+    }
+  }
+
+  checkTouchAreaStopTriggers(playerX, playerY) {
+    const px = Number(playerX) || 0;
+    const py = Number(playerY) || 0;
+    this._touchAreaStopTriggerActivated ||= new Set();
+    const halfHitbox = 30 + (typeof playerSize === "number" ? playerSize : 20);
+    for (const trig of this._nearTrigs(this._areaStopTriggers, px, halfHitbox)) {
+      if (!trig || !trig.touchTriggered || trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
+      const uid = trig.uid ?? `${trig.x},${trig.y},${trig.kind}`;
+      if (this._touchAreaStopTriggerActivated.has(uid)) continue;
+      if (Math.abs(px - trig.x) <= halfHitbox && Math.abs(py - (trig.y ?? 0)) <= halfHitbox) {
+        this._touchAreaStopTriggerActivated.add(uid);
+        this._applyAreaStop(trig);
+      }
+    }
+  }
+
+  _applyAreaStop(trig) {
+    if (!trig) return;
+    const wantEnter = trig.kind === 3023;
+    for (const active of this._activeAreaEffects) {
+      if (!active || active.stopped) continue;
+      if (!!active.enter !== wantEnter) continue;
+      const targetMatch = !trig.targetGroup || active.targetGroup === trig.targetGroup;
+      const effectMatch = trig.effectId && active.effectId === trig.effectId;
+      const selfMatch = active === trig || active.uid === trig.uid;
+      if (selfMatch || targetMatch || effectMatch) active.stopped = true;
+    }
+  }
+
+  stepAreaTriggers(dt) {
+    if (!this._activeAreaEffects || !this._activeAreaEffects.length) return;
+    const usedGroups = new Set();
+    for (const trig of this._activeAreaEffects) {
+      if (trig.targetGroup > 0) usedGroups.add(trig.targetGroup);
+    }
+    if (!usedGroups.size) return;
+    const dirty = this._getDirtyGroupSet();
+    let changed = false;
+    for (const gid of usedGroups) {
+      const sprites = this._groupSprites[gid];
+      if (sprites) {
+        for (const spr of sprites) {
+          if (!spr || !spr.active) continue;
+          if (spr._eeAreaOpacity !== undefined && spr._eeAreaOpacity !== 1) { spr._eeAreaOpacity = 1; spr.setAlpha(this._getGroupOpacityForSprite(spr)); }
+          if (spr._eeAreaMoveX || spr._eeAreaMoveY || spr._eeAreaRot) changed = true;
+          const hadAreaScale = (spr._eeAreaScaleX !== undefined && spr._eeAreaScaleX !== 1) || (spr._eeAreaScaleY !== undefined && spr._eeAreaScaleY !== 1);
+          spr._eeAreaOpacity = 1;
+          spr._eeAreaMoveX = 0; spr._eeAreaMoveY = 0; spr._eeAreaRot = 0;
+          spr._eeAreaScaleX = 1; spr._eeAreaScaleY = 1;
+          spr._eeAreaTint = null;
+          if (hadAreaScale) this._setEffectScale(spr, spr._eeEffectMult ?? 1);
+        }
+      }
+      const cols = this._groupColliders?.[gid];
+      if (cols) {
+        for (const col of cols) {
+          if (!col) continue;
+          if (col._eeAreaMoveX || col._eeAreaMoveY || col._eeAreaRot) changed = true;
+          col._eeAreaMoveX = 0; col._eeAreaMoveY = 0; col._eeAreaRot = 0;
+        }
+      }
+    }
+    const cm = this._scene && this._scene._colorManager;
+    for (let i = this._activeAreaEffects.length - 1; i >= 0; i--) {
+      const trig = this._activeAreaEffects[i];
+      if (!trig) { this._activeAreaEffects.splice(i, 1); continue; }
+      trig.elapsed = (trig.elapsed || 0) + dt;
+      if (trig.stopped) {
+        this._activeAreaEffects.splice(i, 1);
+        changed = true;
+        continue;
+      }
+      if (!this._isTriggerSaveObjectLive(trig.uid) || this._isTriggerToggledOff(trig)) continue;
+      const targetGroup = trig.targetGroup || 0;
+      let sprites = targetGroup > 0 ? this._groupSprites[targetGroup] : null;
+      let cols = targetGroup > 0 ? this._groupColliders?.[targetGroup] : null;
+      if (trig.enter && trig.enterChannel) {
+        const matched = [];
+        for (const gid in this._groupSprites) {
+          for (const spr of this._groupSprites[gid] || []) {
+            if (spr && spr._eeEnterChannel === trig.enterChannel) matched.push(spr);
+          }
+        }
+        if (matched.length) sprites = matched;
+      }
+      if (!sprites || !sprites.length) continue;
+      const center = this._getAreaCenter(trig);
+      const ramp = trig.duration > 0 ? Math.min(1, (trig.elapsed || 0) / trig.duration) : 1;
+      let touchedGroup = false;
+      for (const spr of sprites) {
+        if (!spr || !spr.active) continue;
+        const wx = spr._eeWorldX ?? spr.x;
+        const wy = spr._eeBaseY ?? spr.y;
+        const t = this._getAreaFactor(trig, wx, wy, center) * ramp;
+        if (t <= 0) continue;
+        if (trig.kind === 3006) {
+          const v = this._areaMoveVector(trig, t, wx, wy, center);
+          spr._eeAreaMoveX = (spr._eeAreaMoveX || 0) + v.dx;
+          spr._eeAreaMoveY = (spr._eeAreaMoveY || 0) + v.dy;
+          touchedGroup = true;
+        } else if (trig.kind === 3007) {
+          spr._eeAreaRot = (spr._eeAreaRot || 0) + (Number(trig.rotation) || 0) * Math.PI / 180 * t;
+          touchedGroup = true;
+        } else if (trig.kind === 3008) {
+          const fx = 1 + ((Number(trig.scaleX) || 1) - 1) * t;
+          const fy = 1 + ((Number(trig.scaleY) || 1) - 1) * t;
+          spr._eeAreaScaleX = (spr._eeAreaScaleX ?? 1) * fx;
+          spr._eeAreaScaleY = (spr._eeAreaScaleY ?? 1) * fy;
+          this._setEffectScale(spr, spr._eeEffectMult ?? 1);
+        } else if (trig.kind === 3009) {
+          const from = trig.fromOpacity ?? 1;
+          const to = trig.toOpacity ?? 1;
+          spr._eeAreaOpacity = (spr._eeAreaOpacity ?? 1) * (from + (to - from) * t);
+          spr.setAlpha(this._getGroupOpacityForSprite(spr));
+        } else if (trig.kind === 3010) {
+          const hex = cm && trig.tintChannel ? cm.getHex(trig.tintChannel) : 0xffffff;
+          const base = spr.tintTopLeft ?? 0xffffff;
+          const br = (base >> 16) & 255, bg = (base >> 8) & 255, bb = base & 255;
+          const tr = (hex >> 16) & 255, tg = (hex >> 8) & 255, tb = hex & 255;
+          const amt = Math.max(0, Math.min(1, (trig.tintAmount ?? 0) * t));
+          const mixed = (Math.round(br + (tr - br) * amt) << 16) | (Math.round(bg + (tg - bg) * amt) << 8) | Math.round(bb + (tb - bb) * amt);
+          spr._eeAreaTint = true;
+          if (typeof spr.setTint === "function") spr.setTint(mixed);
+        }
+      }
+      if (trig.kind === 3006 && cols && cols.length) {
+        for (const col of cols) {
+          if (!col) continue;
+          const wx = col.x;
+          const wy = 460 - col.y;
+          const t = this._getAreaFactor(trig, wx, wy, center) * ramp;
+          if (t <= 0) continue;
+          const v = this._areaMoveVector(trig, t, wx, wy, center);
+          col._eeAreaMoveX = (col._eeAreaMoveX || 0) + v.dx;
+          col._eeAreaMoveY = (col._eeAreaMoveY || 0) + v.dy;
+          touchedGroup = true;
+        }
+      } else if (trig.kind === 3007 && cols && cols.length) {
+        for (const col of cols) {
+          if (!col) continue;
+          const t = this._getAreaFactor(trig, col.x, 460 - col.y, center) * ramp;
+          if (t <= 0) continue;
+          col._eeAreaRot = (col._eeAreaRot || 0) + (Number(trig.rotation) || 0) * Math.PI / 180 * t;
+          touchedGroup = true;
+        }
+      }
+      if (touchedGroup && targetGroup > 0) dirty.add(targetGroup);
+    }
+    if (!changed && !dirty.size) return;
+    this._applyGroupTransforms(dirty);
+    this._updateCounterLabels();
+  }
+
+  resetAreaTriggers() {
+    this._areaForceApply = true;
+    this._areaTriggerIdx = 0;
+    this._areaEditTriggerIdx = 0;
+    this._areaStopTriggerIdx = 0;
+    this._activeAreaEffects = [];
+    this._touchAreaTriggerActivated = new Set();
+    this._touchAreaEditTriggerActivated = new Set();
+    this._touchAreaStopTriggerActivated = new Set();
+    for (const trig of this._areaTriggers || []) {
+      trig.active = false;
+      trig.stopped = false;
+      trig.elapsed = 0;
+    }
+    for (const gid in this._groupSprites) {
+      for (const spr of this._groupSprites[gid] || []) {
+        if (!spr || !spr.active) continue;
+        if (spr._eeAreaOpacity !== undefined && spr._eeAreaOpacity !== 1) {
+          spr._eeAreaOpacity = 1;
+          spr.setAlpha(this._getGroupOpacityForSprite(spr));
+        }
+        const hadAreaScale = (spr._eeAreaScaleX !== undefined && spr._eeAreaScaleX !== 1) || (spr._eeAreaScaleY !== undefined && spr._eeAreaScaleY !== 1);
+        spr._eeAreaOpacity = 1;
+        spr._eeAreaMoveX = 0; spr._eeAreaMoveY = 0; spr._eeAreaRot = 0;
+        spr._eeAreaScaleX = 1; spr._eeAreaScaleY = 1; spr._eeAreaTint = null;
+        if (hadAreaScale) this._setEffectScale(spr, spr._eeEffectMult ?? 1);
+      }
+      for (const col of this._groupColliders?.[gid] || []) {
+        if (!col) continue;
+        col._eeAreaMoveX = 0; col._eeAreaMoveY = 0; col._eeAreaRot = 0;
+      }
+    }
+  }
+
+  checkTeleportTriggers(playerX) {
+    while (this._teleportTriggerIdx < this._teleportTriggers.length) {
+      const trig = this._teleportTriggers[this._teleportTriggerIdx];
+      if (trig.x > playerX) break;
+      this._teleportTriggerIdx++;
+      if (trig.spawnTriggered || trig.touchTriggered || trig._fired || !this._isTriggerSaveObjectLive(trig.uid)) continue;
+      trig._fired = true;
+      this._executeTeleportTrigger(trig);
+    }
+  }
+
+  checkTouchTeleportTriggers(playerX, playerY) {
+    const px = Number(playerX) || 0;
+    const py = Number(playerY) || 0;
+    this._touchTeleportTriggerActivated ||= new Set();
+    const halfHitbox = 30 + (typeof playerSize === "number" ? playerSize : 20);
+    for (const trig of this._nearTrigs(this._teleportTriggers, px, halfHitbox)) {
+      if (!trig || !trig.touchTriggered || trig.spawnTriggered || trig._fired || !this._isTriggerSaveObjectLive(trig.uid)) continue;
+      const uid = trig.uid ?? `${trig.x},${trig.y},${trig.targetGroup}`;
+      if (this._touchTeleportTriggerActivated.has(uid)) continue;
+      if (Math.abs(px - trig.x) <= halfHitbox && Math.abs(py - (trig.y ?? 0)) <= halfHitbox) {
+        this._touchTeleportTriggerActivated.add(uid);
+        trig._fired = true;
+        this._executeTeleportTrigger(trig);
+      }
+    }
+  }
+
+  _executeTeleportTrigger(trig) {
+    const scene = this._scene;
+    if (!scene || !trig || !(trig.targetGroup > 0)) return;
+    const target = this._getGroupCenter(trig.targetGroup);
+    if (!target) return;
+    const px = Number(scene._playerWorldX ?? 0) || 0;
+    const py = Number(scene._state?.y ?? 0) || 0;
+    const nx = trig.ignoreX ? px : target.cx;
+    const ny = trig.ignoreY ? py : (460 - target.cy);
+    scene._playerWorldX = nx;
+    if (scene._state) {
+      scene._state.y = ny;
+      scene._state.yVelocity = 0;
+    }
+    if (trig.instantCamera) {
+      scene._cameraX = nx - (typeof centerX === "number" ? centerX : screenWidth / 2);
+      scene._cameraXRef && (scene._cameraXRef._v = scene._cameraX);
+    }
+  }
+
+  resetTeleportTriggers() {
+    this._teleportTriggerIdx = 0;
+    this._touchTeleportTriggerActivated = new Set();
+    for (const trig of this._teleportTriggers || []) trig._fired = false;
+  }
+
+  checkCameraEdgeTriggers(playerX) {
+    while (this._cameraEdgeTriggerIdx < this._cameraEdgeTriggers.length) {
+      const trig = this._cameraEdgeTriggers[this._cameraEdgeTriggerIdx];
+      if (trig.x > playerX) break;
+      this._cameraEdgeTriggerIdx++;
+      if (trig.spawnTriggered || trig.touchTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
+      if (trig.edge >= 1 && trig.edge <= 4) this._camEdges[trig.edge - 1] = Math.max(0, parseInt(trig.targetGroup, 10) || 0);
+    }
+  }
+
+  checkTouchCameraEdgeTriggers(playerX, playerY) {
+    const px = Number(playerX) || 0;
+    const py = Number(playerY) || 0;
+    this._touchCameraEdgeTriggerActivated ||= new Set();
+    const halfHitbox = 30 + (typeof playerSize === "number" ? playerSize : 20);
+    for (const trig of this._nearTrigs(this._cameraEdgeTriggers, px, halfHitbox)) {
+      if (!trig || !trig.touchTriggered || trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
+      const uid = trig.uid ?? `${trig.x},${trig.y},${trig.edge}`;
+      if (this._touchCameraEdgeTriggerActivated.has(uid)) continue;
+      if (Math.abs(px - trig.x) <= halfHitbox && Math.abs(py - (trig.y ?? 0)) <= halfHitbox) {
+        this._touchCameraEdgeTriggerActivated.add(uid);
+        if (trig.edge >= 1 && trig.edge <= 4) this._camEdges[trig.edge - 1] = Math.max(0, parseInt(trig.targetGroup, 10) || 0);
+      }
+    }
+  }
+
+  resetCameraEdges() {
+    this._cameraEdgeTriggerIdx = 0;
+    this._touchCameraEdgeTriggerActivated = new Set();
+    this._camEdges = [0, 0, 0, 0];
+  }
+
+  _getCameraEdgeBounds() {
+    const edges = this._camEdges;
+    if (!edges || (!edges[0] && !edges[1] && !edges[2] && !edges[3])) return null;
+    const groupBounds = (gid) => {
+      if (!gid) return null;
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      const scan = (list) => {
+        if (!list) return;
+        for (const spr of list) {
+          if (!spr || !spr.active) continue;
+          const wx = spr._eeWorldX ?? spr.x;
+          const wy = spr._eeBaseY ?? spr.y;
+          if (!Number.isFinite(wx) || !Number.isFinite(wy)) continue;
+          if (wx < minX) minX = wx;
+          if (wx > maxX) maxX = wx;
+          if (wy < minY) minY = wy;
+          if (wy > maxY) maxY = wy;
+        }
+      };
+      scan(this._groupSprites?.[gid]);
+      const cols = this._groupColliders?.[gid];
+      if (cols) for (const col of cols) {
+        if (!col) continue;
+        const wx = col.x, wy = 460 - col.y;
+        if (wx < minX) minX = wx; if (wx > maxX) maxX = wx;
+        if (wy < minY) minY = wy; if (wy > maxY) maxY = wy;
+      }
+      if (!Number.isFinite(minX)) return null;
+      return { minX, maxX, minY, maxY };
+    };
+    return {
+      left: groupBounds(edges[0]), right: groupBounds(edges[1]),
+      up: groupBounds(edges[2]), down: groupBounds(edges[3])
+    };
+  }
+
+  clampCameraToEdges(camX, camY) {
+    const bounds = this._getCameraEdgeBounds();
+    if (!bounds) return { x: camX, y: camY };
+    let x = camX, y = camY;
+    if (bounds.left) x = Math.max(x, bounds.left.maxX);
+    if (bounds.right) x = Math.min(x, bounds.right.minX - screenWidth);
+    if (bounds.up) y = Math.max(y, bounds.up.maxY);
+    if (bounds.down) y = Math.min(y, bounds.down.minY - screenHeight);
+    return { x, y };
+  }
+
+  checkOptionTriggers(playerX) {
+    while (this._optionTriggerIdx < this._optionTriggers.length) {
+      const trig = this._optionTriggers[this._optionTriggerIdx];
+      if (trig.x > playerX) break;
+      this._optionTriggerIdx++;
+      if (trig.spawnTriggered || trig.touchTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
+      this._applyOptionTrigger(trig);
+    }
+  }
+
+  checkTouchOptionTriggers(playerX, playerY) {
+    const px = Number(playerX) || 0;
+    const py = Number(playerY) || 0;
+    this._touchOptionTriggerActivated ||= new Set();
+    const halfHitbox = 30 + (typeof playerSize === "number" ? playerSize : 20);
+    for (const trig of this._nearTrigs(this._optionTriggers, px, halfHitbox)) {
+      if (!trig || !trig.touchTriggered || trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
+      const uid = trig.uid ?? `${trig.x},${trig.y}`;
+      if (this._touchOptionTriggerActivated.has(uid)) continue;
+      if (Math.abs(px - trig.x) <= halfHitbox && Math.abs(py - (trig.y ?? 0)) <= halfHitbox) {
+        this._touchOptionTriggerActivated.add(uid);
+        this._applyOptionTrigger(trig);
+      }
+    }
+  }
+
+  _applyOptionTrigger(trig) {
+    if (!trig) return;
+    const state = this._optionsState || (this._optionsState = { hideAttempts: false, hideGround: false, hideMg: false, hideP1: false, hideP2: false, controlsOff: [false, false] });
+    const setOpt = (value, apply) => { if (value === 1) apply(true); else if (value === -1) apply(false); };
+    setOpt(trig.hideAttempts, v => { state.hideAttempts = v; });
+    setOpt(trig.hideGround, v => { state.hideGround = v; });
+    setOpt(trig.hideMg, v => { state.hideMg = v; });
+    setOpt(trig.hideP1, v => { state.hideP1 = v; });
+    setOpt(trig.hideP2, v => { state.hideP2 = v; });
+    setOpt(trig.unlinkDualGravity, v => { state.unlinkDualGravity = v; });
+    if (trig.disableP1Controls !== 0) state.controlsOff[0] = trig.disableP1Controls === 1;
+    if (trig.disableP2Controls !== 0) state.controlsOff[1] = trig.disableP2Controls === 1;
+    setOpt(trig.audioOnDeath, v => { state.audioOnDeath = v; });
+    setOpt(trig.noDeathSfx, v => { state.noDeathSfx = v; });
+    this.applyOptionsState(this._scene);
+  }
+
+  applyOptionsState(scene) {
+    const state = this._optionsState || {};
+    const sc = scene || this._scene;
+    if (!sc) return state;
+    if (sc._attemptsLabel) {
+      if (state.hideAttempts) {
+        if (sc._attemptsLabel.visible) sc._attemptsLabel.setVisible(false);
+      }
+    }
+    const hiddenByOptions = !!state.hideP1 && !this._isDual;
+    if (sc._player && typeof sc._player.setHidden === "function") {
+      sc._player.setHidden(!!this.playerHidden || (!!state.hideP1 && !this._isDual));
+    }
+    if (sc._player2 && typeof sc._player2.setHidden === "function") {
+      sc._player2.setHidden(!!this.playerHidden || !!state.hideP2);
+    }
+    return state;
+  }
+
+  resetOptionTriggers() {
+    this._optionTriggerIdx = 0;
+    this._touchOptionTriggerActivated = new Set();
+    this._optionsState = { hideAttempts: false, hideGround: false, hideMg: false, hideP1: false, hideP2: false, controlsOff: [false, false], audioOnDeath: true, noDeathSfx: false };
+  }
+
+  checkPersistentItemTriggers(playerX) {
+    while (this._persistentItemTriggerIdx < this._persistentItemTriggers.length) {
+      const trig = this._persistentItemTriggers[this._persistentItemTriggerIdx];
+      if (trig.x > playerX) break;
+      this._persistentItemTriggerIdx++;
+      if (trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
+      const itemId = parseInt(trig.itemId, 10) || 0;
+      if (!itemId) continue;
+      if (trig.reset) {
+        this._persistentItemFlags[itemId] = false;
+        this._setItemCount(itemId, 0);
+        this._savePersistentItem(itemId, 0);
+      } else if (trig.persistent || trig.targetAll) {
+        this._persistentItemFlags[itemId] = true;
+        const saved = this._loadPersistentItem(itemId);
+        if (saved !== null && this._itemCounts[itemId] === undefined) this._itemCounts[itemId] = saved;
+        this._updateCounterLabels();
+        this._checkCountTriggers(itemId, this._scene?._colorManager);
+      }
+    }
+  }
+
+  resetPersistentItemTriggers() {
+    this._persistentItemTriggerIdx = 0;
+    this._persistentItemFlags = {};
+  }
+
+  checkNoEnterEffectTriggers(playerX) {
+    while (this._noEnterEffectTriggerIdx < this._noEnterEffectTriggers.length) {
+      const trig = this._noEnterEffectTriggers[this._noEnterEffectTriggerIdx];
+      if (trig.x > playerX) break;
+      this._noEnterEffectTriggerIdx++;
+      if (trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
+      for (const enter of this._areaTriggers || []) {
+        if (!enter || !enter.enter) continue;
+        if (!trig.channel || enter.enterChannel === trig.channel) enter.stopped = true;
+      }
+      const idx = this._activeEnterEffect !== undefined ? 0 : 0;
+      if (!trig.channel) { this._activeEnterEffect = 0; this._activeExitEffect = 0; }
+    }
+  }
+
+  resetNoEnterEffectTriggers() {
+    this._noEnterEffectTriggerIdx = 0;
+  }
+
+  checkLensTriggers(playerX) {
+    while (this._lensTriggerIdx < this._lensTriggers.length) {
+      const trig = this._lensTriggers[this._lensTriggerIdx];
+      if (trig.x > playerX) break;
+      this._lensTriggerIdx++;
+      if (trig.spawnTriggered || trig.touchTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
+      this._startLensTrigger(trig);
+    }
+  }
+
+  checkTouchLensTriggers(playerX, playerY) {
+    const px = Number(playerX) || 0;
+    const py = Number(playerY) || 0;
+    this._touchLensTriggerActivated ||= new Set();
+    const halfHitbox = 30 + (typeof playerSize === "number" ? playerSize : 20);
+    for (const trig of this._nearTrigs(this._lensTriggers, px, halfHitbox)) {
+      if (!trig || !trig.touchTriggered || trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
+      const uid = trig.uid ?? `${trig.x},${trig.y}`;
+      if (this._touchLensTriggerActivated.has(uid)) continue;
+      if (Math.abs(px - trig.x) <= halfHitbox && Math.abs(py - (trig.y ?? 0)) <= halfHitbox) {
+        this._touchLensTriggerActivated.add(uid);
+        this._startLensTrigger(trig);
+      }
+    }
+  }
+
+  _startLensTrigger(trig) {
+    if (!trig) return;
+    this._lensState.target = trig.targetPlayer1 ? 1 : (trig.targetGroup > 0 ? trig.targetGroup : 1);
+    this._lensTweens = [];
+    const fields = [
+      ["strength", trig.strength], ["size", trig.size], ["fade", trig.fade],
+      ["offX", trig.offX], ["offY", trig.offY]
+    ];
+    for (const [field, to] of fields) {
+      const from = Number(this._lensState[field]) || 0;
+      if (trig.duration > 0) {
+        this._lensTweens.push({ trig, field, from, to: Number(to) || 0, elapsed: 0, duration: trig.duration });
+      } else {
+        this._lensState[field] = Number(to) || 0;
+      }
+    }
+    this._lensState.colorChannel = trig.colorChannel || 0;
+  }
+
+  stepLensTriggers(dt) {
+    if (!this._lensTweens || !this._lensTweens.length) { this._updateLensVisual(); return; }
+    let i = 0;
+    while (i < this._lensTweens.length) {
+      const tw = this._lensTweens[i];
+      tw.elapsed += dt;
+      const p = tw.duration > 0 ? Math.min(1, tw.elapsed / tw.duration) : 1;
+      const sample = Easing.sample(tw.trig.easingType ?? 0, tw.trig.easingRate ?? 2, p);
+      this._lensState[tw.field] = tw.from + (tw.to - tw.from) * sample;
+      if (p >= 1) this._lensTweens.splice(i, 1); else i++;
+    }
+    this._updateLensVisual();
+  }
+
+  _updateLensVisual() {
+    const scene = this._scene;
+    if (!scene) return;
+    const state = this._lensState || {};
+    const strength = Math.max(0, Number(state.strength) || 0);
+    if (!this._lensOverlay) {
+      if (strength <= 0.001) return;
+      const g = scene.add.graphics();
+      g.setDepth(9500);
+      g._eeLensOverlay = true;
+      this._lensOverlay = g;
+    }
+    const g = this._lensOverlay;
+    if (!g) return;
+    if (strength <= 0.001) { g.clear(); g.setVisible(false); return; }
+    g.setVisible(true);
+    g.clear();
+    const radius = Math.max(24, 180 * (Number(state.size) || 1));
+    const cx = screenWidth / 2 + (Number(state.offX) || 0) * screenWidth * 0.5;
+    const cy = screenHeight / 2 - (Number(state.offY) || 0) * screenHeight * 0.5;
+    const alpha = Math.max(0, Math.min(0.85, strength * 0.55));
+    g.fillStyle(0xffffff, alpha * 0.12);
+    g.fillCircle(cx, cy, radius);
+    g.lineStyle(Math.max(2, radius * 0.05), 0x7fe8ff, alpha);
+    g.strokeCircle(cx, cy, radius);
+    g.lineStyle(Math.max(1, radius * 0.025), 0xffffff, alpha * 0.6);
+    g.strokeCircle(cx, cy, radius * 0.86);
+  }
+
+  resetLensTriggers() {
+    this._lensTriggerIdx = 0;
+    this._touchLensTriggerActivated = new Set();
+    this._lensTweens = [];
+    this._lensState = { strength: 0, size: 0, fade: 0, offX: 0, offY: 0, target: 1 };
+    if (this._lensOverlay) { this._lensOverlay.clear(); this._lensOverlay.setVisible(false); }
+  }
+
   _startAlphaTriggerTween(trig) {
     if (!trig || !this._isTriggerSaveObjectLive(trig.uid)) return;
     const currentOpacity = this._groupOpacity[trig.targetGroup] ?? 1;
@@ -6758,7 +7833,7 @@ window.LevelObject = class LevelObject {
           if (top >= 0) op = opacities[top];
         }
         const baseAlpha = spr._eeOrigAlpha ?? 1;
-        const targetAlpha = baseAlpha * op * (spr._eeIsGlowSprite ? (spr._eeBlackGlow ? 1 : glowMultiplier) : 1) * (spr._eeApproachAlpha ?? 1);
+        const targetAlpha = baseAlpha * op * (spr._eeIsGlowSprite ? (spr._eeBlackGlow ? 1 : glowMultiplier) : 1) * (spr._eeApproachAlpha ?? 1) * (spr._eeAreaOpacity ?? 1);
         if (typeof spr.setAlpha === "function") spr.setAlpha(targetAlpha);
         if (spr._padParticleEmitter) {
           if (typeof spr._padParticleEmitter.setAlpha === "function") spr._padParticleEmitter.setAlpha(targetAlpha);
@@ -6779,7 +7854,7 @@ window.LevelObject = class LevelObject {
         if (!spr || !spr.active) continue;
         if (spr._eeActive) continue;
         const baseAlpha = spr._eeOrigAlpha ?? 1;
-        const targetAlpha = baseAlpha * (spr._eeIsGlowSprite ? (spr._eeBlackGlow ? 1 : this._getGlowAlphaMultiplier()) : 1) * (spr._eeApproachAlpha ?? 1);
+        const targetAlpha = baseAlpha * (spr._eeIsGlowSprite ? (spr._eeBlackGlow ? 1 : this._getGlowAlphaMultiplier()) : 1) * (spr._eeApproachAlpha ?? 1) * (spr._eeAreaOpacity ?? 1);
         if (typeof spr.setAlpha === "function") spr.setAlpha(targetAlpha);
         if (spr._padParticleEmitter) {
           if (typeof spr._padParticleEmitter.setAlpha === "function") spr._padParticleEmitter.setAlpha(1);
@@ -7530,9 +8605,14 @@ window.LevelObject = class LevelObject {
     if (!trig || !this._isTriggerSaveObjectLive(trig.uid)) return;
     const itemId = parseInt(trig.itemId ?? 0, 10);
     if (!itemId) return;
-    const count = parseInt(trig.count ?? 1, 10);
-    this._itemCounts[itemId] = (this._itemCounts[itemId] || 0) + count;
-    this._checkCountTriggers(itemId, colorManager);
+    const count = parseInt(trig.count ?? 1, 10) || 0;
+    const current = this._itemCounts[itemId] || 0;
+    let next;
+    if (trig.multiplyDivide === 1) next = Math.round(current * (Number(trig.modifier) || 1));
+    else if (trig.multiplyDivide === 2) next = Number(trig.modifier) ? Math.round(current / Number(trig.modifier)) : current;
+    else if (trig.override) next = count;
+    else next = current + (trig.subtract ? -count : count);
+    this._setItemCount(itemId, next);
   }
 
   checkPickupTriggers(playerX, colorManager) {
@@ -7567,6 +8647,8 @@ window.LevelObject = class LevelObject {
     this._pickupTriggerIdx = 0;
     this._touchPickupTriggerActivated = new Set();
     this._itemCounts = {};
+    this._persistentItemFlags = this._persistentItemFlags || {};
+    this._updateCounterLabels();
   }
 
   _armCountTrigger(trig, colorManager) {
@@ -8313,9 +9395,11 @@ window.LevelObject = class LevelObject {
     const baseX = baseUniform > 0 ? baseUniform : (spr._eeObjScaleX ?? 1);
     const baseY = baseUniform > 0 ? baseUniform : (spr._eeObjScaleY ?? 1);
     const pulse = spr._eePulseMult || 1;
+    const areaX = spr._eeAreaScaleX ?? 1;
+    const areaY = spr._eeAreaScaleY ?? 1;
     spr._eeEffectMult = multiplier;
-    const targetX = baseX * multiplier * pulse;
-    const targetY = baseY * multiplier * pulse;
+    const targetX = baseX * multiplier * pulse * areaX;
+    const targetY = baseY * multiplier * pulse * areaY;
     if (spr.scaleX !== targetX || spr.scaleY !== targetY) spr.setScale(targetX, targetY);
   }
   _getGroupOpacityForSprite(spr) {
@@ -8338,6 +9422,7 @@ window.LevelObject = class LevelObject {
       op *= spr._eeOrigAlpha;
     }
     if (spr && spr._eeApproachAlpha !== undefined) op *= spr._eeApproachAlpha;
+    if (spr && spr._eeAreaOpacity !== undefined) op *= spr._eeAreaOpacity;
     return op;
   }
 
