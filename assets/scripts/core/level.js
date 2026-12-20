@@ -1498,6 +1498,12 @@ window.LevelObject = class LevelObject {
     this.flushGroupTransformBatch();
   }
   loadLevel(levelData, preParsed = null) {
+    const sceneChildrenBefore = new Set(this._scene.children.list);
+    const containerChildrenBefore = {
+      additive: new Set(this.additiveContainer.list),
+      normal: new Set(this.container.list),
+      top: new Set(this.topContainer.list)
+    };
     let {
       objects: levelObjects,
       settings: settingslist
@@ -1542,6 +1548,72 @@ window.LevelObject = class LevelObject {
     this.checkTouchTriggers?.(0);
     window.levelObjects = levelObjects;
     window.settingslist = settingslist;
+    this._ownedSceneChildren = this._scene.children.list.filter(object => !sceneChildrenBefore.has(object));
+    this._ownedContainerChildren = {
+      additive: this.additiveContainer.list.filter(object => !containerChildrenBefore.additive.has(object)),
+      normal: this.container.list.filter(object => !containerChildrenBefore.normal.has(object)),
+      top: this.topContainer.list.filter(object => !containerChildrenBefore.top.has(object))
+    };
+  }
+  resetForReload() {
+    const scene = this._scene;
+    if (!scene) return;
+    const preserved = [];
+    const detachForeign = (container, kind) => {
+      if (!container || !Array.isArray(container.list)) return;
+      const owned = new Set((this._ownedContainerChildren && this._ownedContainerChildren[kind]) || []);
+      for (const child of container.list.slice()) {
+        if (owned.has(child)) continue;
+        container.remove(child, false);
+        preserved.push({ kind, child });
+      }
+    };
+    try { if (this._endPortalContainer) this._endPortalContainer.destroy(true); } catch (_error) {}
+    try { if (this._endPortalShine) this._endPortalShine.destroy(); } catch (_error) {}
+    try { if (this._endPortalEmitter) this._endPortalEmitter.destroy(); } catch (_error) {}
+    this._endPortalContainer = null;
+    this._endPortalShine = null;
+    this._endPortalEmitter = null;
+    detachForeign(this.additiveContainer, "additive");
+    detachForeign(this.container, "normal");
+    detachForeign(this.topContainer, "top");
+    const killTweensDeep = (object) => {
+      if (!object) return;
+      try { scene.tweens.killTweensOf(object); } catch (_error) {}
+      if (Array.isArray(object.list)) {
+        for (const child of object.list.slice()) killTweensDeep(child);
+      }
+    };
+    const destroyOwned = (object) => {
+      if (!object) return;
+      killTweensDeep(object);
+      try { object.destroy(true); } catch (_error) {}
+    };
+    const owned = this._ownedContainerChildren || {};
+    for (const kind of ["additive", "normal", "top"]) {
+      for (const child of (owned[kind] || []).slice()) destroyOwned(child);
+    }
+    for (const child of (this._ownedSceneChildren || []).slice()) destroyOwned(child);
+    const groundObjects = new Set([
+      ...(this._groundTiles || []), ...(this._ceilingTiles || []),
+      ...(this._ground2Tiles || []), ...(this._ceiling2Tiles || []),
+      this._groundLine, this._ceilingLine,
+      this._groundShadowL, this._groundShadowR,
+      this._ceilingShadowL, this._ceilingShadowR
+    ]);
+    for (const object of groundObjects) destroyOwned(object);
+    for (const container of [this.additiveContainer, this.container, this.topContainer]) {
+      try { if (container) container.destroy(); } catch (_error) {}
+    }
+    const cameraXRef = this._cameraXRef;
+    const fresh = new window.LevelObject(scene, cameraXRef);
+    for (const key of Object.keys(this)) delete this[key];
+    Object.assign(this, fresh);
+    for (const entry of preserved) {
+      const target = entry.kind === "additive" ? this.additiveContainer : (entry.kind === "normal" ? this.container : this.topContainer);
+      if (!target || !entry.child || entry.child.active === false) continue;
+      try { target.add(entry.child); } catch (_error) {}
+    }
   }
 
   _isOfficialLevel() {

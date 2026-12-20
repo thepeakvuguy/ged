@@ -4474,6 +4474,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
   _applyPreparedImportedPresentation() {
     const level = this._level;
     if (!level) return;
+    this._colorManager = new ColorManager();
     const resolveGdArtId = (key, fallback = 1) => {
       const raw = window.settingsMap?.[key];
       const parsed = parseInt(raw ?? fallback, 10);
@@ -4528,11 +4529,29 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       if (this._preparedImported.status === "preparing" && this._preparedImported.promise) return this._preparedImported.promise;
     }
     if (this._preparedImported && this._preparedImported.levelLoaded && this._preparedImported.id !== levelId) {
-      this._restartingForPreparedLevel = true;
-      window._reopenLevelSelectAfterPreparedRestart = true;
-      try { this._closeLevelSelect(true); } catch (_error) {}
-      this.scene.restart();
-      return Promise.resolve(null);
+      const previousLoaded = this._preparedImported;
+      window.ImportedLevels.discardMemoryAudio?.(previousLoaded.id, previousLoaded.audioToken);
+      try { this._geowebLayer?._restoreAll?.(); } catch (_error) {}
+      let swappedInPlace = false;
+      if (this._level && typeof this._level.resetForReload === "function") {
+        // Swap the prepared imported level in place so browsing custom pages
+        // does not restart the scene or show the home menu.
+        try {
+          this._level.resetForReload();
+          swappedInPlace = true;
+        } catch (swapError) {
+          console.warn("Could not swap the prepared imported level in place", swapError);
+        }
+      }
+      if (!swappedInPlace) {
+        this._preparedImported = null;
+        this._restartingForPreparedLevel = true;
+        window._reopenLevelSelectAfterPreparedRestart = true;
+        try { this._closeLevelSelect(true); } catch (_error) {}
+        this.scene.restart();
+        return Promise.resolve(null);
+      }
+      this._preparedImported = null;
     }
     const previousPrepared = this._preparedImported;
     if (previousPrepared && previousPrepared.id !== levelId && !previousPrepared.levelLoaded) {
