@@ -184,6 +184,19 @@ void main() {
       let u0 = frame.x / texW, v0 = frame.y / texH;
       let u1 = (frame.x + (frame.rotated ? frame.h : frame.w)) / texW;
       let v1 = (frame.y + (frame.rotated ? frame.w : frame.h)) / texH;
+      // Match main.js insetFrameUVs: sample at texel centres so LINEAR
+      // filtering never reaches a neighbouring atlas frame or transparent
+      // padding at a quad edge. Full-texture frames keep their raw UVs.
+      if (!(frame.w >= texW && frame.h >= texH)) {
+        const du = 0.5 / texW;
+        const dv = 0.5 / texH;
+        const cu = (u0 + u1) / 2;
+        const cv = (v0 + v1) / 2;
+        u0 += u0 < cu ? du : -du;
+        u1 += u1 < cu ? du : -du;
+        v0 += v0 < cv ? dv : -dv;
+        v1 += v1 < cv ? dv : -dv;
+      }
       const uvs = this._uvs;
       if (frame.rotated) {
         uvs[0][0] = u1; uvs[0][1] = v0;
