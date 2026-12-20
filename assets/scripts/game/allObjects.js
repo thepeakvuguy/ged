@@ -20495,7 +20495,8 @@ window.allobjects = function() {
         "frame": "smallOutline_04_001.png",
         "localDy": 0,
         "tint": 65280,
-        "z": -1
+        "z": -1,
+        "scaleX": -1
       }
     ],
     "default_base_color_channel": 1004,
@@ -20513,8 +20514,8 @@ window.allobjects = function() {
   "1158": {
     "can_color": true,
     "default_base_color_channel": 1004,
-    "frame": "blockOutline_06_001.png",
-    "glow_frame": "blockOutline_06_glow_001.png",
+    "frame": "smallOutline_05_001.png",
+    "glow_frame": "smallOutline_05_glow_001.png",
     "gridH": 0.06666667014360428,
     "gridW": 0.06666667014360428,
     "spritesheet": "GJ_GameSheet-uhd",
@@ -21311,7 +21312,8 @@ window.allobjects = function() {
         "frame": "block006_color_01_001.png",
         "localDy": 0,
         "tint": 65280,
-        "z": -1
+        "z": -1,
+        "scaleY": -1
       }
     ],
     "default_base_color_channel": 1004,
@@ -21403,7 +21405,9 @@ window.allobjects = function() {
         "frame": "blockOutlineThick_02_001.png",
         "localDy": 0,
         "tint": 65280,
-        "z": -1
+        "z": -1,
+        "rot": -90,
+        "scaleX": -1
       }
     ],
     "default_base_color_channel": 1004,
@@ -21425,13 +21429,16 @@ window.allobjects = function() {
         "frame": "blockOutlineThick_02_001.png",
         "localDy": 0,
         "tint": 65280,
-        "z": -1
+        "z": -1,
+        "rot": -90,
+        "scaleX": -1
       },
       {
         "frame": "blockOutlineThick_02_001.png",
         "localDy": 0,
         "tint": 65280,
-        "z": -1
+        "z": -1,
+        "rot": 90
       }
     ],
     "default_base_color_channel": 1004,
@@ -21495,19 +21502,22 @@ window.allobjects = function() {
         "frame": "blockOutlineThick_07_001.png",
         "localDy": 0,
         "tint": 65280,
-        "z": -1
+        "z": -1,
+        "rot": 90
       },
       {
         "frame": "blockOutlineThick_07_001.png",
         "localDy": 0,
         "tint": 65280,
-        "z": -1
+        "z": -1,
+        "rot": 180
       },
       {
         "frame": "blockOutlineThick_07_001.png",
         "localDy": 0,
         "tint": 65280,
-        "z": -1
+        "z": -1,
+        "rot": 270
       }
     ],
     "default_base_color_channel": 1004,
@@ -21529,7 +21539,8 @@ window.allobjects = function() {
         "frame": "blockOutlineThick_08_001.png",
         "localDy": 0,
         "tint": 65280,
-        "z": -1
+        "z": -1,
+        "scaleY": -1
       }
     ],
     "default_base_color_channel": 1004,
@@ -21551,19 +21562,22 @@ window.allobjects = function() {
         "frame": "blockOutlineThick_03_001.png",
         "localDy": 0,
         "tint": 65280,
-        "z": -1
+        "z": -1,
+        "rot": 90
       },
       {
         "frame": "blockOutlineThick_03_001.png",
         "localDy": 0,
         "tint": 65280,
-        "z": -1
+        "z": -1,
+        "rot": 180
       },
       {
         "frame": "blockOutlineThick_03_001.png",
         "localDy": 0,
         "tint": 65280,
-        "z": -1
+        "z": -1,
+        "rot": 270
       }
     ],
     "default_base_color_channel": 1004,
@@ -24449,7 +24463,8 @@ window.allobjects = function() {
         "frame": "invisibleOutline_02_001.png",
         "localDy": 0,
         "tint": 65280,
-        "z": -1
+        "z": -1,
+        "rot": -45
       }
     ],
     "default_base_color_channel": 1004,
@@ -24471,7 +24486,8 @@ window.allobjects = function() {
         "frame": "invisibleOutline_03_001.png",
         "localDy": 0,
         "tint": 65280,
-        "z": -1
+        "z": -1,
+        "rot": -26.5
       }
     ],
     "default_base_color_channel": 1004,
@@ -24507,7 +24523,8 @@ window.allobjects = function() {
         "frame": "invisibleOutline_b_02_001.png",
         "localDy": 0,
         "tint": 65280,
-        "z": -1
+        "z": -1,
+        "rot": -45
       }
     ],
     "default_base_color_channel": 1004,
@@ -24529,7 +24546,8 @@ window.allobjects = function() {
         "frame": "invisibleOutline_b_03_001.png",
         "localDy": 0,
         "tint": 65280,
-        "z": -1
+        "z": -1,
+        "rot": -26.5
       }
     ],
     "default_base_color_channel": 1004,

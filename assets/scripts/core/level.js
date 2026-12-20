@@ -255,10 +255,18 @@ const PERSP_LINE_FRAME_OFFSET_Y = { block008_topcolor_15: -9.5 };
 function hasInvisibleObjectVisual(objectDef) {
   if (!objectDef) return false;
   const hasInvisibleFrame = frame => typeof frame === "string"
-    && (frame.startsWith("invis_") || frame.startsWith("invisibleOutline_"));
+    && frame.startsWith("invis_");
   return hasInvisibleFrame(objectDef.frame)
     || hasInvisibleFrame(objectDef.glow_frame)
     || (objectDef.children || []).some(child => hasInvisibleFrame(child?.frame));
+}
+function hasInvisibleOutlineVisual(objectDef) {
+  if (!objectDef) return false;
+  const hasInvisibleOutlineFrame = frame => typeof frame === "string"
+    && frame.startsWith("invisibleOutline_");
+  return hasInvisibleOutlineFrame(objectDef.frame)
+    || hasInvisibleOutlineFrame(objectDef.glow_frame)
+    || (objectDef.children || []).some(child => hasInvisibleOutlineFrame(child?.frame));
 }
 const solidType = "solid";
 const hazardType = "hazard";
@@ -3585,10 +3593,15 @@ window.LevelObject = class LevelObject {
       }
     }
 
+    const editorOnlyObject = objectDef?.type === dBlockType || LETTER_BLOCK_IDS.has(parseInt(levelObj.id, 10)) || hasInvisibleOutlineVisual(objectDef);
     let orbGlow = null;
     if (this._hasGlow(objectDef, levelObj)) {
       orbGlow = this._addGlowSprite(scene, spriteWorldX, baseY, frameName, levelObj, worldX, null, objectDef);
       if (orbGlow) {
+        if (editorOnlyObject) {
+          orbGlow._eeEditorOnly = true;
+          orbGlow.setVisible(!!window.isEditor);
+        }
         orbGlow._eeZDepth = objZDepth - 0.003;
         orbGlow._eeOrigAlpha = orbGlow.alpha ?? 1;
         registerColor(orbGlow, mainColorChannel, !!isSawObjectId);
@@ -3612,7 +3625,7 @@ window.LevelObject = class LevelObject {
       sprite._eeZDepth = objZDepth;
       sprite._eeOrigAlpha = objectDef?.alpha ?? 1;
       if (sprite._eeOrigAlpha !== 1) sprite.setAlpha(sprite._eeOrigAlpha);
-      if (objectDef?.type === dBlockType || LETTER_BLOCK_IDS.has(parseInt(levelObj.id, 10))) {
+      if (editorOnlyObject) {
         sprite._eeEditorOnly = true;
         sprite.setVisible(!!window.isEditor);
       }
@@ -3836,11 +3849,11 @@ window.LevelObject = class LevelObject {
               childSprite.setOrigin(childOriginX, childOriginY);
             }
           }
-          const childBaseScale = Number.isFinite(Number(childDef.scale)) && Number(childDef.scale) > 0 ? Number(childDef.scale) : 1;
+          const childBaseScale = Number.isFinite(Number(childDef.scale)) && Number(childDef.scale) !== 0 ? Number(childDef.scale) : 1;
           const childScaleXRaw = childDef.scaleX !== undefined ? Number(childDef.scaleX) : childBaseScale;
           const childScaleYRaw = childDef.scaleY !== undefined ? Number(childDef.scaleY) : childBaseScale;
-          const childScaleX = Number.isFinite(childScaleXRaw) && childScaleXRaw > 0 ? childScaleXRaw : 1;
-          const childScaleY = Number.isFinite(childScaleYRaw) && childScaleYRaw > 0 ? childScaleYRaw : 1;
+          const childScaleX = Number.isFinite(childScaleXRaw) && childScaleXRaw !== 0 ? childScaleXRaw : 1;
+          const childScaleY = Number.isFinite(childScaleYRaw) && childScaleYRaw !== 0 ? childScaleYRaw : 1;
           if (childScaleX !== 1 || childScaleY !== 1) {
             childSprite.setScale((childSprite.scaleX || 1) * childScaleX, (childSprite.scaleY || 1) * childScaleY);
             for (const key of ["_eeBaseScaleX", "_eeBaseScaleY", "_eeObjScaleX", "_eeObjScaleY"]) {
@@ -3870,7 +3883,8 @@ window.LevelObject = class LevelObject {
           
           const showguide = childDef.portalGuide ? (!window.isEditor && window.enablePortalGuide !== false) : true;
           const showguide2 = childDef.orbGuide ? (!window.isEditor && window.enableOrbGuide !== false) : true;
-          childSprite.setVisible(showguide && showguide2);
+          childSprite.setVisible(showguide && showguide2 && !(hasInvisibleOutlineVisual(objectDef) && !window.isEditor));
+          if (hasInvisibleOutlineVisual(objectDef)) childSprite._eeEditorOnly = true;
           if (childDef.portalGuide) childSprite._eePortalGuide = true;
           if (childDef.orbGuide) childSprite._eeOrbGuide = true;
 
@@ -3941,6 +3955,10 @@ window.LevelObject = class LevelObject {
               childGlowSprite.x = childSprite.x;
               childGlowSprite.y = childSprite.y;
               childGlowSprite._eeZDepth = childSprite._eeZDepth - 0.003;
+              if (hasInvisibleOutlineVisual(objectDef)) {
+                childGlowSprite._eeEditorOnly = true;
+                childGlowSprite.setVisible(!!window.isEditor);
+              }
               childGlowSprite._eeOrigAlpha = childGlowSprite.alpha ?? 1;
               childGlowSprite._eeWorldX = childWorldX;
               childGlowSprite._eeBaseY = childBaseY;
