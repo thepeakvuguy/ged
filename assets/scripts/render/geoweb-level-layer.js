@@ -177,7 +177,7 @@
           geom.sx !== rawSX || geom.sy !== rawSY || geom.fx !== spriteFlipX || geom.fy !== spriteFlipY ||
           geom.ox !== originX || geom.oy !== originY || geom.dox !== displayOriginX || geom.doy !== displayOriginY ||
           geom.csx !== csx || geom.csy !== csy || geom.cx !== cx || geom.cy !== cy || geom.crot !== crot ||
-          geom.tint !== tint || geom.blend !== blend || geom.pa !== parentAlpha) {
+          geom.tint !== tint || geom.blend !== blend || geom.pa !== parentAlpha || geom.sa !== sprite.alpha) {
         const cutW = frame.w, cutH = frame.h;
         const realW = frame.realW, realH = frame.realH;
         // Match Phaser's WebGL batchSprite exactly. Flip flags offset the
@@ -219,7 +219,7 @@
         geom = {
           x: sprite.x, y: sprite.y, rot, sx: rawSX, sy: rawSY, fx: spriteFlipX, fy: spriteFlipY,
           ox: originX, oy: originY, dox: displayOriginX, doy: displayOriginY,
-          csx, csy, cx, cy, crot, tint, blend, pa: parentAlpha,
+          csx, csy, cx, cy, crot, tint, blend, pa: parentAlpha, sa: sprite.alpha,
           px, py, w: cutW * worldSX, h: cutH * worldSY, worldRot, flipX, flipY,
           cr: ((tint >> 16) & 255) / 255, cg: ((tint >> 8) & 255) / 255, cb: (tint & 255) / 255,
           a: (sprite.alpha !== undefined ? sprite.alpha : 1) * parentAlpha
@@ -321,24 +321,120 @@
       }
     }
 
-    _drawPlayerSprites(H) {
-      const sprites = [];
+    _drawEmitter(em, bucketDepth, H) {
+      this._hide(em);
+      if (!em.visible || (em.alpha !== undefined && em.alpha <= 0.001)) return;
+      const alive = em.alive;
+      if (!alive || !alive.length) return;
+      if (!this._particleFrames) this._particleFrames = new WeakMap();
+      const blend = em.blendMode !== undefined ? em.blendMode : 0;
+      const esx = em.scaleX !== undefined ? em.scaleX : 1;
+      const esy = em.scaleY !== undefined ? em.scaleY : 1;
+      for (let i = 0; i < alive.length; i++) {
+        const p = alive[i];
+        if (!p || !p.frame) continue;
+        const pAlpha = p.alpha !== undefined ? p.alpha : 1;
+        if (pAlpha <= 0.001) continue;
+        let entry = this._particleFrames.get(p.frame);
+        if (!entry || entry.frameSrc !== p.frame || (p.frame.texture && entry.texSrc !== p.frame.texture)) {
+          const frame = this._getFrame(p.frame);
+          const tex = frame ? this._getTexture(p.frame.texture) : null;
+          if (!frame || !tex) continue;
+          entry = { frameSrc: p.frame, texSrc: p.frame.texture, frame, tex };
+          this._particleFrames.set(p.frame, entry);
+        }
+        const frame = entry.frame, tex = entry.tex;
+        let lx = (p.x || 0) * esx;
+        let ly = (p.y || 0) * esy;
+        if (em.rotation) {
+          const c = Math.cos(em.rotation), s = Math.sin(em.rotation);
+          const tx = lx * c - ly * s;
+          ly = lx * s + ly * c;
+          lx = tx;
+        }
+        lx += em.x || 0;
+        ly += em.y || 0;
+        let a = pAlpha * (em.alpha !== undefined ? em.alpha : 1);
+        let sx = (p.scaleX !== undefined ? p.scaleX : 1) * esx;
+        let sy = (p.scaleY !== undefined ? p.scaleY : 1) * esy;
+        let rot = (p.rotation || 0) + (em.rotation || 0);
+        let flipX = false, flipY = false;
+        for (let pc = em.parentContainer; pc; pc = pc.parentContainer) {
+          const csx = pc.scaleX !== undefined ? pc.scaleX : 1;
+          const csy = pc.scaleY !== undefined ? pc.scaleY : 1;
+          const crot = pc.rotation || 0;
+          const ccos = crot ? Math.cos(crot) : 1;
+          const csin = crot ? Math.sin(crot) : 0;
+          const wx = lx * csx, wy = ly * csy;
+          lx = (pc.x || 0) + wx * ccos - wy * csin;
+          ly = (pc.y || 0) + wx * csin + wy * ccos;
+          if (sx < 0) sx = -sx;
+          if (sy < 0) sy = -sy;
+          sx *= csx; sy *= csy;
+          if (sx < 0) { sx = -sx; flipX = !flipX; }
+          if (sy < 0) { sy = -sy; flipY = !flipY; }
+          rot = (csx * csy < 0) ? (crot - rot) : (rot + crot);
+          if (pc.alpha !== undefined) a *= pc.alpha;
+        }
+        const tint = Number.isFinite(p.tint) ? p.tint : 0xffffff;
+        const r = ((tint >> 16) & 255) / 255;
+        const g = ((tint >> 8) & 255) / 255;
+        const b = (tint & 255) / 255;
+        this.renderer.draw(tex.tex, tex.w, tex.h, frame, lx, H - ly, frame.w * Math.abs(sx), frame.h * Math.abs(sy), -rot, r, g, b, a, blend, flipX, flipY);
+      }
+    }
+
+    _drawDynamicLayer(L, H) {
+      const items = [];
       for (const player of [this.scene._player, this.scene._player2]) {
         if (!player) continue;
         for (const layer of (player._allLayers || [])) {
           const s = layer && layer.sprite ? layer.sprite : layer;
-          if (s && this._isDrawable(s)) sprites.push(s);
+          if (s && this._isDrawable(s)) items.push({ depth: s.depth || 0, sprite: s });
         }
         for (const flame of (player._swingFlames || [])) {
           const s = flame && flame.sprite ? flame.sprite : flame;
-          if (s && this._isDrawable(s)) sprites.push(s);
+          if (s && this._isDrawable(s)) items.push({ depth: s.depth || 0, sprite: s });
         }
       }
-      sprites.sort((a, b) => (a.depth || 0) - (b.depth || 0));
-      for (let i = 0; i < sprites.length; i++) {
-        const s = sprites[i];
-        this._hide(s);
-        this._drawSprite(s, null, H);
+      const emitters = [];
+      const seen = new Set();
+      const scan = (list, depth) => {
+        if (!list) return;
+        for (let i = 0; i < list.length; i++) {
+          const o = list[i];
+          if (!o) continue;
+          if (o.type === "ParticleEmitter") {
+            if (!seen.has(o)) { seen.add(o); emitters.push(o); }
+          } else if (depth > 0 && Array.isArray(o.list)) {
+            scan(o.list, depth - 1);
+          }
+        }
+      };
+      scan(this.scene.children.list, 2);
+      scan(L ? L.container && L.container.list : null, 0);
+      scan(L ? L.topContainer && L.topContainer.list : null, 0);
+      scan(L ? L.additiveContainer && L.additiveContainer.list : null, 0);
+      for (let i = 0; i < emitters.length; i++) {
+        const em = emitters[i];
+        let depth = em.depth || 0;
+        let pc = em.parentContainer;
+        for (; pc; pc = pc.parentContainer) {
+          if (pc === L.container || pc === L.additiveContainer) { depth = -1000 + depth; break; }
+          if (pc === L.topContainer) { depth = 1000 + depth; break; }
+          depth += pc.depth || 0;
+        }
+        items.push({ depth, emitter: em });
+      }
+      items.sort((a, b) => a.depth - b.depth);
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        if (it.sprite) {
+          this._hide(it.sprite);
+          this._drawSprite(it.sprite, null, H);
+        } else {
+          this._drawEmitter(it.emitter, it.depth, H);
+        }
       }
     }
 
@@ -384,10 +480,9 @@
       // Ground sits above level art in TTG Dash's depth order.
       this._drawGround(L, baseH);
 
-      // Draw the player icon layers in the same WebGL batch so the icon does
-      // not pay for a separate Phaser draw batch. Particles, trails and UI stay
-      // on Phaser above this layer.
-      if (!window.isEditor) this._drawPlayerSprites(baseH);
+      // Draw player icon layers and particle emitters in the same WebGL batch
+      // so they do not pay for separate Phaser draw batches. UI stays on Phaser.
+      if (!window.isEditor) this._drawDynamicLayer(L, baseH);
 
       r.flush();
     }

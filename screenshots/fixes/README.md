@@ -584,7 +584,7 @@ Commits pushed to `fixes`:
 - `424439f` Keep the level-select slide smooth
 - `42b4a09` Add frame skip and draw player layers in the WebGL batch
 
-Live versions checked on `https://geo.wiki.gd` after the last push: `allObjects.js?v=18`, `imported-levels.js?v=14`, `level.js?v=98`, `ui-scene.js?v=22`, `geoweb-renderer.js?v=3`, `geoweb-level-layer.js?v=11`, `game-scene.js?v=76`.
+Live versions checked on `https://geo.wiki.gd` after the last push: `allObjects.js?v=18`, `imported-levels.js?v=14`, `level.js?v=98`, `ui-scene.js?v=23`, `geoweb-renderer.js?v=3`, `geoweb-level-layer.js?v=12`, `game-scene.js?v=76`.
 
 ### 16.1 Line collision objects in Stale 77hanz ver (141161785)
 
@@ -622,12 +622,13 @@ Screenshots: `levelselect_after_custom_card.png` (real imported record `imp_mxw3
 Done (`42b4a09`):
 - Frame skip: when a frame takes more than 60 ms, `_quantizeDelta` catches up at most 12 physics steps (50 ms) and drops the rest of the delta buffer. Probe: `16.67 ms -> 1 step`, `120 ms -> 3 steps, buffer 0, skip count +1`, then `16.67 ms -> 1 step`. The automatic 480p drop is kept: forced test changed the canvas and WebGL layer from 1138x640 to 854x480 and back to 1138x640.
 - Player icon layers: visible Player 1 and Player 2 icon layer images are hidden from Phaser and drawn in the same WebGL batch after level art and ground. Verified on Stereo Madness and a test level: two visible icon layers are hidden from Phaser and the cube renders in the WebGL layer at the player position; no page errors. Screenshots `optim_builtin_before_phaser_player.png`, `optim_builtin_after_webgl_player.png`, `optim_player_webgl.png`.
-- Static sprite cache: `_drawSprite` reuses the computed quad transform, tint, alpha, blend and flip data when the sprite and container inputs did not change, and skips `cos`/`sin` when rotation is zero.
+- Static sprite cache: `_drawSprite` reuses the computed quad transform, tint, alpha, blend and flip data when the sprite and container inputs did not change, and skips `cos`/`sin` when rotation is zero. The cache key includes the sprite's own alpha, so alpha triggers and area fades still update the WebGL layer (probe: sprite alpha 1 -> 0.5 changed the cached draw alpha from 1 to 0.5).
+- Particles: particle emitters in the level containers, top/additive containers, scene root and up to two nested scene containers are hidden from Phaser and their alive particles are drawn in the WebGL batch at the emitter depth order. Particle simulation stays in Phaser. Verified on Stereo Madness and the test level: 18 emitters hidden, trail particles and the death burst render, the player cube stays above trail particles, and no page errors. Screenshots `optim_player_webgl.png`, `optim_particles_after.png`.
+- Audit follow-up: fixed the quad-cache alpha miss above and fixed a tap on an imported card setting the slide flag without a slide (which could make Play wait for the slide to end). A plain tap now clears the slide flag and releases preparation before Play runs.
 
 Left for later:
-- Particles are still drawn by Phaser. Porting all particle emitters (glitter, trails, death burst, pads, coins, portals) to the WebGL renderer was not done.
-- geometryweb's own loader/object-data path and full shared static-section vertex-buffer batching were not ported; only the player layer port and per-sprite quad cache above were added.
-- Because the player now draws on the WebGL canvas below the Phaser canvas, Phaser-drawn effects and top-container objects always render above the player.
+- geometryweb's own loader/object-data path and full shared static-section vertex-buffer batching were not ported; only the player layer port, particle draw port, frame skip and per-sprite quad cache above were added.
+- Because the player and particles now draw on the WebGL canvas below the Phaser canvas, Phaser-drawn graphics and top-container objects always render above them.
 - Not re-tested after the optimisation change: editor, practice mode, dual mode, every trigger, and imported playback in a full run.
 
-Screenshots in this section: `outline_stale_x2760_after.png`, `triggers_stale_start_after.png`, `triggers_builtin_level21_after.png`, `break_after_aligned.png`, `levelselect_after_custom_card.png`, `levelselect_after_custom_play.png`, `optim_builtin_before_phaser_player.png`, `optim_builtin_after_webgl_player.png`, `optim_player_webgl.png`.
+Screenshots in this section: `outline_stale_x2760_after.png`, `triggers_stale_start_after.png`, `triggers_builtin_level21_after.png`, `break_after_aligned.png`, `levelselect_after_custom_card.png`, `levelselect_after_custom_play.png`, `optim_builtin_before_phaser_player.png`, `optim_builtin_after_webgl_player.png`, `optim_player_webgl.png`, `optim_particles_after.png`.

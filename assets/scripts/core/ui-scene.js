@@ -5016,6 +5016,12 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  const onDragUp = (ptr) => {
  if (!dragState.pressed) return;
  const wasDragging = dragState.dragging;
+ if (!wasDragging) {
+   // A plain tap on the card is not a slide; let pending preparation run
+   // and let Play on an imported card continue without waiting for a slide.
+   this._levelSelectSlideActive = false;
+   this._queueLevelSelectPrepare(40);
+ }
  const totalDx = ptr.x - dragState.startX;
  const vel = dragState.vel;
  dragState.reset();
