@@ -641,9 +641,10 @@ Commits pushed to `fixes`:
 - `d4ccf1d` Support duration -1 and scale trigger
 - `effc832` Fix Spawn Group for any group size
 - `2d5c5a2` Remove menu social links and add custom level delete button
-- `20ca15e` Bump script versions and add section 17 proof
+- `4fd9d3a` Bump script versions and add section 17 proof
+- `360a488` Fix audit gaps for negative durations, scale options and delete-all storage
 
-Live versions checked on `https://geo.wiki.gd` after the push: `imported-levels.js?v=15`, `triggers.js?v=9`, `level.js?v=99`, `audio.js?v=11`, `level-editor.js?v=13`, `ui-scene.js?v=24`, `geoweb-renderer.js?v=4`, `geoweb-level-layer.js?v=13`, `game-scene.js?v=77`.
+Live versions checked on `https://geo.wiki.gd` after the final push: `imported-levels.js?v=16`, `triggers.js?v=10`, `level.js?v=100`, `audio.js?v=11`, `level-editor.js?v=13`, `ui-scene.js?v=25`, `geoweb-renderer.js?v=4`, `geoweb-level-layer.js?v=13`, `game-scene.js?v=77`.
 
 ### 17.1 Apple Pro Max lag and frame skip sync
 
@@ -679,10 +680,11 @@ Probe (synthetic level, local scripts, fresh page):
 - Alpha `-1`: group opacity 0.75, 0.5, 0.5 at 0.5, 1, 2 s, still active. Scale `-1`: scale 1.5, 2, 2; reset restores 1.
 - Camera zoom `-1`: 1.5, 2, 2, active. Lens strength `-1`: 1, 2, 2, active. Shake `-1`: end time is Infinity.
 - Area 3006 move `-1`: dy 10 at 0.5 s, about 19.3 at 1 s, about 37.4 at 2 s. Area 3009 fade `-1`: `_eeAreaOpacity` 0.75, 0.5, 0.5. Area 3007 rotate 1 s: 45, 90 degrees. Area 3008 scale `-1`: 1.5, 2, 2.
-- Colour `TriggerStepper` `-1`: linear, stops at 255, never done. ColorManager opacity `-1`: 0.875, 0.75, 0.5, active.
-- Scale trigger 2067 was added: parse, start, step, touch and reset, with center-group support. `resetScaleTriggers` runs in the four reset paths.
+- Colour `TriggerStepper` `-1`: linear, stops at 255, never done. ColorManager opacity `-1`: 0.875, 0.75, 0.5, active. Colour `-1` does not pre-write the target: trigger keeps the old colour (white), 250 ms gives (191,255,191), and at the end gives (0,255,0).
+- Other negative values: ColorManager `triggerColor` with `-2` keeps colour and opacity unchanged and adds no opacity action; `TriggerStepper(-2)` keeps the old colour; Follow `-2` and FollowPlayerY `-2` parse as `-2` and start no active tween; Follow/FollowPlayerY `-1` start and stay active.
+- Scale trigger 2067 was added: parse, start, step, touch and reset, with center-group support, `onlyMove` and `relativeScale`. Probe: `onlyMove=1` with scale 2 and center group 6 left sprite scale at 1 and moved x from 640 to 480 (expected 480); `relativeScale=1` with 1.5 twice gave 1.5 then 2.25; absolute 0.5 with center group moved x 640 to 820 and set scale 0.5; reset restored scale 1 and x 640. `resetScaleTriggers` runs in the four reset paths.
 
-Limit: tested one synthetic case per trigger type, not every trigger variant, and Follow/FollowPlayerY negative handling was reviewed in code only.
+Limit: tested one synthetic case per trigger type, not every trigger variant.
 
 ### 17.4 Spawn Group (level option kA36)
 
@@ -699,14 +701,14 @@ See 17.3 for the `-1` results. Also verified: area fade opacity is clamped to `[
 
 ### 17.6 Menu social links and Coming Soon delete button
 
-Social links: all 12 `_socialIcons` entries have empty frames and URLs and are non-interactive. Probe at the main menu: `visible: 0`, `interactive: 0`.
+Social links: the icon definitions and images were removed. `_socialIcons` is an empty array; probe at the main menu: `icons: 0`, `visible: 0`, `interactive: 0`.
 
 Fire button: only on the Coming Soon page, top left, at (116,48), 54 px high, frame `Fire_02_looped_006.png`, tint `0xff9a20`. Probe: `coming: true`, `visible: true`, size 33x59; hidden on normal level-select pages. Screenshot `comingsoon_fire_icon.png`.
 
 Dialog and delete (real mouse clicks):
 - Click fire: dialog text is exactly `["Are you sure you want to delete all custom levels?", "No", "Yes"]`. Screenshot `comingsoon_delete_dialog.png`.
 - No closes the dialog only: all 28 levels stay and the page stays on Coming Soon.
-- Yes deletes IndexedDB `levels:0` and `prepared:0`, imported `SongDB` keys (non-import key `786563` stays), imported `bestPercent_*` keys (`bestPercent_level_17` stays), `_levels` becomes 0, 21 built-in levels stay visible and the overlay returns to Coming Soon with the fire button visible (`current level level_21`). Screenshots `comingsoon_before_click.png`, `comingsoon_after_delete.png`.
+- Yes runs `ImportedLevels.removeAll`: it clears IndexedDB `levels` and `prepared`, all imported `SongDB` keys, and the localStorage prefixes `bestPercent_`, `practiceBestPercent_`, `gd_secretCoins_`, `gd_userCoins_`, `levelAttempts_`, `levelJumps_`, `levelDeaths_`, `viewedLevel_` and `ttg_persistItem_` for imported IDs, plus imported IDs in `gd_completedSet` and `gd_completedLevels`. Built-in data stays. Probe: `levelsCount: 0`, `viewedLevel_imp_del_test` null, `viewedLevel_level_1` stays, `ttg_persistItem_imp_del_test_7` null, `ttg_persistItem_level_1_7` stays, imported `bestPercent_*` null, `bestPercent_level_1` stays, `gd_completedSet` becomes `["level_1","level_2"]`, `gd_completedLevels` 2, imported song keys gone and `keep_builtin_song` stays, overlay returns to Coming Soon (`level_21`). If `SongDB.deleteImportedAudio` fails, the error propagates: the dialog shows Delete Failed and the level record stays. Screenshots `comingsoon_before_click.png`, `comingsoon_after_delete.png`.
 Limit: the dialog is a 2-button confirm using `_showImportDialog`; the delete runs on the imported-level stores only, not other site storage.
 
 ### 17.7 Re-checks of earlier fixes
