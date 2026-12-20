@@ -234,6 +234,27 @@ function parseLevel(levelString) {
   };
  
 }
+function triggerIsInfinite(duration) {
+  return Number(duration) === -1;
+}
+function triggerIsDisabledNegative(duration) {
+  const d = Number(duration);
+  return Number.isFinite(d) && d < 0 && d !== -1;
+}
+function triggerProgress(duration, elapsedSeconds) {
+  const d = Number(duration);
+  if (d === -1) return elapsedSeconds;
+  if (d > 0) return Math.min(elapsedSeconds / d, 1);
+  return 1;
+}
+function triggerSample(type, rate, duration, progress) {
+  if (triggerIsInfinite(duration)) return progress;
+  return Easing.sample(type, rate, progress);
+}
+function triggerSampleClamped(type, rate, duration, progress) {
+  if (triggerIsInfinite(duration)) return Math.min(progress, 1);
+  return Easing.sample(type, rate, progress);
+}
 function getBackgroundTextureIndex(backgroundSetting) {
   const parsedBackgroundId = parseInt(String(backgroundSetting ?? "1"), 10);
   const gdBackgroundId = isNaN(parsedBackgroundId) || parsedBackgroundId <= 1 ? 1 : parsedBackgroundId;
@@ -896,6 +917,11 @@ window.LevelObject = class LevelObject {
     this._rotateTriggers = [];
     this._rotateTriggerIdx = 0;
     this._activeRotateTweens = [];
+    this._scaleTriggers = [];
+    this._scaleTriggerIdx = 0;
+    this._activeScaleTweens = [];
+    this._groupScales = {};
+    this._touchScaleTriggerActivated = new Set();
     this._stopTriggers = [];
     this._stopTriggerIdx = 0;
     this._touchStopTriggerActivated = new Set();
@@ -1506,10 +1532,12 @@ window.LevelObject = class LevelObject {
       if (!this._groupOffsets[trig.targetGroup]) {
         this._groupOffsets[trig.targetGroup] = { x: 0, y: 0 };
       }
-      const off = this._groupOffsets[trig.targetGroup];
-      off.x += trig.offsetX;
-      off.y -= trig.offsetY;
-      dirty.add(trig.targetGroup);
+      if (!triggerIsInfinite(trig.duration) && !triggerIsDisabledNegative(trig.duration)) {
+        const off = this._groupOffsets[trig.targetGroup];
+        off.x += trig.offsetX;
+        off.y -= trig.offsetY;
+        dirty.add(trig.targetGroup);
+      }
     }
 
     while (this._rotateTriggerIdx < this._rotateTriggers.length) {
@@ -1517,13 +1545,15 @@ window.LevelObject = class LevelObject {
       if (trig.x > targetX) break;
       this._rotateTriggerIdx++;
       if (trig.spawnTriggered || trig.touchTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
-      const rotState = this._getGroupRotationState(trig.targetGroup);
-      rotState.steps.push({
-        rad: (trig.degrees + trig.times360 * 360) * Math.PI / 180,
-        centerGroupId: trig.centerGroup || 0,
-        lockRotation: !!trig.lockRotation
-      });
-      dirty.add(trig.targetGroup);
+      if (!triggerIsInfinite(trig.duration) && !triggerIsDisabledNegative(trig.duration)) {
+        const rotState = this._getGroupRotationState(trig.targetGroup);
+        rotState.steps.push({
+          rad: (trig.degrees + trig.times360 * 360) * Math.PI / 180,
+          centerGroupId: trig.centerGroup || 0,
+          lockRotation: !!trig.lockRotation
+        });
+        dirty.add(trig.targetGroup);
+      }
     }
 
     while (this._alphaTriggerIdx < this._alphaTriggers.length) {
@@ -1531,8 +1561,10 @@ window.LevelObject = class LevelObject {
       if (trig.x > targetX) break;
       this._alphaTriggerIdx++;
       if (trig.spawnTriggered || trig.touchTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
-      this._groupOpacity[trig.targetGroup] = Math.max(0, Math.min(1, trig.targetOpacity));
-      this._alphaForceApply = true;
+      if (!triggerIsInfinite(trig.duration) && !triggerIsDisabledNegative(trig.duration)) {
+        this._groupOpacity[trig.targetGroup] = Math.max(0, Math.min(1, trig.targetOpacity));
+        this._alphaForceApply = true;
+      }
     }
 
     this.flushGroupTransformBatch();
@@ -3087,6 +3119,27 @@ window.LevelObject = class LevelObject {
       });
     }
 
+    if (levelObj.id === 2067) {
+      const _raw = levelObj._raw || {};
+      this._scaleTriggers.push({
+        ...triggerBase,
+        x: levelObj.x * 2,
+        y: levelObj.y * 2,
+        touchTriggered: String(_raw[11] ?? _raw["11"] ?? "0") === "1",
+        duration: parseFloat(_raw[10] ?? 0),
+        easingType: parseInt(_raw[30] ?? 0, 10),
+        easingRate: parseFloat(_raw[85] ?? 2),
+        targetGroup: parseInt(_raw[51] ?? 0, 10),
+        centerGroup: parseInt(_raw[71] ?? 0, 10),
+        scaleX: parseFloat(_raw[150] ?? 1),
+        scaleY: parseFloat(_raw[151] ?? 1),
+        divX: String(_raw[153] ?? _raw["153"] ?? "0") === "1",
+        divY: String(_raw[154] ?? _raw["154"] ?? "0") === "1",
+        onlyMove: String(_raw[133] ?? _raw["133"] ?? "0") === "1",
+        relativeScale: String(_raw[577] ?? _raw["577"] ?? "0") === "1"
+      });
+    }
+
     if (levelObj.id === 1006) {
       const _raw = levelObj._raw;
       const targetType = parseInt(_raw[52] ?? 0, 10);
@@ -3272,7 +3325,7 @@ window.LevelObject = class LevelObject {
         areaEasing2Rate: tNum(249, 2),
         inwards: tFlag(276),
         doubleArrow: tFlag(283),
-        duration: Math.max(0, tNum(10, 0)),
+        duration: tNum(10, 0),
         easingType: tInt(30, 0),
         easingRate: tNum(85, 2),
         active: false,
@@ -3316,7 +3369,7 @@ window.LevelObject = class LevelObject {
         useEid: tFlag(255),
         groupEffectId: tInt(51, 0),
         effectId: tInt(225, 0),
-        duration: Math.max(0, tNum(10, 0)),
+        duration: tNum(10, 0),
         easingType: tInt(30, 0),
         easingRate: tNum(85, 2)
       };
@@ -3367,7 +3420,7 @@ window.LevelObject = class LevelObject {
         areaEasing2: tInt(248, 0),
         areaEasing2Rate: tNum(249, 2),
         inwards: tFlag(276),
-        duration: Math.max(0, tNum(10, 0)),
+        duration: tNum(10, 0),
         easingType: tInt(30, 0),
         easingRate: tNum(85, 2),
         moveDist: tNum(218, 0), moveAngle: tNum(231, 0), relative: tFlag(287), rfade: tNum(288, 0), xyMode: tFlag(241), moveX: tNum(237, 0), moveY: tNum(239, 0),
@@ -3415,7 +3468,7 @@ window.LevelObject = class LevelObject {
         instantCamera: tFlag(464),
         snapGround: tFlag(510),
         redirectDash: tFlag(591),
-        duration: Math.max(0, tNum(10, 0))
+        duration: tNum(10, 0)
       });
     }
 
@@ -3484,7 +3537,7 @@ window.LevelObject = class LevelObject {
         fade: tNum(181, 0),
         offX: tNum(290, 0),
         offY: tNum(291, 0),
-        duration: Math.max(0, tNum(10, 0)),
+        duration: tNum(10, 0),
         easingType: tInt(30, 0),
         easingRate: tNum(85, 2)
       });
@@ -3525,7 +3578,7 @@ window.LevelObject = class LevelObject {
         delay: Math.max(0, parseFloat(_raw[91] ?? 0)),
         offset: parseFloat(_raw[92] ?? 0) * 2,
         maxSpeed: Math.max(0, parseFloat(_raw[105] ?? 0)) * 2,
-        duration: Math.max(0, parseFloat(_raw[10] ?? 0))
+        duration: (() => { const d = parseFloat(_raw[10] ?? 0); return d < 0 ? -1 : d; })()
       });
     }
 
@@ -3540,7 +3593,7 @@ window.LevelObject = class LevelObject {
         followGroup: parseInt(_raw[71] ?? 0, 10),
         xMod: parseFloat(_raw[72] ?? 1),
         yMod: parseFloat(_raw[73] ?? 1),
-        duration: Math.max(0, parseFloat(_raw[10] ?? 0))
+        duration: (() => { const d = parseFloat(_raw[10] ?? 0); return d < 0 ? -1 : d; })()
       });
     }
 
@@ -3592,7 +3645,7 @@ window.LevelObject = class LevelObject {
         x: levelObj.x * 2,
         y: levelObj.y * 2,
         touchTriggered: String(_raw?.[11] ?? _raw?.["11"] ?? "0") === "1",
-        duration: Math.max(0, parseFloat(_raw[10] ?? 0)),
+        duration: parseFloat(_raw[10] ?? 0),
         strength: shakeStrength * GD_UNIT_TO_PIXELS,
         interval: Math.max(0, parseFloat(_raw[84] ?? 0))
       });
@@ -4777,6 +4830,7 @@ window.LevelObject = class LevelObject {
         coinEmitter._coinObjectId = linkedObjectId;
         coinObj._coinParticleEmitter = coinEmitter;
         coinObj._coinParticleOffsetY = coinParticleOffsetY;
+        (this._coinParticleEmitters ||= []).push(coinEmitter);
         const coinSprite = this.objectSprites[linkedObjectId]?.find(spr =>
           spr?._coinWorldX !== undefined && spr._eeObjectId === linkedObjectId
         );
@@ -4842,7 +4896,9 @@ window.LevelObject = class LevelObject {
     this._activeAreaEffects.length = 0;
     this._areaEditTriggers.length = 0;
     this._areaStopTriggers.length = 0;
+    this._scaleTriggers.length = 0;
     this._teleportTriggers.length = 0;
+    this._coinParticleEmitters = [];
     this._cameraEdgeTriggers.length = 0;
     this._optionTriggers.length = 0;
     this._persistentItemTriggers.length = 0;
@@ -4881,6 +4937,7 @@ window.LevelObject = class LevelObject {
     this._moveTriggers.sort((a, b) => a.x - b.x);
     this._alphaTriggers.sort((a, b) => a.x - b.x);
     this._rotateTriggers.sort((a, b) => a.x - b.x);
+    this._scaleTriggers.sort((a, b) => a.x - b.x);
     this._songTriggers.sort((a, b) => a.x - b.x);
     this._sfxTriggers.sort((a, b) => a.x - b.x);
     this._stopTriggers.sort((a, b) => a.x - b.x);
@@ -5165,7 +5222,9 @@ window.LevelObject = class LevelObject {
   _startCameraTrigger(trig) {
     if (!trig || !this._isTriggerSaveObjectLive(trig.uid)) return;
     const fx = this._camFx;
-    const dur = Math.max(0, Number(trig.duration) || 0);
+    const rawDur = Number(trig.duration);
+    if (triggerIsDisabledNegative(rawDur)) return;
+    const dur = triggerIsInfinite(rawDur) ? -1 : Math.max(0, rawDur || 0);
     const anim = {
       trig,
       elapsed: 0,
@@ -5279,9 +5338,10 @@ window.LevelObject = class LevelObject {
     let i = 0;
     while (i < this._activeCameraTweens.length) {
       const anim = this._activeCameraTweens[i];
+      const infinite = triggerIsInfinite(anim.dur);
       anim.elapsed += dt;
-      const progress = anim.dur > 0 ? Math.min(anim.elapsed / anim.dur, 1) : 1;
-      const sample = Easing.sample(anim.easingType, anim.easingRate, progress);
+      const progress = triggerProgress(anim.dur, anim.elapsed);
+      const sample = triggerSampleClamped(anim.easingType, anim.easingRate, anim.dur, progress);
       if (anim.prop === "zoom") {
         fx.zoom = anim.from + anim.delta * sample;
       } else if (anim.prop === "rot") {
@@ -5291,12 +5351,12 @@ window.LevelObject = class LevelObject {
         fx.offY = anim.fromY + anim.dy * sample;
       } else if (anim.prop === "staticBlend") {
         const lock = fx.locks[anim.slot];
-        if (lock) lock.blend = anim.from + anim.delta * sample;
+        if (lock) lock.blend = Math.min(1, anim.from + anim.delta * sample);
       } else if (anim.prop === "staticExit") {
         const lock = fx.locks[anim.slot];
-        if (lock) lock.blend = anim.fromBlend * (1 - sample);
+        if (lock) lock.blend = Math.max(0, anim.fromBlend * (1 - sample));
       }
-      if (progress >= 1) {
+      if (!infinite && progress >= 1) {
         if (anim.prop === "staticExit") {
           const lock = fx.locks[anim.slot];
           if (lock && lock.blend <= 0.0001) fx.locks[anim.slot] = null;
@@ -6174,6 +6234,19 @@ window.LevelObject = class LevelObject {
     const sinD = spin ? Math.sin(rotAdd) : 0;
     const mx = combo.mx;
     const my = combo.my;
+    const scales = this._groupScales;
+    let hasScale = false, scaleX = 1, scaleY = 1, scaleCenterGroup = 0;
+    if (scales) {
+      const comboIds = combo.ids;
+      for (let i = 0; i < comboIds.length; i++) {
+        const sc = scales[comboIds[i]];
+        if (!sc) continue;
+        hasScale = true;
+        scaleX *= Number(sc.x) || 1;
+        scaleY *= Number(sc.y) || 1;
+        if (!scaleCenterGroup && sc.centerGroup) scaleCenterGroup = sc.centerGroup;
+      }
+    }
     for (let i = 0; i < list.length; i++) {
       const spr = list[i];
       if (!spr || !spr.active) continue;
@@ -6196,6 +6269,19 @@ window.LevelObject = class LevelObject {
         const dy = finalY - py;
         finalX = px + dx * steps[k + 3] - dy * steps[k + 4];
         finalY = py + dx * steps[k + 4] + dy * steps[k + 3];
+      }
+      if (hasScale) {
+        if (spr._eeBaseScaleX === undefined) spr._eeBaseScaleX = spr.scaleX;
+        if (spr._eeBaseScaleY === undefined) spr._eeBaseScaleY = spr.scaleY;
+        if (scaleCenterGroup > 0 && (scaleX !== 1 || scaleY !== 1)) {
+          const center = this._getGroupCenter(scaleCenterGroup);
+          if (center) {
+            finalX = center.cx + (finalX - center.cx) * scaleX;
+            finalY = center.cy + (finalY - center.cy) * scaleY;
+          }
+        }
+        spr.scaleX = spr._eeBaseScaleX * scaleX;
+        spr.scaleY = spr._eeBaseScaleY * scaleY;
       }
       if (!spr._beastManaged) {
         let visX = spr._eeVisOffX || 0;
@@ -6448,6 +6534,33 @@ window.LevelObject = class LevelObject {
         }
       }
     }
+    const scales = this._groupScales;
+    if (scales) {
+      let hasScale = false;
+      let scaleX = 1, scaleY = 1;
+      let scaleCenterGroup = 0;
+      for (let i = 0; i < ids.length; i++) {
+        const sc = scales[ids[i]];
+        if (!sc) continue;
+        hasScale = true;
+        scaleX *= Number(sc.x) || 1;
+        scaleY *= Number(sc.y) || 1;
+        if (!scaleCenterGroup && sc.centerGroup) scaleCenterGroup = sc.centerGroup;
+      }
+      if (hasScale) {
+        if (spr._eeBaseScaleX === undefined) spr._eeBaseScaleX = spr.scaleX;
+        if (spr._eeBaseScaleY === undefined) spr._eeBaseScaleY = spr.scaleY;
+        if (scaleCenterGroup > 0 && (scaleX !== 1 || scaleY !== 1)) {
+          const center = this._getGroupCenter(scaleCenterGroup);
+          if (center) {
+            finalX = center.cx + (finalX - center.cx) * scaleX;
+            finalY = center.cy + (finalY - center.cy) * scaleY;
+          }
+        }
+        spr.scaleX = spr._eeBaseScaleX * scaleX;
+        spr.scaleY = spr._eeBaseScaleY * scaleY;
+      }
+    }
     if (!spr._beastManaged) {
       let visX = spr._eeVisOffX || 0;
       let visY = spr._eeVisOffY || 0;
@@ -6588,6 +6701,7 @@ window.LevelObject = class LevelObject {
 
   _startMoveTriggerTween(trig) {
     if (!trig || !this._isTriggerSaveObjectLive(trig.uid)) return;
+    if (triggerIsDisabledNegative(trig.duration)) return;
     const pos = this._getMoveTriggerPlayerPosition();
     this._activeMoveTweens.push({
       trig,
@@ -6637,14 +6751,14 @@ window.LevelObject = class LevelObject {
     while (i < this._activeMoveTweens.length) {
       const anim = this._activeMoveTweens[i];
       const { trig } = anim;
-      const dur = trig.duration > 0 ? trig.duration : 0;
+      const infinite = triggerIsInfinite(trig.duration);
 
       anim.elapsed += dt;
-      const progress = dur > 0 ? Math.min(anim.elapsed / dur, 1) : 1;
+      const progress = triggerProgress(trig.duration, anim.elapsed);
       const prevProgress = anim.prevProgress;
 
-      const curSample = Easing.sample(trig.easingType, trig.easingRate, progress);
-      const prevSample = Easing.sample(trig.easingType, trig.easingRate, prevProgress);
+      const curSample = triggerSample(trig.easingType, trig.easingRate, trig.duration, progress);
+      const prevSample = triggerSample(trig.easingType, trig.easingRate, trig.duration, prevProgress);
       const amount = curSample - prevSample;
 
       anim.prevProgress = progress;
@@ -6671,7 +6785,7 @@ window.LevelObject = class LevelObject {
       off.y += deltaY;
       dirtyGroups.add(trig.targetGroup);
 
-      if (progress >= 1) {
+      if (!infinite && progress >= 1) {
         this._activeMoveTweens.splice(i, 1);
       } else {
         i++;
@@ -7029,7 +7143,13 @@ window.LevelObject = class LevelObject {
       }
       if (!sprites || !sprites.length) continue;
       const center = this._getAreaCenter(trig);
-      const ramp = trig.duration > 0 ? Math.min(1, (trig.elapsed || 0) / trig.duration) : 1;
+      let ramp;
+      if (triggerIsInfinite(trig.duration)) {
+        ramp = (trig.kind === 3006 || trig.kind === 3007)
+          ? (trig.elapsed || 0)
+          : Math.min(trig.elapsed || 0, 1);
+      } else if (triggerIsDisabledNegative(trig.duration)) ramp = 0;
+      else ramp = trig.duration > 0 ? Math.min(1, (trig.elapsed || 0) / trig.duration) : 1;
       let touchedGroup = false;
       for (const spr of sprites) {
         if (!spr || !spr.active) continue;
@@ -7054,7 +7174,7 @@ window.LevelObject = class LevelObject {
         } else if (trig.kind === 3009) {
           const from = trig.fromOpacity ?? 1;
           const to = trig.toOpacity ?? 1;
-          spr._eeAreaOpacity = (spr._eeAreaOpacity ?? 1) * (from + (to - from) * t);
+          spr._eeAreaOpacity = Math.max(0, Math.min(1, (spr._eeAreaOpacity ?? 1) * (from + (to - from) * t)));
           spr.setAlpha(this._getGroupOpacityForSprite(spr));
         } else if (trig.kind === 3010) {
           const hex = cm && trig.tintChannel ? cm.getHex(trig.tintChannel) : 0xffffff;
@@ -7412,9 +7532,9 @@ window.LevelObject = class LevelObject {
     ];
     for (const [field, to] of fields) {
       const from = Number(this._lensState[field]) || 0;
-      if (trig.duration > 0) {
+      if (triggerIsInfinite(trig.duration) || trig.duration > 0) {
         this._lensTweens.push({ trig, field, from, to: Number(to) || 0, elapsed: 0, duration: trig.duration });
-      } else {
+      } else if (!triggerIsDisabledNegative(trig.duration)) {
         this._lensState[field] = Number(to) || 0;
       }
     }
@@ -7426,11 +7546,12 @@ window.LevelObject = class LevelObject {
     let i = 0;
     while (i < this._lensTweens.length) {
       const tw = this._lensTweens[i];
+      const infinite = triggerIsInfinite(tw.duration);
       tw.elapsed += dt;
-      const p = tw.duration > 0 ? Math.min(1, tw.elapsed / tw.duration) : 1;
-      const sample = Easing.sample(tw.trig.easingType ?? 0, tw.trig.easingRate ?? 2, p);
+      const p = triggerProgress(tw.duration, tw.elapsed);
+      const sample = triggerSampleClamped(tw.trig.easingType ?? 0, tw.trig.easingRate ?? 2, tw.duration, p);
       this._lensState[tw.field] = tw.from + (tw.to - tw.from) * sample;
-      if (p >= 1) this._lensTweens.splice(i, 1); else i++;
+      if (!infinite && p >= 1) this._lensTweens.splice(i, 1); else i++;
     }
     this._updateLensVisual();
   }
@@ -7474,6 +7595,7 @@ window.LevelObject = class LevelObject {
 
   _startAlphaTriggerTween(trig) {
     if (!trig || !this._isTriggerSaveObjectLive(trig.uid)) return;
+    if (triggerIsDisabledNegative(trig.duration)) return;
     const currentOpacity = this._groupOpacity[trig.targetGroup] ?? 1;
     // A new Alpha trigger on the same group replaces the running fade, like
     // the Geometry Web trigger controller does.
@@ -7488,6 +7610,7 @@ window.LevelObject = class LevelObject {
 
   _startRotateTriggerTween(trig) {
     if (!trig || !this._isTriggerSaveObjectLive(trig.uid)) return;
+    if (triggerIsDisabledNegative(trig.duration)) return;
     const totalDeg = trig.degrees + (trig.times360 * 360);
     const rotState = this._getGroupRotationState(trig.targetGroup);
     const op = {
@@ -7675,6 +7798,7 @@ window.LevelObject = class LevelObject {
     for (const trig of spawnMatches(this._backgroundEffectTriggers)) this._setBackgroundEffectsDisabled(true);
     for (const trig of spawnMatches(this._alphaTriggers)) this._startAlphaTriggerTween(trig);
     for (const trig of spawnMatches(this._rotateTriggers)) this._startRotateTriggerTween(trig);
+    for (const trig of spawnMatches(this._scaleTriggers)) this._startScaleTriggerTween(trig);
     for (const trig of spawnMatches(this._stopTriggers)) this._executeStopTrigger(trig);
     for (const trig of spawnMatches(this._followPlayerYTriggers)) this._startFollowPlayerYTween(trig);
     for (const trig of spawnMatches(this._followTriggers)) this._startFollowTriggerTween(trig);
@@ -7781,13 +7905,13 @@ window.LevelObject = class LevelObject {
     while (i < this._activeAlphaTweens.length) {
       const anim = this._activeAlphaTweens[i];
       const { trig } = anim;
-      const dur = trig.duration > 0 ? trig.duration : 0;
+      const infinite = triggerIsInfinite(trig.duration);
 
       anim.elapsed += dt;
-      const progress = dur > 0 ? Math.min(anim.elapsed / dur, 1) : 1;
+      const progress = triggerProgress(trig.duration, anim.elapsed);
       const prevProgress = anim.prevProgress ?? 0;
-      const curSample = Easing.sample(trig.easingType ?? 0, trig.easingRate ?? 2, progress);
-      const prevSample = Easing.sample(trig.easingType ?? 0, trig.easingRate ?? 2, prevProgress);
+      const curSample = triggerSampleClamped(trig.easingType ?? 0, trig.easingRate ?? 2, trig.duration, progress);
+      const prevSample = triggerSampleClamped(trig.easingType ?? 0, trig.easingRate ?? 2, trig.duration, prevProgress);
       anim.prevProgress = progress;
 
       const newOpacity = anim.startOpacity + (trig.targetOpacity - anim.startOpacity) * curSample;
@@ -7798,7 +7922,7 @@ window.LevelObject = class LevelObject {
       }
       this._groupOpacity[trig.targetGroup] = clamped;
 
-      if (progress >= 1) {
+      if (!infinite && progress >= 1) {
         this._activeAlphaTweens.splice(i, 1);
       } else {
         i++;
@@ -7905,23 +8029,116 @@ window.LevelObject = class LevelObject {
         i++;
         continue;
       }
-      const dur = trig.duration > 0 ? trig.duration : 0;
+      const infinite = triggerIsInfinite(trig.duration);
       anim.elapsed += dt;
-      const progress = dur > 0 ? Math.min(anim.elapsed / dur, 1) : 1;
-      const curSample = Easing.sample(trig.easingType, trig.easingRate, progress);
-      const prevSample = Easing.sample(trig.easingType, trig.easingRate, anim.prevProgress);
+      const progress = triggerProgress(trig.duration, anim.elapsed);
+      const curSample = triggerSample(trig.easingType, trig.easingRate, trig.duration, progress);
+      const prevSample = triggerSample(trig.easingType, trig.easingRate, trig.duration, anim.prevProgress);
       const deltaRot = (curSample - prevSample) * anim.totalRad;
       anim.prevProgress = progress;
       op.rad += deltaRot;
       dirtyGroups.add(trig.targetGroup);
 
-      if (progress >= 1) {
+      if (!infinite && progress >= 1) {
         this._activeRotateTweens.splice(i, 1);
       } else {
         i++;
       }
     }
     this._applyGroupTransforms(dirtyGroups);
+  }
+
+  _startScaleTriggerTween(trig) {
+    if (!trig || !this._isTriggerSaveObjectLive(trig.uid)) return;
+    if (triggerIsDisabledNegative(trig.duration)) return;
+    const targetGroup = parseInt(trig.targetGroup ?? 0, 10);
+    if (!Number.isFinite(targetGroup) || targetGroup <= 0) return;
+    const current = this._groupScales[targetGroup] || (this._groupScales[targetGroup] = { x: 1, y: 1 });
+    const sx = Number(trig.scaleX);
+    const sy = Number(trig.scaleY);
+    const targetX = trig.divX ? current.x / (sx || 1) : (Number.isFinite(sx) ? sx : 1);
+    const targetY = trig.divY ? current.y / (sy || 1) : (Number.isFinite(sy) ? sy : 1);
+    current.centerGroup = trig.centerGroup || 0;
+    this._activeScaleTweens = (this._activeScaleTweens || []).filter(anim => anim?.trig?.targetGroup !== targetGroup);
+    this._activeScaleTweens.push({
+      trig,
+      elapsed: 0,
+      prevProgress: 0,
+      startX: current.x,
+      startY: current.y,
+      targetX,
+      targetY
+    });
+  }
+
+  checkScaleTriggers(playerX) {
+    while (this._scaleTriggerIdx < this._scaleTriggers.length) {
+      const trig = this._scaleTriggers[this._scaleTriggerIdx];
+      if (trig.x > playerX) break;
+      if (!trig.spawnTriggered && !trig.touchTriggered) this._startScaleTriggerTween(trig);
+      this._scaleTriggerIdx++;
+    }
+  }
+
+  checkTouchScaleTriggers(playerX, playerY) {
+    const px = Number(playerX) || 0;
+    const py = Number(playerY) || 0;
+    this._touchScaleTriggerActivated ||= new Set();
+    const halfHitbox = 30 + (typeof playerSize === "number" ? playerSize : 20);
+    for (const trig of this._nearTrigs(this._scaleTriggers, px, halfHitbox)) {
+      if (!trig || !trig.touchTriggered || trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
+      const uid = trig.uid ?? `${trig.x},${trig.y},${trig.targetGroup}`;
+      if (this._touchScaleTriggerActivated.has(uid)) continue;
+      if (Math.abs(px - trig.x) <= halfHitbox && Math.abs(py - (trig.y ?? 0)) <= halfHitbox) {
+        this._touchScaleTriggerActivated.add(uid);
+        this._startScaleTriggerTween(trig);
+      }
+    }
+  }
+
+  stepScaleTriggers(dt) {
+    if (!this._activeScaleTweens || !this._activeScaleTweens.length) return;
+    const dirtyGroups = this._getDirtyGroupSet();
+    let i = 0;
+    while (i < this._activeScaleTweens.length) {
+      const anim = this._activeScaleTweens[i];
+      const { trig } = anim;
+      const infinite = triggerIsInfinite(trig.duration);
+      anim.elapsed += dt;
+      const progress = triggerProgress(trig.duration, anim.elapsed);
+      const curSample = triggerSampleClamped(trig.easingType ?? 0, trig.easingRate ?? 2, trig.duration, progress);
+      anim.prevProgress = progress;
+      const state = this._groupScales[trig.targetGroup] || (this._groupScales[trig.targetGroup] = { x: 1, y: 1 });
+      state.x = anim.startX + (anim.targetX - anim.startX) * curSample;
+      state.y = anim.startY + (anim.targetY - anim.startY) * curSample;
+      state.centerGroup = trig.centerGroup || 0;
+      dirtyGroups.add(trig.targetGroup);
+      if (!infinite && progress >= 1) this._activeScaleTweens.splice(i, 1);
+      else i++;
+    }
+    this._applyGroupTransforms(dirtyGroups);
+  }
+
+  resetScaleTriggers() {
+    this._scaleTriggerIdx = 0;
+    this._activeScaleTweens = [];
+    this._touchScaleTriggerActivated = new Set();
+    const dirty = new Set();
+    for (const gid in this._groupScales || {}) {
+      const sc = this._groupScales[gid];
+      if (sc && sc.centerGroup) dirty.add(parseInt(gid, 10));
+    }
+    this._groupScales = {};
+    const seen = new Set();
+    for (const gid in this._groupSprites) {
+      for (const spr of this._groupSprites[gid] || []) {
+        if (!spr || seen.has(spr)) continue;
+        seen.add(spr);
+        if (spr._eeBaseScaleX !== undefined) spr.scaleX = spr._eeBaseScaleX;
+        if (spr._eeBaseScaleY !== undefined) spr.scaleY = spr._eeBaseScaleY;
+      }
+    }
+    if (dirty.size) this._applyGroupTransforms(dirty);
   }
 
   _executeStopTrigger(trig) {
@@ -7931,6 +8148,7 @@ window.LevelObject = class LevelObject {
 
     this._activeMoveTweens = this._activeMoveTweens.filter(anim => anim?.trig?.targetGroup !== targetGroup);
     this._activeRotateTweens = this._activeRotateTweens.filter(anim => anim?.trig?.targetGroup !== targetGroup);
+    this._activeScaleTweens = (this._activeScaleTweens || []).filter(anim => anim?.trig?.targetGroup !== targetGroup);
     this._activeFollowPlayerYTweens = this._activeFollowPlayerYTweens.filter(anim => anim?.trig?.targetGroup !== targetGroup);
     this._activeFollowTweens = this._activeFollowTweens.filter(anim => anim?.trig?.targetGroup !== targetGroup);
   }
@@ -8346,13 +8564,16 @@ window.LevelObject = class LevelObject {
 
   _executeShakeTrigger(trig) {
     if (!trig || !this._isTriggerSaveObjectLive(trig.uid)) return;
-    const dur = Math.max(0, Number(trig.duration) || 0);
+    const rawDur = Number(trig.duration);
+    if (triggerIsDisabledNegative(rawDur)) return;
+    const infinite = triggerIsInfinite(rawDur);
+    const dur = infinite ? Infinity : Math.max(0, rawDur || 0);
     const str = Math.max(0, Number(trig.strength) || 0);
-    if (dur <= 0 || str <= 0) return;
+    if ((!infinite && dur <= 0) || str <= 0) return;
     const iv = Math.max(0, Number(trig.interval) || 0);
     this._shakeState = {
       strength: str,
-      endTime: (this._scene?._physicsTick || 0) * u * 1000 + dur * 1000,
+      endTime: infinite ? Infinity : (this._scene?._physicsTick || 0) * u * 1000 + dur * 1000,
       tickBased: true,
       interval: iv,
       lastStepTime: -Infinity

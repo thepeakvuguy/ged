@@ -66,9 +66,10 @@ class TriggerStepper {
       ...newColor
     };
     this.duration = triggerDuration;
+    this.infinite = triggerDuration === -1;
     this.elapsed = 0;
-    this.done = triggerDuration <= 0;
-    this.current = triggerDuration <= 0 ? {
+    this.done = triggerDuration <= 0 && !this.infinite;
+    this.current = this.done ? {
       ...newColor
     } : {
       ...oldColor
@@ -79,17 +80,18 @@ class TriggerStepper {
       return;
     }
     this.elapsed += timeMillis;
-    let progress = this.duration > 0 ? Math.min(this.elapsed / this.duration, 1) : 1;
-    if (progress >= 1) {
+    const progress = this.infinite ? this.elapsed / 1000 : (this.duration > 0 ? Math.min(this.elapsed / this.duration, 1) : 1);
+    const clampByte = value => Math.max(0, Math.min(255, Math.round(value)));
+    if (!this.infinite && progress >= 1) {
       this.current = {
         ...this.to
       };
       this.done = true;
     } else {
       this.current = {
-        r: Math.round(this.from.r + (this.to.r - this.from.r) * progress),
-        g: Math.round(this.from.g + (this.to.g - this.from.g) * progress),
-        b: Math.round(this.from.b + (this.to.b - this.from.b) * progress)
+        r: clampByte(this.from.r + (this.to.r - this.from.r) * progress),
+        g: clampByte(this.from.g + (this.to.g - this.from.g) * progress),
+        b: clampByte(this.from.b + (this.to.b - this.from.b) * progress)
       };
     }
   }
@@ -290,11 +292,11 @@ class ColorManager {
     this._coloredChannels.add(String(index));
     if (Number.isFinite(opacity)) {
       const to = Math.max(0, Math.min(1, opacity));
-      if (duration <= 0) {
+      if (duration <= 0 && duration !== -1) {
         this._opacity[index] = to;
         delete this._opacityActions[index];
       } else {
-        this._opacityActions[index] = { from: this.getOpacity(index), to, duration, elapsed: 0 };
+        this._opacityActions[index] = { from: this.getOpacity(index), to, duration, elapsed: 0, infinite: duration === -1 };
       }
     }
     let oldColor = {
@@ -336,9 +338,10 @@ class ColorManager {
     for (let opIndex in this._opacityActions) {
       const op = this._opacityActions[opIndex];
       op.elapsed += timeMillis;
-      const t = Math.min(op.elapsed / op.duration, 1);
+      const infinite = op.duration === -1 || op.infinite;
+      const t = infinite ? Math.min(op.elapsed / 1000, 1) : Math.min(op.elapsed / op.duration, 1);
       this._opacity[opIndex] = op.from + (op.to - op.from) * t;
-      if (t >= 1) delete this._opacityActions[opIndex];
+      if (t >= 1 && !infinite) delete this._opacityActions[opIndex];
     }
     for (let actionIndex in this._actions) {
       let action = this._actions[actionIndex];
