@@ -3578,7 +3578,7 @@ window.LevelObject = class LevelObject {
         delay: Math.max(0, parseFloat(_raw[91] ?? 0)),
         offset: parseFloat(_raw[92] ?? 0) * 2,
         maxSpeed: Math.max(0, parseFloat(_raw[105] ?? 0)) * 2,
-        duration: (() => { const d = parseFloat(_raw[10] ?? 0); return d < 0 ? -1 : d; })()
+        duration: parseFloat(_raw[10] ?? 0)
       });
     }
 
@@ -3593,7 +3593,7 @@ window.LevelObject = class LevelObject {
         followGroup: parseInt(_raw[71] ?? 0, 10),
         xMod: parseFloat(_raw[72] ?? 1),
         yMod: parseFloat(_raw[73] ?? 1),
-        duration: (() => { const d = parseFloat(_raw[10] ?? 0); return d < 0 ? -1 : d; })()
+        duration: parseFloat(_raw[10] ?? 0)
       });
     }
 
@@ -6235,15 +6235,21 @@ window.LevelObject = class LevelObject {
     const mx = combo.mx;
     const my = combo.my;
     const scales = this._groupScales;
-    let hasScale = false, scaleX = 1, scaleY = 1, scaleCenterGroup = 0;
+    let hasScale = false, scaleX = 1, scaleY = 1, objScaleX = 1, objScaleY = 1, scaleCenterGroup = 0;
     if (scales) {
       const comboIds = combo.ids;
       for (let i = 0; i < comboIds.length; i++) {
         const sc = scales[comboIds[i]];
         if (!sc) continue;
         hasScale = true;
-        scaleX *= Number(sc.x) || 1;
-        scaleY *= Number(sc.y) || 1;
+        const sx = Number(sc.x) || 1;
+        const sy = Number(sc.y) || 1;
+        scaleX *= sx;
+        scaleY *= sy;
+        if (!sc.onlyMove) {
+          objScaleX *= sx;
+          objScaleY *= sy;
+        }
         if (!scaleCenterGroup && sc.centerGroup) scaleCenterGroup = sc.centerGroup;
       }
     }
@@ -6280,8 +6286,10 @@ window.LevelObject = class LevelObject {
             finalY = center.cy + (finalY - center.cy) * scaleY;
           }
         }
-        spr.scaleX = spr._eeBaseScaleX * scaleX;
-        spr.scaleY = spr._eeBaseScaleY * scaleY;
+        if (objScaleX !== 1 || objScaleY !== 1) {
+          spr.scaleX = spr._eeBaseScaleX * objScaleX;
+          spr.scaleY = spr._eeBaseScaleY * objScaleY;
+        }
       }
       if (!spr._beastManaged) {
         let visX = spr._eeVisOffX || 0;
@@ -6537,14 +6545,20 @@ window.LevelObject = class LevelObject {
     const scales = this._groupScales;
     if (scales) {
       let hasScale = false;
-      let scaleX = 1, scaleY = 1;
+      let scaleX = 1, scaleY = 1, objScaleX = 1, objScaleY = 1;
       let scaleCenterGroup = 0;
       for (let i = 0; i < ids.length; i++) {
         const sc = scales[ids[i]];
         if (!sc) continue;
         hasScale = true;
-        scaleX *= Number(sc.x) || 1;
-        scaleY *= Number(sc.y) || 1;
+        const sx = Number(sc.x) || 1;
+        const sy = Number(sc.y) || 1;
+        scaleX *= sx;
+        scaleY *= sy;
+        if (!sc.onlyMove) {
+          objScaleX *= sx;
+          objScaleY *= sy;
+        }
         if (!scaleCenterGroup && sc.centerGroup) scaleCenterGroup = sc.centerGroup;
       }
       if (hasScale) {
@@ -6557,8 +6571,10 @@ window.LevelObject = class LevelObject {
             finalY = center.cy + (finalY - center.cy) * scaleY;
           }
         }
-        spr.scaleX = spr._eeBaseScaleX * scaleX;
-        spr.scaleY = spr._eeBaseScaleY * scaleY;
+        if (objScaleX !== 1 || objScaleY !== 1) {
+          spr.scaleX = spr._eeBaseScaleX * objScaleX;
+          spr.scaleY = spr._eeBaseScaleY * objScaleY;
+        }
       }
     }
     if (!spr._beastManaged) {
@@ -8056,9 +8072,12 @@ window.LevelObject = class LevelObject {
     const current = this._groupScales[targetGroup] || (this._groupScales[targetGroup] = { x: 1, y: 1 });
     const sx = Number(trig.scaleX);
     const sy = Number(trig.scaleY);
-    const targetX = trig.divX ? current.x / (sx || 1) : (Number.isFinite(sx) ? sx : 1);
-    const targetY = trig.divY ? current.y / (sy || 1) : (Number.isFinite(sy) ? sy : 1);
+    const rawX = Number.isFinite(sx) ? sx : 1;
+    const rawY = Number.isFinite(sy) ? sy : 1;
+    const targetX = trig.divX ? current.x / (rawX || 1) : (trig.relativeScale ? current.x * rawX : rawX);
+    const targetY = trig.divY ? current.y / (rawY || 1) : (trig.relativeScale ? current.y * rawY : rawY);
     current.centerGroup = trig.centerGroup || 0;
+    current.onlyMove = !!trig.onlyMove;
     this._activeScaleTweens = (this._activeScaleTweens || []).filter(anim => anim?.trig?.targetGroup !== targetGroup);
     this._activeScaleTweens.push({
       trig,
@@ -8112,6 +8131,7 @@ window.LevelObject = class LevelObject {
       state.x = anim.startX + (anim.targetX - anim.startX) * curSample;
       state.y = anim.startY + (anim.targetY - anim.startY) * curSample;
       state.centerGroup = trig.centerGroup || 0;
+      state.onlyMove = !!trig.onlyMove;
       dirtyGroups.add(trig.targetGroup);
       if (!infinite && progress >= 1) this._activeScaleTweens.splice(i, 1);
       else i++;
@@ -8188,6 +8208,7 @@ window.LevelObject = class LevelObject {
 
   _startFollowPlayerYTween(trig) {
     if (!trig || !this._isTriggerSaveObjectLive(trig.uid)) return;
+    if (triggerIsDisabledNegative(trig.duration)) return;
     const targetGroup = parseInt(trig.targetGroup ?? 0, 10);
     if (!Number.isFinite(targetGroup) || targetGroup <= 0) return;
     if (!this._groupOffsets[targetGroup]) {
@@ -8312,6 +8333,7 @@ window.LevelObject = class LevelObject {
 
   _startFollowTriggerTween(trig) {
     if (!trig || !this._isTriggerSaveObjectLive(trig.uid)) return;
+    if (triggerIsDisabledNegative(trig.duration)) return;
     const targetGroup = parseInt(trig.targetGroup ?? 0, 10);
     const followGroup = parseInt(trig.followGroup ?? 0, 10);
     if (!Number.isFinite(targetGroup) || targetGroup <= 0 || !Number.isFinite(followGroup) || followGroup <= 0) return;

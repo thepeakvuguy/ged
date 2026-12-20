@@ -123,44 +123,7 @@ class UIScene extends TTGEngine.Scene {
   _createMenuUI() {
     this._logo = this.add.image(0, 100, "GJ_WebSheet", "GJ_logo_001.png").setScrollFactor(0).setDepth(30).setScale(1.2);
     this._ttgLogo = this.add.image(196, 585, "GJ_WebSheet", "GJ_logo_001.png").setOrigin(0.5, 0.5).setScrollFactor(0).setDepth(30).setScale(0.42);
-    const _socialIconDefs = [
-      {frame: "", url: "", angle: 0, row: 0, col: 0 },
-      {frame: "", url: "", angle: 0, row: 0, col: 1 },
-      {frame: "", url: "", angle: 0, row: 0, col: 2 },
-      {frame: "", url: "", angle: 0, row: 0, col: 3 },
-
-      { frame: "", url: "", angle: 0, row: 1, col: 0 },
-      { frame: "", url: "", angle: 0, row: 1, col: 1 },
-      { frame: "", url: "", angle: 0, row: 1, col: 2 },
-      { frame: "", url: "", angle: 0, row: 1, col: 3 },
-
-      {frame: "", url: "", angle: 0, row: 2, col: 0 },
-      {frame: "", url: "", angle: 0, row: 2, col: 1 },
-      {frame: "", url: "", angle: 0, row: 2, col: 2 },
-      { frame: "", url: "", angle: 0, row: 2, col: 3 },
-
-    ];
-    const _socialScale = 0.75;
-    this._socialIcons = _socialIconDefs.map((def, index) => {
-    const icon = this.add.image(0, 0, "GJ_GameSheet03", def.frame)
-      .setScrollFactor(0)
-      .setDepth(30)
-      .setScale(_socialScale)
-      .setAngle(def.angle)
-      .setFlipX(!!def.flipX);
-
-    if (!def.frame || def.frame.trim() === "") {
-      icon.setVisible(false);
-      icon.setActive(false);
-      return icon;
-    }
-    icon.setInteractive();
-    this._makeBouncyButton(icon, _socialScale, () => {
-      window.open(def.url, "_blank");
-    }, () => this._menuActive);
-
-    return icon;
-  });
+    this._socialIcons = [];
 
     this._copyrightText = this.add.text(0, 630, "© 2026 TTG", {
       fontSize: "14px",
@@ -4446,15 +4409,6 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
     this._preparedImported = null;
     window._onlineLevelId = null;
     window._onlineLevelString = null;
-    try {
-      const statPrefixes = ["bestPercent_", "practiceBestPercent_", "gd_secretCoins_", "gd_userCoins_", "levelAttempts_", "levelJumps_", "levelDeaths_"];
-      for (const prefix of statPrefixes) {
-        for (let i = localStorage.length - 1; i >= 0; i--) {
-          const key = localStorage.key(i);
-          if (key && key.startsWith(prefix) && key.slice(prefix.length).startsWith("imp_")) localStorage.removeItem(key);
-        }
-      }
-    } catch (_error) {}
     const hiddenLevels = ["level_22", "level_67"];
     const builtins = (window.allLevels || []).filter(level => !(level && hiddenLevels.includes(level[2])));
     const fallback = builtins[builtins.length - 1] || window.currentlevel;

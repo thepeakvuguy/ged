@@ -987,6 +987,9 @@
       await this.init();
       const previous = this._levels.slice();
       const previousIds = previous.map(record => String(record.id || ""));
+      if (window.SongDB && typeof window.SongDB.deleteImportedAudio === "function") {
+        await window.SongDB.deleteImportedAudio();
+      }
       this._levels = [];
       try {
         if (this._db) {
@@ -1009,11 +1012,8 @@
       _audioProgress.clear();
       _audioFailures.clear();
       _latestAudioToken.clear();
-      if (window.SongDB && typeof window.SongDB.deleteImportedAudio === "function") {
-        try { await window.SongDB.deleteImportedAudio(); } catch (_error) {}
-      }
       try {
-        const prefixes = ["bestPercent_", "practiceBestPercent_", "gd_secretCoins_", "gd_userCoins_", "levelAttempts_", "levelJumps_", "levelDeaths_"];
+        const prefixes = ["bestPercent_", "practiceBestPercent_", "gd_secretCoins_", "gd_userCoins_", "levelAttempts_", "levelJumps_", "levelDeaths_", "viewedLevel_", "ttg_persistItem_"];
         for (const prefix of prefixes) {
           for (let i = localStorage.length - 1; i >= 0; i--) {
             const key = localStorage.key(i);
@@ -1021,6 +1021,23 @@
             const rest = key.slice(prefix.length);
             if (rest.startsWith(ID_PREFIX) || previousIds.some(id => rest === id || rest.startsWith(id + "_"))) {
               localStorage.removeItem(key);
+            }
+          }
+        }
+        const completedKey = "gd_completedSet";
+        const completedRaw = localStorage.getItem(completedKey);
+        if (completedRaw) {
+          const completed = JSON.parse(completedRaw);
+          if (Array.isArray(completed)) {
+            const remaining = completed.filter(levelId => {
+              const id = String(levelId || "");
+              return !(id.startsWith(ID_PREFIX) || previousIds.includes(id));
+            });
+            if (remaining.length !== completed.length) {
+              if (remaining.length) localStorage.setItem(completedKey, JSON.stringify(remaining));
+              else localStorage.removeItem(completedKey);
+              localStorage.setItem("gd_completedLevels", String(remaining.length));
+              window._completedLevels = remaining.length;
             }
           }
         }

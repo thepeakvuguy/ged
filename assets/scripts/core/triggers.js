@@ -67,13 +67,16 @@ class TriggerStepper {
     };
     this.duration = triggerDuration;
     this.infinite = triggerDuration === -1;
+    this.invalid = triggerDuration < 0 && triggerDuration !== -1;
     this.elapsed = 0;
-    this.done = triggerDuration <= 0 && !this.infinite;
-    this.current = this.done ? {
+    this.done = this.invalid || (triggerDuration <= 0 && !this.infinite);
+    this.current = this.invalid ? {
+      ...oldColor
+    } : (this.done ? {
       ...newColor
     } : {
       ...oldColor
-    };
+    });
   }
   step(timeMillis) {
     if (this.done) {
@@ -289,6 +292,7 @@ class ColorManager {
     return applyChannelHsv(this.getColor(copy.source, depth + 1), copy.hsv);
   }
   triggerColor(index, newColor, duration, copy = null, opacity = undefined) {
+    if (duration < 0 && duration !== -1) return;
     this._coloredChannels.add(String(index));
     if (Number.isFinite(opacity)) {
       const to = Math.max(0, Math.min(1, opacity));
@@ -312,7 +316,7 @@ class ColorManager {
     const action = new TriggerStepper(oldColor, target, duration);
     action.copy = hasCopy ? this._copies[index] : null;
     this._actions[index] = action;
-    if (duration <= 0) {
+    if (duration === 0) {
       this._colors[index] = {
         ...target
       };
