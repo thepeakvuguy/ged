@@ -534,3 +534,40 @@ Quick live re-runs on `imported-levels.js?v=13` (after the fix):
 - Music library: imported `crasher.gmd` (`k45=10010667`) through Import Level. Dialog (`real_music_library_import_after.png`): `Game Crasher 2p2074`, `Mapped 1111 of 1113 objects. Skipped 2 objects. Unsupported triggers skipped: 2. Skipped IDs: 3022. Music: Crash Test Dummy - Dark Heart (GD Music Library).` Record: `songSource="GD Music Library"`, `songUrl="https://geometrydashfiles.b-cdn.net/music/10010667.ogg"`. Playing the level gave `_music.isPlaying=true` / `isplaying()=true` in all 8 samples over 2.8 s (`real_music_library_playing_after.png`).
 
 Limits: the level's Song/SFX trigger paths remain untested on this real level because it has none (the constructed `Song SFX Test` proof above covers them); audio playback is read from TTG audio state, not a real speaker; unsupported 2.2 triggers and Counter Label 1615 are still skipped; the test import records and created `UNNAMED 2` level exist only in the cloud preview browser profile, not in the repository.
+
+## 15. Live regression fixes after the geometryweb renderer swap
+
+Commits pushed to `fixes` (each deployed and checked on live `https://geo.wiki.gd`):
+- `da799c7` Fix WebGL texture seams on white blocks.
+- `c8c24ef` Swap prepared imported levels in place on level select.
+
+Live versions after both commits (read from `index.html`): `level.js?v=94`, `ui-scene.js?v=20`, `geoweb-renderer.js?v=2`, `geoweb-level-layer.js?v=9`, `game-scene.js?v=73`, `main.js?v=7`, `imported-levels.js?v=13`. Before: `level.js?v=93`, `ui-scene.js?v=19`, `geoweb-renderer.js?v=1`.
+
+### 15.1 Thin grey outlines on white blocks (renderer seam bug)
+
+Cause: `geoweb-renderer.js` uploaded atlas textures with `UNPACK_PREMULTIPLY_ALPHA_WEBGL=false` and used `LINEAR` filtering. At each atlas frame edge, the sampler blended opaque edge texels with the transparent `(0,0,0,0)` padding around the frame. The fragment shader then multiplied `t.rgb` by alpha again. Result: every solid deco frame such as `block005b_05_001.png` (object 955, solid white deco tile) and other atlas sprites got a dark 1-pixel fringe on each quad edge. On white tiles over a white background this fringe is a thin grey outline or grid seam; adjacent tiles make dashed grid lines. The alpha trigger was not the cause.
+
+Fix (`da799c7`): upload textures premultiplied (`UNPACK_PREMULTIPLY_ALPHA_WEBGL=true`) and use premultiplied RGB in the shader (`t.rgb * vColor.rgb * alpha`, alpha `t.a * alpha`). Normal and additive blending, glow, and per-vertex tint stay the same.
+
+Live proof (probe `White Solid Probe`: white `game_bg_13` background, object 955 solid white and green deco tiles, one large white rectangle, alpha-trigger groups 5 and 6):
+- Before (`regression2_before_v1_white_seams.png`, same live page with the `geoweb-renderer.js?v=1` body served for that page request): the white 3x3 tile grid and the large white rectangle show thin grey outlines; green tiles show dark seams.
+- After (`regression2_after_v2_white_clean.png`, live `v=2`): white tiles and rectangle are pure white with no outline; green tiles are clean.
+- Alpha trigger path (`regression2_before_v1_alpha.png`, `regression2_after_v2_alpha.png`): after `checkAlphaTriggers` + `stepAlphaTriggers`, group 5 opacity 0.5 gives all sprites `alpha=0.5` and a uniform 50% result, group 6 opacity 0 gives all sprites `alpha=0` (hidden). The 0.5 group renders clean with no seams.
+- Other levels: built-in Stereo Madness plays and renders normally on `v=2` (`regression1_after_builtin_play.png`); old-style object 1 blocks and object 90 outline blocks keep their normal textures in the probe.
+- Limit: the original Apple Pro Max imported record was already gone from this browser's IndexedDB and is not in the repository, so Apple Pro Max was not replayed. The probe uses the same solid deco frames that produce the Apple 42.75% lines; the earlier `geoweb_stage1_apple_running.png` (6%) shows the same atlas-edge grid seams.
+
+### 15.2 Custom level arrow lag and home page flash (level select)
+
+Cause: `_prepareImportedLevelForScene` restarted the whole scene when the selected imported level changed from one loaded prepared level to another. The restart rebuilt the home menu, showed it while `_openLevelSelect()` faded through black, then reopened level select. Capture: about 0.7 s frozen old card, about 0.7 s home menu, black frame, then new card.
+
+Fix (`c8c24ef`): `loadLevel` records the level-owned scene and container children. `LevelObject.resetForReload()` destroys only those owned children, the end portal and the old ground tiles, keeps other children (`_glitterEmitter`, `_attemptsLabel`), and copies fresh `LevelObject` state onto the same object. `_applyPreparedImportedPresentation()` creates a fresh `ColorManager` before applying the new level colors. `_prepareImportedLevelForScene` swaps in place; the old restart remains only as a fallback. Play still uses the ready prepared level with `_instantLevelStart`.
+
+Live proof:
+- Custom levels before (`regression1_before_switch_sheet.png`, live `ui-scene.js?v=19`): frames 0-11 old card, 12-18 home menu, 19 black, 20+ new card.
+- Custom levels after (`regression1_after_switch_sheet.png`, live `ui-scene.js?v=20`): frames 0-9 old card, 10-14 card slide directly to `WHITE PROBE 2`, frames 15+ new card; no home menu and no black frame. `_levelSelectOverlay` stays open, `_menuActive=true`, `_preparedImported.id` becomes White Probe 2 with `status="ready", levelLoaded=true`, `_glitterEmitter` stays in `_level.additiveContainer` and `_attemptsLabel` stays in `_level.topContainer`.
+- Measured on live: White Probe to White Probe 2 is ready in 682 ms, White Probe 2 to White Probe is ready in 574 ms (50 ms polling); card screenshot `regression1_after_custom_card.png`. Play White Probe 2 after the swap (`regression1_after_custom_play.png`): call returns in 209 ms, `_menuActive=false`, `_geowebLayer.active=true`, player moves, level renders. Play White Probe works too.
+- Built-in pages: real arrow clicks on Stereo Madness to Back On Track to Stereo Madness keep the overlay open and change the card in 112 ms and 223 ms (two `requestAnimationFrame` samples). Screenshot `regression1_after_builtin_arrow.png`; Stereo Madness Play after the arrows starts and renders (`regression1_after_builtin_play.png`).
+
+Screenshots in this section:
+- `regression1_before_switch_sheet.png`, `regression1_after_switch_sheet.png`, `regression1_after_custom_card.png`, `regression1_after_custom_play.png`, `regression1_after_builtin_arrow.png`, `regression1_after_builtin_play.png`.
+- `regression2_before_v1_white_seams.png`, `regression2_after_v2_white_clean.png`, `regression2_before_v1_alpha.png`, `regression2_after_v2_alpha.png`.
