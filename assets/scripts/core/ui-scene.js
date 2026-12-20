@@ -4565,6 +4565,20 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
         if (this._preparedImported === state) this._preparedImported = null;
         return null;
       }
+      // Never rebuild an imported level while the card is dragging or sliding.
+      // Wait until the page settles (or level select closes to play) so the
+      // transition animation stays smooth.
+      await this._waitForLevelSelectToSettle();
+      const sceneActiveAfterWait = !this.sys || typeof this.sys.isActive !== "function" || this.sys.isActive();
+      if (!sceneActiveAfterWait || this._preparedImported !== state || this._level !== state.levelRef) {
+        window.ImportedLevels.discardMemoryAudio?.(levelId, prepared.audioToken);
+        return null;
+      }
+      if (!window.currentlevel || String(window.currentlevel[2]) !== levelId) {
+        window.ImportedLevels.discardMemoryAudio?.(levelId, prepared.audioToken);
+        if (this._preparedImported === state) this._preparedImported = null;
+        return null;
+      }
       const loadStart = performance.now();
       if (this._level._loadedImportedId) {
         // Reset only after the next level is prepared, so a failed preparation
@@ -4759,20 +4773,30 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  const rRaw = (colorHex >> 16) & 0xff;
  const gRaw = (colorHex >> 8) & 0xff;
  const bRaw = colorHex & 0xff;
- const topMul = isEveryEnd ? 0.48 : 0.92;
- const botMul = isEveryEnd ? 0.18 : 0.52;
- const steps = 60;
- for (let i = 0; i < steps; i++) {
- const t = i / (steps - 1);
- const mul = topMul + (botMul - topMul) * t;
- const r2 = Math.min(255, Math.round(rRaw * mul));
- const g2 = Math.min(255, Math.round(gRaw * mul));
- const b2 = Math.min(255, Math.round(bRaw * mul));
- gfx.fillStyle((r2 << 16) | (g2 << 8) | b2, 1);
- const y0 = Math.floor(i * sh / steps);
- gfx.fillRect(0, y0, sw, Math.ceil(sh / steps) + 1);
- }
- };
+     const topMul = isEveryEnd ? 0.48 : 0.92;
+    const botMul = isEveryEnd ? 0.18 : 0.52;
+    const mix = (mul) => {
+      const r2 = Math.min(255, Math.round(rRaw * mul));
+      const g2 = Math.min(255, Math.round(gRaw * mul));
+      const b2 = Math.min(255, Math.round(bRaw * mul));
+      return (r2 << 16) | (g2 << 8) | b2;
+    };
+    if (typeof gfx.fillGradientStyle === "function") {
+      const topColor = mix(topMul);
+      const botColor = mix(botMul);
+      gfx.fillGradientStyle(topColor, topColor, botColor, botColor, 1);
+      gfx.fillRect(0, 0, sw, sh);
+      return;
+    }
+    const steps = 60;
+    for (let i = 0; i < steps; i++) {
+      const t = i / (steps - 1);
+      const mul = topMul + (botMul - topMul) * t;
+      gfx.fillStyle(mix(mul), 1);
+      const y0 = Math.floor(i * sh / steps);
+      gfx.fillRect(0, y0, sw, Math.ceil(sh / steps) + 1);
+    }
+  };
  const isEveryEnd = (levelId) => levelId === "level_99";
  const levelCoinRequirements = {
  "level_14": 10,
@@ -4784,6 +4808,15 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  const overlay = this.add.graphics().setScrollFactor(0).setDepth(150);
  drawOverlay(overlay, bgHex, isEveryEnd(window.currentlevel[2]));
  this._levelSelectOverlay = overlay;
+ // The overlay is opaque: hide every scene object beneath it while browsing
+ // and restore them on close. This removes the menu/level render cost behind
+ // the level-select card and slide animation.
+ this._levelSelectHiddenBelow = [];
+ for (const child of this.children.list) {
+   if (!child || child === overlay || child.depth >= 150 || !child.visible) continue;
+   this._levelSelectHiddenBelow.push(child);
+   child.setVisible(false);
+ }
  const tableBottom = this.add.image(cx, - 1, "GJ_GameSheet03", "GJ_topBar_001.png").setScrollFactor(0).setDepth(152).setOrigin(0.5, 0);
  const groundY = sh + 160;
  const groundId = (window._groundId || "00");
@@ -4884,18 +4917,21 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  const dotStartX = cx - (maxDots - 1) * dotSpacing / 2;
  const dotObjs = [];
  const refreshDots = () => {
+ if (dotObjs.length !== maxDots) {
  for (const d of dotObjs) d.destroy();
  dotObjs.length = 0;
+ for (let di = 0; di < maxDots; di++) {
+ const d = this.add.graphics().setScrollFactor(0).setDepth(153);
+ d.fillStyle(0xffffff, 1);
+ d.fillCircle(dotStartX + di * dotSpacing, dotY, 8.5);
+ dotObjs.push(d);
+ }
+ }
  const dotWindowStart = pageCount > maxDots
  ? Math.max(0, Math.min(pageCount - maxDots, currentPageIndex - Math.floor(maxDots / 2)))
  : 0;
  for (let di = 0; di < maxDots; di++) {
- const pageIndex = dotWindowStart + di;
- const active = pageIndex === currentPageIndex;
- const d = this.add.graphics().setScrollFactor(0).setDepth(153);
- d.fillStyle(0xffffff, active ? 1 : 0.3);
- d.fillCircle(dotStartX + di * dotSpacing, dotY, 8.5);
- dotObjs.push(d);
+ dotObjs[di].setAlpha((dotWindowStart + di) === currentPageIndex ? 1 : 0.3);
  }
  };
  refreshDots();
@@ -4945,6 +4981,8 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  };
 
  const onDragStart = (ptr) => {
+ this._levelSelectSlideActive = true;
+ if (this._levelSelectPrepareTimer) { clearTimeout(this._levelSelectPrepareTimer); this._levelSelectPrepareTimer = null; }
  dragState.pressed = true;
  dragState.startX = ptr.x;
  dragState.lastX = ptr.x;
@@ -5004,6 +5042,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  snapX = 0;
  this.events.off("preupdate", snapUpdate);
  if (_currentAnimUpdate === snapUpdate) _currentAnimUpdate = null;
+ finishSlide();
  }
  cardContainer.x = snapX;
  };
@@ -5378,11 +5417,17 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  };
  buildCardContent();
  buildBar();
- this._scheduleImportedLevelPrepare(window.currentlevel);
+ this._levelSelectSlideActive = false;
+ this._queueLevelSelectPrepare(260);
  let _currentAnimUpdate = null;
+ const finishSlide = () => {
+ this._levelSelectSlideActive = false;
+ this._queueLevelSelectPrepare(40);
+ };
  const switchLevel = (dir, startX = null, dragVel = 0) => {
  if (pageCount <= 0) return;
-
+ if (this._levelSelectPrepareTimer) { clearTimeout(this._levelSelectPrepareTimer); this._levelSelectPrepareTimer = null; }
+ this._levelSelectSlideActive = true;
  if (_currentAnimUpdate) {
  this.events.off("preupdate", _currentAnimUpdate);
  _currentAnimUpdate = null;
@@ -5420,7 +5465,6 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  drawCardBg(newColors.bgHex, dark, isComingSoonPage());
  buildCardContent();
  buildBar();
- this._scheduleImportedLevelPrepare(window.currentlevel);
  drawOverlay(overlay, newColors.bgHex, dark);
  for (const gt of staticGroundTiles) gt.setTint(groundTintHex(newColors.groundHex));
  for (const gt of staticGround2Tiles) gt.setTint(groundTintHex(newColors.groundHex));
@@ -5440,6 +5484,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  currentX = 0;
  this.events.off("preupdate", scrollAnimUpdate);
  if (_currentAnimUpdate === scrollAnimUpdate) _currentAnimUpdate = null;
+ finishSlide();
  }
  }
  cardContainer.x = currentX;
@@ -5458,8 +5503,28 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  this._levelSelectCardContent = cardContentObjs;
  this._levelSelectBarObjs = barObjs;
  }
+ _queueLevelSelectPrepare(delay = 140) {
+ if (this._levelSelectPrepareTimer) { clearTimeout(this._levelSelectPrepareTimer); this._levelSelectPrepareTimer = null; }
+ this._levelSelectPrepareTimer = setTimeout(() => {
+   this._levelSelectPrepareTimer = null;
+   if (!this._levelSelectOverlay || this._levelSelectSlideActive) return;
+   this._scheduleImportedLevelPrepare(window.currentlevel);
+ }, delay);
+ }
+ _waitForLevelSelectToSettle() {
+ if (!this._levelSelectSlideActive || !this._levelSelectOverlay) return Promise.resolve();
+ return new Promise(resolve => {
+   const check = () => {
+     if (!this._levelSelectSlideActive || !this._levelSelectOverlay) resolve();
+     else setTimeout(check, 32);
+   };
+   check();
+ });
+ }
  _closeLevelSelect(silent = false) {
  if (!this._levelSelectOverlay) return;
+ if (this._levelSelectPrepareTimer) { clearTimeout(this._levelSelectPrepareTimer); this._levelSelectPrepareTimer = null; }
+ this._levelSelectSlideActive = false;
  if (!silent && this._preparedImported) {
    this._closeLevelSelect(true);
    this.scene.restart();
@@ -5473,6 +5538,10 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  ...(this._levelSelectBarObjs || []),
  ];
  for (const o of all) { if (o && o.destroy) { this.tweens.killTweensOf(o); o.destroy(); } }
+ for (const hidden of (this._levelSelectHiddenBelow || [])) {
+   if (hidden && hidden.active && typeof hidden.setVisible === "function") hidden.setVisible(true);
+ }
+ this._levelSelectHiddenBelow = null;
  this._levelSelectOverlay = null;
  this._levelSelectStaticObjs = null;
  this._levelSelectDotObjs = null;

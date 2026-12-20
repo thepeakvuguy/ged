@@ -2735,6 +2735,10 @@ class GameScene extends UIScene {
       }
       this._arrowWasDown = _arrowLeft || _arrowRight;
       this._spaceWasDown = window.kbIsDown("jump");
+      // The level-select overlay is opaque and covers the whole menu. Skip
+      // the menu camera/rainbow/ground animation while it is open so the
+      // card slide does not compete with hidden background work.
+      if (this._levelSelectOverlay) return;
       const menuDelta = Math.min(deltaTime / 1000 * 60, 2);
       const menuSpeed = 0.85;
       this._menuCameraX = (this._menuCameraX || 0) + menuDelta * playerSpeed * d * menuSpeed;
