@@ -322,6 +322,7 @@
     }
 
     _drawEmitter(em, bucketDepth, H) {
+      if (!em || !em.scene) return;
       this._hide(em);
       if (!em.visible || (em.alpha !== undefined && em.alpha <= 0.001)) return;
       const alive = em.alive;
@@ -399,22 +400,57 @@
       }
       const emitters = [];
       const seen = new Set();
+      const addEmitter = (o) => {
+        if (o && o.type === "ParticleEmitter" && o.scene && !seen.has(o)) {
+          seen.add(o);
+          emitters.push(o);
+        }
+      };
+      // Never walk into the level art containers: their nested section/flat
+      // containers hold every sprite in the level (64k+ in Apple Pro Max).
+      const artContainers = new Set();
+      if (L) {
+        if (L.container) artContainers.add(L.container);
+        if (L.additiveContainer) artContainers.add(L.additiveContainer);
+        if (L.topContainer) artContainers.add(L.topContainer);
+        const sections = L._sectionContainers || [];
+        for (let i = 0; i < sections.length; i++) {
+          const sc = sections[i];
+          if (!sc) continue;
+          if (sc.normal) artContainers.add(sc.normal);
+          if (sc.additive) artContainers.add(sc.additive);
+        }
+        const fc = L._flatContainers;
+        if (fc) {
+          if (fc.normal) artContainers.add(fc.normal);
+          if (fc.additive) artContainers.add(fc.additive);
+        }
+      }
       const scan = (list, depth) => {
         if (!list) return;
         for (let i = 0; i < list.length; i++) {
           const o = list[i];
           if (!o) continue;
           if (o.type === "ParticleEmitter") {
-            if (!seen.has(o)) { seen.add(o); emitters.push(o); }
-          } else if (depth > 0 && Array.isArray(o.list)) {
+            addEmitter(o);
+          } else if (depth > 0 && Array.isArray(o.list) && !artContainers.has(o) && o.list.length <= 128) {
             scan(o.list, depth - 1);
           }
         }
       };
       scan(this.scene.children.list, 2);
-      scan(L ? L.container && L.container.list : null, 0);
-      scan(L ? L.topContainer && L.topContainer.list : null, 0);
-      scan(L ? L.additiveContainer && L.additiveContainer.list : null, 0);
+      if (L) {
+        // Level-owned emitters: registered emitters (pads, portals, coins) plus
+        // direct children of the top/additive containers.
+        if (Array.isArray(L._cullableEmitters)) {
+          for (let i = 0; i < L._cullableEmitters.length; i++) addEmitter(L._cullableEmitters[i]);
+        }
+        if (Array.isArray(L._coinParticleEmitters)) {
+          for (let i = 0; i < L._coinParticleEmitters.length; i++) addEmitter(L._coinParticleEmitters[i]);
+        }
+        scan(L.topContainer && L.topContainer.list, 0);
+        scan(L.additiveContainer && L.additiveContainer.list, 0);
+      }
       for (let i = 0; i < emitters.length; i++) {
         const em = emitters[i];
         let depth = em.depth || 0;

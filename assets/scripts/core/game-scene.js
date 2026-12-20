@@ -1536,6 +1536,7 @@ class GameScene extends UIScene {
     this._level.resetBackgroundEffectTriggers?.();
     this._level.resetAlphaTriggers();
     this._level.resetRotateTriggers();
+    this._level.resetScaleTriggers?.();
     this._level.resetPulseTriggers();
     this._level.resetEnterEffectTriggers();
     this._level.resetSpawnTriggers();
@@ -1815,6 +1816,7 @@ class GameScene extends UIScene {
     this._level.resetBackgroundEffectTriggers?.();
     this._level.resetAlphaTriggers();
     this._level.resetRotateTriggers();
+    this._level.resetScaleTriggers?.();
     this._level.resetPulseTriggers();
     this._level.resetEnterEffectTriggers();
     this._level.resetSpawnTriggers();
@@ -2201,6 +2203,7 @@ class GameScene extends UIScene {
     this._level.resetBackgroundEffectTriggers?.();
     this._level.resetAlphaTriggers();
     this._level.resetRotateTriggers();
+    this._level.resetScaleTriggers?.();
     this._level.resetPulseTriggers();
     this._level.resetEnterEffectTriggers();
     this._level.resetSpawnTriggers();
@@ -2394,14 +2397,12 @@ class GameScene extends UIScene {
     if (_0x53e02e < 0) {
       _0x53e02e = 0;
     }
+    // Frame skip only stops a severe catch-up spiral: drop backlog when a
+    // frame would need more than 60 physics steps (about 250 ms). Normal slow
+    // frames (for example 17 FPS) simulate their full elapsed time so motion
+    // and music never slow down or drift.
     if (_0x53e02e > 60) {
       _0x53e02e = 60;
-    }
-    // Frame skip: when the game falls behind (frame took more than 60 ms),
-    // catch up at most 12 steps (50 ms) and drop the rest of the backlog.
-    // This stops the physics catch-up spiral on slow frames.
-    if (_0x654f39 > 60 && _0x53e02e > 12) {
-      _0x53e02e = 12;
       this._deltaBuffer = 0;
       this._frameSkipCount = (this._frameSkipCount || 0) + 1;
     } else {
@@ -3286,6 +3287,12 @@ class GameScene extends UIScene {
           if (this._isDual && !this._state2.isDead) this._level.checkTouchRotateTriggers(playerX, this._state2.y);
         }
         this._level.stepRotateTriggers(subStepDelta / 60);
+        this._level.checkScaleTriggers?.(playerX);
+        if (this._level.checkTouchScaleTriggers) {
+          this._level.checkTouchScaleTriggers(playerX, this._state.y);
+          if (this._isDual && !this._state2.isDead) this._level.checkTouchScaleTriggers(playerX, this._state2.y);
+        }
+        this._level.stepScaleTriggers?.(subStepDelta / 60);
         this._level.checkStopTriggers?.(playerX);
         if (this._level.checkTouchStopTriggers) {
           this._level.checkTouchStopTriggers(playerX, this._state.y);
