@@ -540,8 +540,9 @@ Limits: the level's Song/SFX trigger paths remain untested on this real level be
 Commits pushed to `fixes` (each deployed and checked on live `https://geo.wiki.gd`):
 - `da799c7` Fix WebGL texture seams on white blocks.
 - `c8c24ef` Swap prepared imported levels in place on level select.
+- `7df9fe0` Harden prepared-level swap fallback and preparation failure (audit follow-up).
 
-Live versions after both commits (read from `index.html`): `level.js?v=94`, `ui-scene.js?v=20`, `geoweb-renderer.js?v=2`, `geoweb-level-layer.js?v=9`, `game-scene.js?v=73`, `main.js?v=7`, `imported-levels.js?v=13`. Before: `level.js?v=93`, `ui-scene.js?v=19`, `geoweb-renderer.js?v=1`.
+Live versions after the commits (read from `index.html`): `level.js?v=95`, `ui-scene.js?v=21`, `geoweb-renderer.js?v=2`, `geoweb-level-layer.js?v=9`, `game-scene.js?v=73`, `main.js?v=7`, `imported-levels.js?v=13`. Before: `level.js?v=93`, `ui-scene.js?v=19`, `geoweb-renderer.js?v=1`.
 
 ### 15.1 Thin grey outlines on white blocks (renderer seam bug)
 
@@ -560,13 +561,15 @@ Live proof (probe `White Solid Probe`: white `game_bg_13` background, object 955
 
 Cause: `_prepareImportedLevelForScene` restarted the whole scene when the selected imported level changed from one loaded prepared level to another. The restart rebuilt the home menu, showed it while `_openLevelSelect()` faded through black, then reopened level select. Capture: about 0.7 s frozen old card, about 0.7 s home menu, black frame, then new card.
 
-Fix (`c8c24ef`): `loadLevel` records the level-owned scene and container children. `LevelObject.resetForReload()` destroys only those owned children, the end portal and the old ground tiles, keeps other children (`_glitterEmitter`, `_attemptsLabel`), and copies fresh `LevelObject` state onto the same object. `_applyPreparedImportedPresentation()` creates a fresh `ColorManager` before applying the new level colors. `_prepareImportedLevelForScene` swaps in place; the old restart remains only as a fallback. Play still uses the ready prepared level with `_instantLevelStart`.
+Fix (`c8c24ef`, hardened in `7df9fe0`): `loadLevel` records the level-owned scene and container children. `LevelObject.resetForReload()` destroys only those owned children, the end portal and the old ground tiles, keeps other children (`_glitterEmitter`, `_attemptsLabel`), and copies fresh `LevelObject` state onto the same object. Cleanup errors are collected and thrown so the restart fallback can run. `_applyPreparedImportedPresentation()` creates a fresh `ColorManager` before applying the new level colors. `_prepareImportedLevelForScene` keeps the old loaded level until the next imported level is prepared, then swaps in place; a failed preparation leaves the old level intact. The restart fallback clears `window.settingsMap` so the new scene loads the imported level string. Play still uses the ready prepared level with `_instantLevelStart`.
 
 Live proof:
 - Custom levels before (`regression1_before_switch_sheet.png`, live `ui-scene.js?v=19`): frames 0-11 old card, 12-18 home menu, 19 black, 20+ new card.
 - Custom levels after (`regression1_after_switch_sheet.png`, live `ui-scene.js?v=20`): frames 0-9 old card, 10-14 card slide directly to `WHITE PROBE 2`, frames 15+ new card; no home menu and no black frame. `_levelSelectOverlay` stays open, `_menuActive=true`, `_preparedImported.id` becomes White Probe 2 with `status="ready", levelLoaded=true`, `_glitterEmitter` stays in `_level.additiveContainer` and `_attemptsLabel` stays in `_level.topContainer`.
 - Measured on live: White Probe to White Probe 2 is ready in 682 ms, White Probe 2 to White Probe is ready in 574 ms (50 ms polling); card screenshot `regression1_after_custom_card.png`. Play White Probe 2 after the swap (`regression1_after_custom_play.png`): call returns in 209 ms, `_menuActive=false`, `_geowebLayer.active=true`, player moves, level renders. Play White Probe works too.
 - Built-in pages: real arrow clicks on Stereo Madness to Back On Track to Stereo Madness keep the overlay open and change the card in 112 ms and 223 ms (two `requestAnimationFrame` samples). Screenshot `regression1_after_builtin_arrow.png`; Stereo Madness Play after the arrows starts and renders (`regression1_after_builtin_play.png`).
+- Audit recheck on `level.js?v=95` / `ui-scene.js?v=21`: built-in arrows 95 ms / 194 ms; White Probe to White Probe 2 ready in 957 ms (50 ms polling); rapid back-and-forward arrows end on White Probe 2 with `_level._loadedImportedId` set to White Probe 2 in 236 ms; Play White Probe 2 starts in 237 ms with `_geowebLayer.active=true`. Forced `resetForReload` failure leaves the old level loaded while the card shows White Probe 2; pressing Play falls back to a scene restart and starts White Probe 2 with `window.settingsMap.kA6="1"`, `_menuActive=false`, `_geowebLayer.active=true`.
+- Limits: the original Apple Pro Max record and real multi-thousand-object imported levels are not available in this browser or repository, so the swap proof uses small probes; Back on an imported card and Delete Imported Copy still restart the scene when a prepared level exists.
 
 Screenshots in this section:
 - `regression1_before_switch_sheet.png`, `regression1_after_switch_sheet.png`, `regression1_after_custom_card.png`, `regression1_after_custom_play.png`, `regression1_after_builtin_arrow.png`, `regression1_after_builtin_play.png`.
