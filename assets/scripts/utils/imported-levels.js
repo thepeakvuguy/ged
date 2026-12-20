@@ -983,6 +983,51 @@
       return true;
     },
 
+    async removeAll() {
+      await this.init();
+      const previous = this._levels.slice();
+      const previousIds = previous.map(record => String(record.id || ""));
+      this._levels = [];
+      try {
+        if (this._db) {
+          await new Promise((resolve, reject) => {
+            const tx = this._db.transaction([STORE_NAME, PREPARED_STORE_NAME], "readwrite");
+            tx.objectStore(STORE_NAME).clear();
+            tx.objectStore(PREPARED_STORE_NAME).clear();
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error || new Error("Could not delete the imported levels"));
+            tx.onabort = () => reject(tx.error || new Error("Could not delete the imported levels"));
+          });
+        }
+        try { localStorage.removeItem(FALLBACK_KEY); } catch (_error) {}
+      } catch (error) {
+        this._levels = previous;
+        throw error;
+      }
+      this.releaseMemory();
+      _audioPromises.clear();
+      _audioProgress.clear();
+      _audioFailures.clear();
+      _latestAudioToken.clear();
+      if (window.SongDB && typeof window.SongDB.deleteImportedAudio === "function") {
+        try { await window.SongDB.deleteImportedAudio(); } catch (_error) {}
+      }
+      try {
+        const prefixes = ["bestPercent_", "practiceBestPercent_", "gd_secretCoins_", "gd_userCoins_", "levelAttempts_", "levelJumps_", "levelDeaths_"];
+        for (const prefix of prefixes) {
+          for (let i = localStorage.length - 1; i >= 0; i--) {
+            const key = localStorage.key(i);
+            if (!key || !key.startsWith(prefix)) continue;
+            const rest = key.slice(prefix.length);
+            if (rest.startsWith(ID_PREFIX) || previousIds.some(id => rest === id || rest.startsWith(id + "_"))) {
+              localStorage.removeItem(key);
+            }
+          }
+        }
+      } catch (_error) {}
+      return true;
+    },
+
     async ensurePreparedIndex(record, options = {}) {
       await this.init();
       if (!record || !record.id || !record.levelString) throw new Error("The imported level record is not valid.");

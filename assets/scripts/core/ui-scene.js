@@ -129,9 +129,9 @@ class UIScene extends TTGEngine.Scene {
       {frame: "", url: "", angle: 0, row: 0, col: 2 },
       {frame: "", url: "", angle: 0, row: 0, col: 3 },
 
-      { frame: "gj_twIcon_001.png", url: "https://x.com/TTG", angle: 0, flipX: false, row: 1, col: 0 },
-      { frame: "gj_ytIcon_001.png", url: "https://www.youtube.com/@TTG", angle: 0, row: 1, col: 1 },
-      { frame: "gj_tiktokIcon_001.png", url: "https://www.tiktok.com/@TTG", angle: 0, flipX: false, row: 1, col: 2 },
+      { frame: "", url: "", angle: 0, row: 1, col: 0 },
+      { frame: "", url: "", angle: 0, row: 1, col: 1 },
+      { frame: "", url: "", angle: 0, row: 1, col: 2 },
       { frame: "", url: "", angle: 0, row: 1, col: 3 },
 
       {frame: "", url: "", angle: 0, row: 2, col: 0 },
@@ -4412,6 +4412,57 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
       buttons: [{ label: "OK", onClick: openImportedPage }]
     });
   }
+  _confirmDeleteAllImportedLevels() {
+    this._showImportDialog({
+      title: "Are you sure you want to delete all custom levels?",
+      lines: [],
+      height: 250,
+      buttons: [
+        { label: "No" },
+        { label: "Yes", danger: true, onClick: () => { this._deleteAllImportedLevels(); } }
+      ]
+    });
+  }
+  async _deleteAllImportedLevels() {
+    const previousPrepared = this._preparedImported;
+    try {
+      if (!window.ImportedLevels || typeof window.ImportedLevels.removeAll !== "function") {
+        throw new Error("Imported level storage is unavailable");
+      }
+      await window.ImportedLevels.removeAll();
+    } catch (_error) {
+      this._showImportDialog({
+        title: "Delete Failed",
+        lines: ["Could not delete the custom levels from this browser."],
+        buttons: [{ label: "OK" }]
+      });
+      return;
+    }
+    if (previousPrepared) {
+      try {
+        window.ImportedLevels.discardMemoryAudio?.(previousPrepared.id, previousPrepared.audioToken);
+      } catch (_error) {}
+    }
+    this._preparedImported = null;
+    window._onlineLevelId = null;
+    window._onlineLevelString = null;
+    try {
+      const statPrefixes = ["bestPercent_", "practiceBestPercent_", "gd_secretCoins_", "gd_userCoins_", "levelAttempts_", "levelJumps_", "levelDeaths_"];
+      for (const prefix of statPrefixes) {
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+          const key = localStorage.key(i);
+          if (key && key.startsWith(prefix) && key.slice(prefix.length).startsWith("imp_")) localStorage.removeItem(key);
+        }
+      }
+    } catch (_error) {}
+    const hiddenLevels = ["level_22", "level_67"];
+    const builtins = (window.allLevels || []).filter(level => !(level && hiddenLevels.includes(level[2])));
+    const fallback = builtins[builtins.length - 1] || window.currentlevel;
+    this._closeLevelSelect(true);
+    if (Array.isArray(fallback)) window.currentlevel = [...fallback];
+    this._openLevelSelectToComingSoon = true;
+    this._openLevelSelect();
+  }
   _confirmDeleteImportedLevel(levelId) {
     const record = window.ImportedLevels ? window.ImportedLevels.get(levelId) : null;
     if (!record) return;
@@ -4885,6 +4936,18 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  }
  });
 
+ // Small fire button at the top left of the Coming Soon page. It opens the
+ // delete-all-custom-levels confirmation dialog.
+ const fireFrame = this.textures.getFrame("FireSheet_01-hd", "Fire_02_looped_006.png");
+ const fireBtn = this.add.image(116, 48, "FireSheet_01-hd", "Fire_02_looped_006.png")
+ .setScrollFactor(0).setDepth(154).setInteractive().setTint(0xff9a20);
+ const fireScale = fireFrame && fireFrame.height > 0 ? 54 / fireFrame.height : 0.58;
+ fireBtn.setScale(fireScale);
+ this._expandHitArea(fireBtn, 1.8);
+ this._makeBouncyButton(fireBtn, fireScale, () => { this._confirmDeleteAllImportedLevels(); });
+ fireBtn.setVisible(false);
+ this._levelSelectDeleteAllBtn = fireBtn;
+
  const downloadsoundtrack = this.add.bitmapText(cx, 575, "bigFont", "Download the soundtracks", 60)
  .setScrollFactor(0).setDepth(155).setOrigin(0.5, 0.5).setScale(0.52);
  const soundtrackHitbox = this.add.zone(cx, 575, downloadsoundtrack.displayWidth, downloadsoundtrack.displayHeight)
@@ -4898,6 +4961,10 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  const pageCount = visibleLevels.length + 1;
  let currentPageIndex = visibleLevels.findIndex(l => l[2] === window.currentlevel[2]);
  if (currentPageIndex < 0) currentPageIndex = 0;
+ if (this._openLevelSelectToComingSoon) {
+   this._openLevelSelectToComingSoon = false;
+   currentPageIndex = visibleLevels.length;
+ }
  const isComingSoonPage = () => currentPageIndex >= visibleLevels.length;
  const getPageLevel = () => {
  if (isComingSoonPage()) return visibleLevels[visibleLevels.length - 1] || window.currentlevel || [];
@@ -4905,6 +4972,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  };
  const applyCurrentPage = () => {
  this._levelSelectIsComingSoonPage = isComingSoonPage();
+ if (this._levelSelectDeleteAllBtn) this._levelSelectDeleteAllBtn.setVisible(isComingSoonPage());
  if (!isComingSoonPage() && visibleLevels[currentPageIndex]) {
  window.currentlevel = [...visibleLevels[currentPageIndex]];
  }
@@ -5503,7 +5571,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  const inputBlocker = this.add.zone(cx, cy, sw, sh)
  .setScrollFactor(0).setDepth(151).setInteractive();
  inputBlocker.on("pointerdown", onDragStart);
- this._levelSelectStaticObjs = [overlay, inputBlocker, tableBottom, ...staticGroundTiles, ...staticGround2Tiles, staticFloorLine, cornerBL, cornerBR, backBtn, infoBtn, arrowL, arrowR, cardSlideContainer, cardHit, downloadsoundtrack, soundtrackHitbox, deathsBtn];
+ this._levelSelectStaticObjs = [overlay, inputBlocker, tableBottom, ...staticGroundTiles, ...staticGround2Tiles, staticFloorLine, cornerBL, cornerBR, backBtn, fireBtn, infoBtn, arrowL, arrowR, cardSlideContainer, cardHit, downloadsoundtrack, soundtrackHitbox, deathsBtn];
  this._levelSelectSwitchLevel = switchLevel;
  this._levelSelectDotObjs = dotObjs;
  this._levelSelectCardContent = cardContentObjs;
@@ -5555,6 +5623,7 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  this._levelSelectBarObjs = null;
  this._levelSelectSwitchLevel = null;
  this._levelSelectIsComingSoonPage = false;
+ this._levelSelectDeleteAllBtn = null;
  if (this._levelImportInput) {
    try { this._levelImportInput.remove(); } catch (_error) {}
    this._levelImportInput = null;

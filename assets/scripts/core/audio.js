@@ -44,6 +44,25 @@ window.SongDB = {
       req.onerror = () => reject(req.error);
     });
   },
+  deleteImportedAudio: async function() {
+    await this.init();
+    return new Promise((resolve, reject) => {
+      const tx = this.db.transaction("songs", "readwrite");
+      const store = tx.objectStore("songs");
+      const req = store.openCursor();
+      req.onsuccess = () => {
+        const cursor = req.result;
+        if (!cursor) return;
+        const key = String(cursor.key);
+        if (key.startsWith("imported_audio_") || key.startsWith("imported_audio_meta_")) cursor.delete();
+        cursor.continue();
+      };
+      req.onerror = () => reject(req.error);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+  },
   isDownloaded: async function(id) {
     await this.init();
     return new Promise((resolve) => {
