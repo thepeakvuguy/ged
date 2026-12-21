@@ -4890,15 +4890,12 @@ this._menuFsBtn = this.add.image(33, 33, "GJ_WebSheet", _0x28fa5b ? "toggleFulls
  }
  });
 
- // Small fire button at the top left of the Coming Soon page. It opens the
- // delete-all-custom-levels confirmation dialog.
- const fireFrame = this.textures.getFrame("FireSheet_01-hd", "Fire_02_looped_006.png");
- const fireBtn = this.add.image(116, 48, "FireSheet_01-hd", "Fire_02_looped_006.png")
- .setScrollFactor(0).setDepth(154).setInteractive().setTint(0xff9a20);
- const fireScale = fireFrame && fireFrame.height > 0 ? 54 / fireFrame.height : 0.58;
- fireBtn.setScale(fireScale);
- this._expandHitArea(fireBtn, 1.8);
- this._makeBouncyButton(fireBtn, fireScale, () => { this._confirmDeleteAllImportedLevels(); });
+ // Round fire button at the top left of the Coming Soon page. It matches the
+ // info and skull buttons and opens the delete-all-custom-levels dialog.
+ const fireBtn = this.add.image(116, 48, "GJ_fireDeleteBtn")
+ .setScrollFactor(0).setDepth(154).setInteractive();
+ this._expandHitArea(fireBtn, 1.3);
+ this._makeBouncyButton(fireBtn, 1, () => { this._confirmDeleteAllImportedLevels(); });
  fireBtn.setVisible(false);
  this._levelSelectDeleteAllBtn = fireBtn;
 

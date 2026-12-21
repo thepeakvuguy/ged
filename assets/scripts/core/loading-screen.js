@@ -386,6 +386,7 @@ class BootScene extends TTGEngine.Scene {
       this.load.image("GJ_button06", "assets/ui-graphics/sprites/GJ_button_06.png");
       this.load.image("ImportanIcon", "assets/ui-graphics/sprites/ImportanIcon.png");
       this.load.image("GD_import_icon", "assets/ui-graphics/sprites/import.png");
+      this.load.image("GJ_fireDeleteBtn", "assets/ui-graphics/sprites/fire_delete_btn.png");
       this.load.image("tutorial_01", "assets/ui-graphics/sprites/tutorial_01.png");
       this.load.image("tutorial_02", "assets/ui-graphics/sprites/tutorial_02.png");
       this.load.image("tutorial_03", "assets/ui-graphics/sprites/tutorial_03.png");
