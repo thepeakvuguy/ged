@@ -752,13 +752,19 @@
     const epoch = _customSongEpoch;
     try {
       if (id < 10000000) {
+        // Only accept a lookup result whose audio URL really plays, so a dead
+        // link from one source is never reported or cached as resolved.
+        const triedUrls = new Set();
+        const playable = lookup => Promise.resolve(lookup).then(candidate =>
+          candidate ? pickPlayableCandidate([candidate], 6500, triedUrls) : null
+        );
         const resolved = await firstValidLookup([
-          fetchSongInfoLookup(id),
-          fetchNewgroundsReaderLookup(id),
-          fetchNewgroundsProxyLookup(id, target => NEWGROUNDS_CORS_DEV_BASE + target),
-          fetchNewgroundsProxyLookup(id, target => NEWGROUNDS_CORS_PAGE_BASE + target),
-          fetchNewgroundsProxyLookup(id, target => NEWGROUNDS_CORS_TOOLS_BASE + encodeURIComponent(target)),
-          fetchNewgroundsAllOriginsLookup(id)
+          playable(fetchSongInfoLookup(id)),
+          playable(fetchNewgroundsReaderLookup(id)),
+          playable(fetchNewgroundsProxyLookup(id, target => NEWGROUNDS_CORS_DEV_BASE + target)),
+          playable(fetchNewgroundsProxyLookup(id, target => NEWGROUNDS_CORS_PAGE_BASE + target)),
+          playable(fetchNewgroundsProxyLookup(id, target => NEWGROUNDS_CORS_TOOLS_BASE + encodeURIComponent(target))),
+          playable(fetchNewgroundsAllOriginsLookup(id))
         ]);
         if (resolved && epoch === _customSongEpoch) writeCustomSongCache(id, resolved);
         return resolved || null;
@@ -790,7 +796,7 @@
   async function resolveCustomSong(songId, options = {}) {
     const id = Number(songId);
     if (!Number.isInteger(id) || id <= 0) return null;
-    if (id < 10000000) {
+    if (id < 10000000 && !options.force) {
       const cached = readCustomSongCache(id);
       if (cached) return cached;
     }
@@ -800,9 +806,10 @@
       const missedAt = _customSongMisses.get(id);
       if (missedAt && Date.now() - missedAt < CUSTOM_SONG_MISS_TTL_MS) return null;
     }
+    const epoch = _customSongEpoch;
     const task = lookupCustomSong(id).then(resolved => {
       if (resolved) _customSongMisses.delete(id);
-      else _customSongMisses.set(id, Date.now());
+      else if (epoch === _customSongEpoch) _customSongMisses.set(id, Date.now());
       return resolved || null;
     }).finally(() => {
       if (_customSongPending.get(id) === task) _customSongPending.delete(id);
