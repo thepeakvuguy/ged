@@ -790,7 +790,7 @@ Screenshots in this section: `skeletal_import_before.png`, `skeletal_import_afte
 
 Commit `968ec4b` (author `TTG <368040104+thepeakvuguy@users.noreply.github.com>`) changes `assets/scripts/core/level.js`, `assets/scripts/core/triggers.js` and bumps the versions in `index.html` to `triggers.js?v=11` and `level.js?v=102`. A follow-up cleanup commit (comment correction and one shared duration normalizer, no behavior change) bumps them to `triggers.js?v=12` and `level.js?v=103`. This section supersedes the negative-value rule in 17.3 (other negatives are no longer ignored; they apply instantly) and the Multi Activate rule in 18.3 (key 87 counts as Multi Activate, and pending same-target spawns are no longer dropped). The freeze fix for group 1752 stays in place.
 
-Proof method: local Chromium, same page and level for each pair. Before = `bae186d` archive (`triggers.js?v=10`, `level.js?v=101`, served on port 3003). After = `968ec4b` (served on port 3002, and `https://geo.wiki.gd/` after push with `triggers.js?v=11`, `level.js?v=102`). The scripted run against live `https://geo.wiki.gd/` gave the same results as local after (song lookups routed to saved fixtures; real-network check in 19.3). After the cleanup commit, live `https://geo.wiki.gd/` serves `triggers.js?v=12` and `level.js?v=103`; the live headless run was repeated on those versions and gave identical results.
+Proof method: local Chromium, same page and level for each pair. Before = `bae186d` archive (`triggers.js?v=10`, `level.js?v=101`, served on port 3003). After = `968ec4b` (served on port 3002, and `https://geo.wiki.gd/` after push with `triggers.js?v=11`, `level.js?v=102`). The scripted run against live `https://geo.wiki.gd/` gave the same results as local after (song lookups routed to saved fixtures; real-network check in 19.3). After the cleanup commit, live `https://geo.wiki.gd/` serves `triggers.js?v=12` and `level.js?v=103`; the live headless run was repeated on those versions and gave the same counts and values; only wall-clock timings, FPS and generated IDs differed.
 
 ### 19.1 Spawn Triggered loops (Multi Activate key 87 and key 104)
 
@@ -814,7 +814,7 @@ Before -> after, synthetic level (60 objects, scene paused, direct stepping, 1 s
 | Two spawn triggers in one group, same target and delay | 1 queued | 2 queued |
 | Parsed `multiActivate` flags (Skeletal spawn triggers) | 0 of 462 | 128 of 462 (the 128 triggers with key 87 = 1; all 872 key-87 objects counted) |
 
-Before -> after, Skeletal Shenanigans (real GMD, 80,495 objects, scene paused, direct `stepSpawnTriggers` for the stated time). Timings are from the local runs; live-after timings from the headless run against `https://geo.wiki.gd/` are in parentheses where they differ:
+Before -> after, Skeletal Shenanigans (real GMD, 80,495 objects, scene paused, direct `stepSpawnTriggers` for the stated time). Timings vary between runs; the table has local timings and live-after timings from the headless run against `https://geo.wiki.gd/` in parentheses where they differ:
 
 | Loop | Before (v101) | After (v102, local; live in parentheses) |
 |---|---|---|
@@ -881,7 +881,7 @@ Limit: one synthetic case per trigger type; real-device FPS and touch input were
 
 ### 19.3 Skeletal import, music and live check
 
-Live `https://geo.wiki.gd/` after push (confirmed `triggers.js?v=11`, `level.js?v=102`; after the cleanup commit confirmed `triggers.js?v=12`, `level.js?v=103`, with the headless live run repeated and identical):
+Live `https://geo.wiki.gd/` after push (confirmed `triggers.js?v=11`, `level.js?v=102`; after the cleanup commit confirmed `triggers.js?v=12`, `level.js?v=103`, with the headless live run repeated: same counts and values, timings, FPS and IDs differ slightly):
 
 - Cloud browser on `968ec4b` (v11/v102), real network, no route mocks: import `Skeletal_Shenanigans.gmd` in 3.79 s. Dialog texts: `["Level Imported", "Skeletal Shenanigans", "Mapped 80495 of 80495 objects.", "Skipped 0 objects on import.", "Music: Slash Inferno - Teminite (Newgrounds).", "OK"]` (`19_skeletal_import_live.png`). Stored record: `totalObjects 80495`, `mappedObjects 80495`, `skippedObjects 0`, `customSongId 1382827`, `songUrl https://audio.ngfiles.com/1382000/1382827_Slash--Inferno.mp3?f1734707422`, `songName Slash Inferno`, `songArtist Teminite`, `songSource Newgrounds`, `levelString` length 9,896,660.
 - Cloud browser playback after `_startImportedLevelFromList`: `done:true`. 12 samples over 6 s: frame advanced 210 -> 330 (15-19 FPS, software rendering), x -357 -> 488 on the first pass, player died at x = 488 and restarted 3 times (no jump input), `_activeSpawnDelays` 0-2, `_spawnedOnce` 92-95, `_activeAreaEffects` 4-6. Music: `isplaying:true`, `_music.isPlaying:true`, key `song_trigger_1382827`; audio `currentTime` was 0.27 s on pass 1, 0.33 s on pass 2, 0.39 s on pass 3 and 0.38 s on pass 4 (each pass ends on death at x = 488 and restarts, no jump input). `window.__lastSongTrigger` reported song 1370030 with `status:"playing"` and `plays:2` on passes 2-4 while `_music.key` stayed `song_trigger_1382827`, so the sample proves that audio for the 1382827 key advances on every pass, but does not prove which song is audible after the first death (`19_skeletal_playing_live.png`). The page kept answering during the full 6 s cycle.
