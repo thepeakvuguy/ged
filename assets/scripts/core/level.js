@@ -238,10 +238,7 @@ function triggerIsInfinite(duration) {
   return Number(duration) === -1;
 }
 function triggerDuration(duration) {
-  const d = Number(duration);
-  if (d === -1) return -1;
-  if (!Number.isFinite(d) || d <= 0) return 0;
-  return d;
+  return normalizeTriggerDuration(duration);
 }
 function triggerProgress(duration, elapsedSeconds) {
   const d = Number(duration);
@@ -7878,9 +7875,11 @@ window.LevelObject = class LevelObject {
     const entries = this._spawnIndex.get(targetGroup);
     if (!entries || !entries.length) return;
 
-    // Real GD: a Spawn Triggered trigger with Multi Activate (key 104, or the
-    // legacy key 87 used by 2.1 levels such as Skeletal Shenanigans) fires on
-    // every spawn of its group; one without it fires only once per attempt.
+    // Real GD: a Spawn Triggered trigger with Multi Activate fires on every
+    // spawn of its group; one without it fires only once per attempt.
+    // Multi Activate is key 104 (Count trigger property) and also key 87 (the
+    // Trigger Multi-Trigger property, still used in 2.2 levels such as
+    // Skeletal Shenanigans, which has 872 objects with key 87 = 1).
     const spawnedOnce = this._spawnedOnce || (this._spawnedOnce = new Set());
     for (const entry of entries) {
       const trig = entry.trig;
