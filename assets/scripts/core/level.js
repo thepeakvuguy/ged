@@ -3326,6 +3326,9 @@ window.LevelObject = class LevelObject {
         areaEasing2Rate: tNum(249, 2),
         inwards: tFlag(276),
         doubleArrow: tFlag(283),
+        easeOut: tFlag(261),
+        dirType: tInt(262, 0),
+        priority: tInt(341, 0),
         duration: triggerDuration(tNum(10, 0)),
         easingType: tInt(30, 0),
         easingRate: tNum(85, 2),
@@ -3391,6 +3394,15 @@ window.LevelObject = class LevelObject {
       setEdit(270, "rotation"); setEdit(233, "scaleX"); setEdit(235, "scaleY");
       setEdit(286, "fromOpacity"); setEdit(275, "toOpacity");
       setEdit(260, "tintChannel", true); setEdit(265, "tintAmount");
+      setEdit(262, "dirType", true); setEdit(341, "priority", true); setEdit(538, "centerSpecial", true);
+      const setEditFlag = (key, field) => {
+        const value = rawT[key] ?? rawT[String(key)];
+        if (value === undefined || value === "") return;
+        const num = parseInt(value, 10);
+        if (num === 0 || num === 1) edit[field] = num === 1;
+      };
+      setEditFlag(276, "inwards"); setEditFlag(283, "doubleArrow"); setEditFlag(261, "easeOut");
+      setEditFlag(287, "relative"); setEditFlag(241, "xyMode");
       this._areaEditTriggers.push(edit);
     }
 
@@ -3421,6 +3433,10 @@ window.LevelObject = class LevelObject {
         areaEasing2: tInt(248, 0),
         areaEasing2Rate: tNum(249, 2),
         inwards: tFlag(276),
+        doubleArrow: tFlag(283),
+        easeOut: tFlag(261),
+        dirType: tInt(262, 0),
+        priority: tInt(341, 0),
         duration: triggerDuration(tNum(10, 0)),
         easingType: tInt(30, 0),
         easingRate: tNum(85, 2),
@@ -6944,51 +6960,103 @@ window.LevelObject = class LevelObject {
   }
 
   _getAreaCenter(trig) {
+    // GD area rules (OpenDash BaseGameLayer::areaContext / areaObjectValue): a centre special
+    // (-1 player 1, -2 player 2, -3 camera centre) overrides the centre group. Without either,
+    // the centre is the level origin (0,0 GD = canvas 0,460). Unknown specials disable the trigger.
     const scene = this._scene || {};
-    const special = parseInt(trig.centerSpecial ?? 0, 10);
-    let cx = Number(scene._playerWorldX ?? this._cameraXRef?._v ?? 0) || 0;
-    let cy = 460 - (Number(scene._state?.y ?? 0) || 0);
-    if (special === -2) {
-      cy = 460 - (Number(scene._state2?.y ?? 0) || 0);
+    const special = parseInt(trig.centerSpecial ?? 0, 10) || 0;
+    let cx = 0;
+    let cy = 460;
+    if (special === -1 || special === -2) {
+      const st = special === -2 ? (scene._state2 || scene._state) : scene._state;
+      cx = Number(scene._playerWorldX ?? this._cameraXRef?._v ?? 0) || 0;
+      cy = 460 - (Number(st?.y ?? 0) || 0);
     } else if (special === -3) {
       const camX = Number(scene._cameraX ?? 0) || 0;
       const camY = Number(scene._cameraY ?? 0) || 0;
       cx = camX + screenWidth / 2;
       cy = camY + screenHeight / 2;
-    }
-    if ((trig.centerGroup || 0) > 0) {
+    } else if (special < -2) {
+      return null;
+    } else if ((trig.centerGroup || 0) > 0) {
       const c = this._getGroupCenter(trig.centerGroup);
       if (c) { cx = c.cx; cy = c.cy; }
     }
     return { x: cx + (trig.offsetX || 0), y: cy - (trig.offsetY || 0) };
   }
 
-  _getAreaFactor(trig, wx, wy, center) {
-    const dx = wx - center.x;
-    const dy = wy - center.y;
-    const radius = Math.max(1, (Number(trig.length) || 150) * 2);
-    let t = Math.min(1, Math.sqrt(dx * dx + dy * dy) / radius);
-    const dz = Math.max(0, Math.min(0.95, Number(trig.deadzone) || 0));
-    if (dz > 0) t = Math.max(0, Math.min(1, (t - dz) / (1 - dz)));
-    if (trig.inwards) t = 1 - t;
-    const easing = Number(trig.areaEasing) || 0;
-    if (easing) t = Easing.sample(easing, Number(trig.areaEasingRate) || 2, t);
-    return Math.max(0, Math.min(1, t));
+  _getAreaProximity(trig, wx, wy, center) {
+    // GD areaObjectValue in GD coordinates (y up, 2x world units): v = 0 at the centre and
+    // 1 at Length (DirType 0 radial, 1 horizontal, 2 vertical, Two Direction 283 mirrors the
+    // negative side, Deadzone 282 offsets the start). Inverted (276) flips v.
+    const gx = wx;
+    const gy = 460 - wy;
+    const cx = center.x;
+    const cy = 460 - center.y;
+    const dx = gx - cx;
+    const dy = gy - cy;
+    const dirType = trig.dirType | 0;
+    const modFrontRaw = Number(trig.modFront);
+    const modBack = Number(trig.modBack) || 0;
+    const modFront = trig.doubleArrow ? -Math.abs(Number.isFinite(modFrontRaw) ? modFrontRaw : 1) : (Number.isFinite(modFrontRaw) ? modFrontRaw : 1);
+    let dist;
+    let flag = true;
+    if (dirType === 1 || dirType === 2) {
+      const d = dirType === 1 ? dx : dy;
+      const cc = dirType === 1 ? cx : cy;
+      const pc = dirType === 1 ? gx : gy;
+      dist = d * (d >= 0 ? modBack : modFront);
+      flag = cc <= pc;
+    } else {
+      dist = Math.sqrt(dx * dx + dy * dy);
+    }
+    const len = Math.trunc(Number(trig.length) || 0) * 2;
+    const ratio = len !== 0 ? dist / len : (dist > 0 ? 1e9 : 0);
+    let v = ratio > 0 ? ratio : 0;
+    const dz = Number(trig.deadzone) || 0;
+    if (dz !== 0) {
+      const r2 = (ratio - dz) / (1 - dz);
+      v = r2 > 0 ? r2 : 0;
+    }
+    if (!(v < 1)) v = 1;
+    if (trig.inwards) v = 1 - v;
+    return { v, flag };
   }
 
-  _areaMoveVector(trig, t, wx, wy, center) {
-    if (trig.xyMode) return { dx: (Number(trig.moveX) || 0) * 2 * t, dy: -(Number(trig.moveY) || 0) * 2 * t };
+  _getAreaFactor(trig, wx, wy, center) {
+    return this._getAreaProximity(trig, wx, wy, center).v;
+  }
+
+  _getAreaEase(trig, v, flag) {
+    // Ease In (242/243) on the front side, Ease Out (248/249) on the back side when Ease Out (261) is on.
+    const useOut = !!trig.easeOut && !flag;
+    const type = useOut ? (Number(trig.areaEasing2) || 0) : (Number(trig.areaEasing) || 0);
+    const rate = useOut ? (Number(trig.areaEasing2Rate) || 2) : (Number(trig.areaEasingRate) || 2);
+    const e = type ? Easing.sample(type, rate, v) : v;
+    return Math.max(0, Math.min(1, e));
+  }
+
+  _areaMoveVector(trig, strength, wx, wy, center) {
+    // strength = GD k = (1 - eased value) * ramp
+    const k = strength;
+    if (trig.xyMode) return { dx: (Number(trig.moveX) || 0) * 2 * k, dy: -(Number(trig.moveY) || 0) * 2 * k };
+    let md = Number(trig.moveDist) || 0;
+    if (md === 0) return { dx: 0, dy: 0 };
+    let ux = 0;
+    let uy = 0;
     if (trig.relative) {
-      let dx = wx - center.x;
-      let dy = wy - center.y;
-      const len = Math.sqrt(dx * dx + dy * dy) || 1;
-      const rfade = Math.max(0, Math.min(0.95, Number(trig.rfade) || 0));
-      const dist = (Number(trig.moveDist) || 0) * 2 * t * (1 - rfade);
-      return { dx: (dx / len) * dist, dy: (dy / len) * dist };
+      const vx = wx - center.x;
+      const vy = (460 - wy) - (460 - center.y);
+      const L = Math.sqrt(vx * vx + vy * vy);
+      const fade = Math.max(0, Number(trig.rfade) || 0) * 2;
+      if (fade > 0 && L < fade) md *= L / fade;
+      if (L > 0) { ux = vx / L; uy = vy / L; }
+    } else {
+      const rad = ((Number(trig.moveAngle) || 0) - 90) * Math.PI / 180;
+      ux = Math.cos(rad);
+      uy = Math.sin(rad);
     }
-    const rad = (Number(trig.moveAngle) || 0) * Math.PI / 180;
-    const dist = (Number(trig.moveDist) || 0) * 2 * t;
-    return { dx: Math.sin(rad) * dist, dy: Math.cos(rad) * dist };
+    return { dx: md * 2 * k * ux, dy: -md * 2 * k * uy };
   }
 
   _applyAreaEdit(edit) {
@@ -6998,7 +7066,7 @@ window.LevelObject = class LevelObject {
     if (!target) target = this._areaTriggers.find(t => t && t.effectId === wanted);
     if (!target && edit.useEid && edit.effectId > 0) target = this._areaTriggers.find(t => t && t.effectId === edit.effectId);
     if (!target) return;
-    const fields = ["length", "offsetX", "offsetY", "deadzone", "modFront", "modBack", "areaEasing", "areaEasingRate", "areaEasing2", "areaEasing2Rate", "moveDist", "moveAngle", "rfade", "xyMode", "moveX", "moveY", "rotation", "scaleX", "scaleY", "fromOpacity", "toOpacity", "tintChannel", "tintAmount"];
+    const fields = ["length", "offsetX", "offsetY", "deadzone", "modFront", "modBack", "areaEasing", "areaEasingRate", "areaEasing2", "areaEasing2Rate", "moveDist", "moveAngle", "rfade", "xyMode", "moveX", "moveY", "rotation", "scaleX", "scaleY", "fromOpacity", "toOpacity", "tintChannel", "tintAmount", "dirType", "priority", "centerSpecial", "inwards", "doubleArrow", "easeOut", "relative"];
     for (const field of fields) {
       if (edit[field] !== undefined) target[field] = edit[field];
     }
@@ -7118,7 +7186,10 @@ window.LevelObject = class LevelObject {
           if (spr._eeAreaOpacity !== undefined && spr._eeAreaOpacity !== 1) { spr._eeAreaOpacity = 1; spr.setAlpha(this._getGroupOpacityForSprite(spr)); }
           if (spr._eeAreaMoveX || spr._eeAreaMoveY || spr._eeAreaRot) changed = true;
           const hadAreaScale = (spr._eeAreaScaleX !== undefined && spr._eeAreaScaleX !== 1) || (spr._eeAreaScaleY !== undefined && spr._eeAreaScaleY !== 1);
+          spr._eeAreaBaseWx = (spr._eeWorldX ?? spr.x) - (spr._eeAreaMoveX || 0);
+          spr._eeAreaBaseWy = (spr._eeBaseY ?? spr.y) - (spr._eeAreaMoveY || 0);
           spr._eeAreaOpacity = 1;
+          spr._eeAreaFadeV = 2;
           spr._eeAreaMoveX = 0; spr._eeAreaMoveY = 0; spr._eeAreaRot = 0;
           spr._eeAreaScaleX = 1; spr._eeAreaScaleY = 1;
           spr._eeAreaTint = null;
@@ -7130,6 +7201,8 @@ window.LevelObject = class LevelObject {
         for (const col of cols) {
           if (!col) continue;
           if (col._eeAreaMoveX || col._eeAreaMoveY || col._eeAreaRot) changed = true;
+          col._eeAreaBaseX = col.x - (col._eeAreaMoveX || 0);
+          col._eeAreaBaseYup = col.y + (col._eeAreaMoveY || 0);
           col._eeAreaMoveX = 0; col._eeAreaMoveY = 0; col._eeAreaRot = 0;
         }
       }
@@ -7145,6 +7218,11 @@ window.LevelObject = class LevelObject {
         continue;
       }
       if (!this._isTriggerSaveObjectLive(trig.uid) || this._isTriggerToggledOff(trig)) continue;
+    }
+    // GD runs area effects from the highest priority (341) to the lowest. Each effect reads the
+    // object position including the offsets from earlier effects in this tick.
+    const ordered = this._activeAreaEffects.slice().sort((a, b) => (Number(b.priority) || 0) - (Number(a.priority) || 0));
+    for (const trig of ordered) {
       const targetGroup = trig.targetGroup || 0;
       let sprites = targetGroup > 0 ? this._groupSprites[targetGroup] : null;
       let cols = targetGroup > 0 ? this._groupColliders?.[targetGroup] : null;
@@ -7159,6 +7237,7 @@ window.LevelObject = class LevelObject {
       }
       if (!sprites || !sprites.length) continue;
       const center = this._getAreaCenter(trig);
+      if (!center) continue;
       let ramp;
       if (triggerIsInfinite(trig.duration)) {
         ramp = (trig.kind === 3006 || trig.kind === 3007)
@@ -7167,10 +7246,27 @@ window.LevelObject = class LevelObject {
       } else ramp = trig.duration > 0 ? Math.min(1, (trig.elapsed || 0) / trig.duration) : 1;
       let touchedGroup = false;
       for (const spr of sprites) {
-        if (!spr || !spr.active) continue;
-        const wx = spr._eeWorldX ?? spr.x;
-        const wy = spr._eeBaseY ?? spr.y;
-        const t = this._getAreaFactor(trig, wx, wy, center) * ramp;
+        if (!spr || !spr.active || spr === trig) continue;
+        const wx = (spr._eeAreaBaseWx ?? spr._eeWorldX ?? spr.x) + (spr._eeAreaMoveX || 0);
+        const wy = (spr._eeAreaBaseWy ?? spr._eeBaseY ?? spr.y) + (spr._eeAreaMoveY || 0);
+        if (trig.kind === 3009) {
+          // Area Fade: opacity = From + (To - From) * v, no easing; the smallest v wins.
+          const prox = this._getAreaProximity(trig, wx, wy, center);
+          const strength = prox.v * ramp;
+          if (strength < (spr._eeAreaFadeV ?? 2)) {
+            spr._eeAreaFadeV = strength;
+            const from = trig.fromOpacity ?? 1;
+            const to = trig.toOpacity ?? 1;
+            spr._eeAreaOpacity = Math.max(0, Math.min(1, from + (to - from) * strength));
+            spr.setAlpha(this._getGroupOpacityForSprite(spr));
+          }
+          continue;
+        }
+        const prox = this._getAreaProximity(trig, wx, wy, center);
+        if (prox.v >= 1) continue;
+        const eased = this._getAreaEase(trig, prox.v, prox.flag);
+        // GD strength: 1 - eased value (full at the centre, 0 at Length; Inverted flips it).
+        const t = (1 - eased) * ramp;
         if (t <= 0) continue;
         if (trig.kind === 3006) {
           const v = this._areaMoveVector(trig, t, wx, wy, center);
@@ -7181,16 +7277,14 @@ window.LevelObject = class LevelObject {
           spr._eeAreaRot = (spr._eeAreaRot || 0) + (Number(trig.rotation) || 0) * Math.PI / 180 * t;
           touchedGroup = true;
         } else if (trig.kind === 3008) {
-          const fx = 1 + ((Number(trig.scaleX) || 1) - 1) * t;
-          const fy = 1 + ((Number(trig.scaleY) || 1) - 1) * t;
+          const sx = Number.isFinite(Number(trig.scaleX)) ? Number(trig.scaleX) : 1;
+          const sy = Number.isFinite(Number(trig.scaleY)) ? Number(trig.scaleY) : 1;
+          if (sx === 0 && sy === 0) continue;
+          const fx = 1 + (sx - 1) * t;
+          const fy = 1 + (sy - 1) * t;
           spr._eeAreaScaleX = (spr._eeAreaScaleX ?? 1) * fx;
           spr._eeAreaScaleY = (spr._eeAreaScaleY ?? 1) * fy;
           this._setEffectScale(spr, spr._eeEffectMult ?? 1);
-        } else if (trig.kind === 3009) {
-          const from = trig.fromOpacity ?? 1;
-          const to = trig.toOpacity ?? 1;
-          spr._eeAreaOpacity = Math.max(0, Math.min(1, (spr._eeAreaOpacity ?? 1) * (from + (to - from) * t)));
-          spr.setAlpha(this._getGroupOpacityForSprite(spr));
         } else if (trig.kind === 3010) {
           const hex = cm && trig.tintChannel ? cm.getHex(trig.tintChannel) : 0xffffff;
           const base = spr.tintTopLeft ?? 0xffffff;
@@ -7205,9 +7299,13 @@ window.LevelObject = class LevelObject {
       if (trig.kind === 3006 && cols && cols.length) {
         for (const col of cols) {
           if (!col) continue;
-          const wx = col.x;
-          const wy = 460 - col.y;
-          const t = this._getAreaFactor(trig, wx, wy, center) * ramp;
+          const baseX = (col._eeAreaBaseX ?? col.x) + (col._eeAreaMoveX || 0);
+          const baseYup = (col._eeAreaBaseYup ?? col.y) - (col._eeAreaMoveY || 0);
+          const wx = baseX;
+          const wy = 460 - baseYup;
+          const prox = this._getAreaProximity(trig, wx, wy, center);
+          if (prox.v >= 1) continue;
+          const t = (1 - this._getAreaEase(trig, prox.v, prox.flag)) * ramp;
           if (t <= 0) continue;
           const v = this._areaMoveVector(trig, t, wx, wy, center);
           col._eeAreaMoveX = (col._eeAreaMoveX || 0) + v.dx;
@@ -7217,7 +7315,11 @@ window.LevelObject = class LevelObject {
       } else if (trig.kind === 3007 && cols && cols.length) {
         for (const col of cols) {
           if (!col) continue;
-          const t = this._getAreaFactor(trig, col.x, 460 - col.y, center) * ramp;
+          const baseX = (col._eeAreaBaseX ?? col.x) + (col._eeAreaMoveX || 0);
+          const baseYup = (col._eeAreaBaseYup ?? col.y) - (col._eeAreaMoveY || 0);
+          const prox = this._getAreaProximity(trig, baseX, 460 - baseYup, center);
+          if (prox.v >= 1) continue;
+          const t = (1 - this._getAreaEase(trig, prox.v, prox.flag)) * ramp;
           if (t <= 0) continue;
           col._eeAreaRot = (col._eeAreaRot || 0) + (Number(trig.rotation) || 0) * Math.PI / 180 * t;
           touchedGroup = true;
