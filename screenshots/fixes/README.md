@@ -785,3 +785,109 @@ Proof (live `ui-scene.js?v=26`, `loading-screen.js?v=12`, real mouse clicks):
 - Local run (`http://127.0.0.1:3002`): same results (count 1 -> 0, cache `null`, overlay on Coming Soon, fire visible).
 
 Screenshots in this section: `skeletal_import_before.png`, `skeletal_import_after.png`, `skeletal_running.png`, `skeletal_live_playing.png`, `legacy_stale_running.png`, `comingsoon_fire_after.png`, `comingsoon_fire_after_zoom.png`, `comingsoon_fire_live.png`, `comingsoon_delete_dialog_live.png`, `comingsoon_after_delete_live.png`.
+
+## 19. Spawn loops with key 87, negative durations and trigger inputs
+
+Commit `968ec4b` (author `TTG <368040104+thepeakvuguy@users.noreply.github.com>`) changes `assets/scripts/core/level.js`, `assets/scripts/core/triggers.js` and bumps the versions in `index.html` to `triggers.js?v=11` and `level.js?v=102`. This section supersedes the negative-value rule in 17.3 (other negatives are no longer ignored; they apply instantly) and the Multi Activate rule in 18.3 (key 87 counts as Multi Activate, and pending same-target spawns are no longer dropped). The freeze fix for group 1752 stays in place.
+
+Proof method: local Chromium, same page and level for each pair. Before = `bae186d` archive (`triggers.js?v=10`, `level.js?v=101`, served on port 3003). After = `968ec4b` (served on port 3002, and `https://geo.wiki.gd/` after push, confirmed `triggers.js?v=11`, `level.js?v=102`). The scripted run against live `https://geo.wiki.gd/` gave the same results as local after (song lookups routed to saved fixtures; real-network check in 19.3).
+
+### 19.1 Spawn Triggered loops (Multi Activate key 87 and key 104)
+
+Cause: real GD 2.1/2.2 levels mark Multi Activate with the legacy key 87 on older objects. In Skeletal Shenanigans, 872 objects have key 87 = 1, 702 of the 1,402 Spawn Triggered triggers have key 87 = 1, and 0 objects have key 104 = 1. `_makeTriggerBase` and the count trigger read only key 104, so the one-shot gate from `2590ed4` treated all key-87 triggers as one-shot and Skeletal loops stopped after one pass. Three more defects broke spawn loops: `_queueSpawnTrigger` dropped a pending spawn with the same target and delay; `_activateSpawnedGroup` did not activate spawn-triggered area (3006-3010, 3017-3021), edit-area (3011-3015), stop-area (3023-3024), teleport (3022), camera-edge (2062), option (2899), persistent-item (3641), no-enter-effect (1915) or lens (2913) triggers; and each activation scanned every trigger list (27 lists).
+
+Fix:
+- `multiActivate = raw[104] === "1" || raw[87] === "1"` in `_makeTriggerBase` and in the count trigger. Triggers without key 87 or 104 stay one-shot through `_spawnedOnce`; `resetSpawnTriggers` clears `_spawnedOnce` for a new attempt.
+- Removed the pending-spawn dedupe in `_queueSpawnTrigger` (a zero-delay loop still stops at one pending spawn per trigger object, so it cannot flood the queue).
+- Added `_spawnIndex`: one map from group ID to sorted entries, built on first use and cleared at the end of `_spawnLevelObjects`. Activation of a group now fires all trigger types listed above in x order without list scans. Group activation still runs once per step: `stepSpawnTriggers` activates due spawns after collecting them.
+- Added `_applyPersistentItemTrigger` and `_applyNoEnterEffectTrigger` for the newly activated spawn-triggered types.
+- Infinite Move/Rotate/Follow/FollowPlayerY triggers hold one tween: if the same trigger object is re-activated while its infinite tween runs, the duplicate is skipped (`_startMoveTriggerTween`, `_startRotateTriggerTween`, `_startFollowPlayerYTween`, `_startFollowTriggerTween`). Re-activation with a finite duration still replaces the tween.
+
+Before -> after, synthetic level (60 objects, scene paused, direct stepping, 1 s = 240 substeps unless noted):
+
+| Case | Before (v101) | After (v102) |
+|---|---|---|
+| Loop with key 87, delay 0.1 s, effect starts in 1 s | 1 fire | 10 fires |
+| Loop with key 104, delay 0.1 s, effect starts in 1 s | 10 fires | 10 fires |
+| One-shot control (no 87, no 104), effect starts in 1 s | 1 fire | 1 fire |
+| Zero-delay self loop (key 87), 1 s (240 substeps) | 1 fire | 240 fires, wall time 2.9 ms (2.2-5.6 ms across runs), pending 1, max 3 active move tweens |
+| Two spawn triggers in one group, same target and delay | 1 queued | 2 queued |
+| Parsed `multiActivate` flags (Skeletal spawn triggers) | 0 of 462 | 128 of 462 (the 128 triggers with key 87 = 1; all 872 key-87 objects counted) |
+
+Before -> after, Skeletal Shenanigans (real GMD, 80,495 objects, scene paused, direct `stepSpawnTriggers` for the stated time):
+
+| Loop | Before (v101) | After (v102) |
+|---|---|---|
+| 1061 -> 1062 -> ... -> 1067 -> 1061 (delay 0.1 s, 5 s) | 7 queued, 0 spawn-triggered areas active, 1.0 ms | 51 queued, 14 spawn-triggered areas active, 2.6 ms |
+| 116 -> 121 -> 122 -> 123 -> 116 (delay 0.2 s, 4 s) | 4 queued, 0 areas active | 21 queued, 8 areas active, 0.9 ms |
+| 1794 <-> 1795 (delay 0.16 s, 3 s) | 2 queued, 4 toggles | 16 queued, 32 toggles, 2.2 ms |
+| Self loop 1479 (delay 0, 1 s = 240 substeps) | 1 queued | 241 queued, 1.0 ms, pending 1 |
+| Group 1299 (-1 moves/follows, spawned by 1794), 5 s | 11 moves and 4 follows started, 10 moves and 4 follows left after 5 s, finite offsets | same, plus the 4 infinite follow tweens stay single |
+| Group 1752 freeze gate (12 s, fresh attempt) | song calls 6 at 3 s and 12 s, pending 0, 15 queued at 3 s, 0 new after 60 more steps, `_spawnedOnce` 96, max 8 spawns in one step | song calls 6 at 3 s and 12 s, pending 0 at 3 s and 12 s, 15 queued at 3 s, 0 new after 60 more steps, `_spawnedOnce` 88, max 13 spawns in one step |
+
+The group 1752 gate still stops completely after its one-shot burst, so the freeze stays fixed; `_spawnedOnce` and the per-step spawn count differ slightly because the dedupe was removed and spawn-triggered areas now activate. Skeletal has 0 other negative durations (no key-10 duration below zero except -1: 14 move, 4 follow, 1 rotate).
+
+Limit: loop behavior was compared by direct stepping with a fixed step size, not frame-by-frame against GD itself; spawn activation now sorts by x, which can differ from file order for triggers at different x.
+
+### 19.2 Time -1 and negative durations and values
+
+Cause: the parsers stored negative key-10 durations as they were. The runtime then treated every negative value except -1 as "disabled": `triggerIsDisabledNegative` made Move, Alpha, Scale, Rotate, Camera, Follow, FollowPlayerY, Lens, area triggers and edit-area triggers do nothing or start a tween with a negative duration; `TriggerStepper` and `ColorManager.triggerColor` returned early or kept the old colour; Pulse kept negative fade times. Time -2 therefore stayed invalid instead of acting.
+
+Fix:
+- `triggerDuration(v)` in `level.js` and `normalizeTriggerDuration(v)` in `triggers.js`: `-1` stays `-1` (act forever); every other negative value, `0`, `NaN` and non-finite value becomes `0`; positive values stay. Applied to all parse sites: Color 29/30 and legacy Color, Move 901, Alpha 1007, Rotate 1346, Scale 2067, Camera 1913/1914/1916/2015, Follow 1814, FollowPlayerY 1347, Shake 1520, Lens 2913, Teleport 3022, area enter 3006-3010, edit-area 3011-3015, area exit 3017-3021 and Count trigger 87 helpers in `level.js` and `triggers.js`; `TriggerStepper` and `ColorManager.triggerColor` normalize again at runtime.
+- Removed `triggerIsDisabledNegative`. A normalized duration of 0 applies the full effect at once and ends the tween in one step (Move applies the full offset, Alpha/Scale/Rotate set the target, Color sets the target, Camera sets the zoom, Lens sets the strength, Follow/FollowPlayerY end after one step, Shake keeps no state, Area Move/Rotate use full ramp 1, Area Fade/Scale/Tint use full ramp). Follow and FollowPlayerY now end on `!infinite && elapsed >= duration`, so 0 ends after one step instead of staying active.
+- `-1` behavior: Move and Rotate continue linearly without limit; Follow and FollowPlayerY follow forever; Alpha, Scale, Camera, Lens and Color reach the target after one ramp second and stay active; Shake has `endTime = Infinity`; Area Move/Rotate use `ramp = elapsed` (linear forever), Area Fade/Scale/Tint use `min(elapsed, 1)`; a trigger re-activated while its infinite tween runs does not add a second tween.
+- Negative values stay valid inputs: Move offset/offset X/Y, Rotate degrees, Rotate times 360, Alpha/Area alpha change, Scale X/Y, Colour channels, Pulse fades (clamped to 0). Negative Move offset moves the target the other way; negative Rotate degrees rotates the other way; negative alpha/opacity clamps to 0; negative scale flips the axis.
+- Pulse fade-in/hold/fade-out (keys 45/46/47) use `Math.max(0, value) || 0`; area from/to opacity was already clamped to 0..1.
+
+Before -> after, synthetic level (60 objects; all durations key 10 unless noted; after values are the same locally and on live):
+
+| Case | Before (v101/v10) | After (v102/v11) |
+|---|---|---|
+| Parsed duration `-2` | `-2` in every trigger list | `0` everywhere; parsed `-1` stays `-1` |
+| Move time -1, speed 100 px/s, retrigger twice | x = 100 at 1 s, 300 at 3 s, tween active, retrigger guard 1 (multi false because key 87 was ignored) | same positions, tween active, retrigger guard 1 (multi true, duplicate tween skipped) |
+| Move time -2, two triggers offset 100 and 50 | 0 tweens started (ignored) | 2 started, x = 100 and x = 50 at once, 0 left |
+| Move offset X = -25 units, Y = -10 units, time 0.5 s | offset `{-50, +20}` px | offset `{-50, +20}` px |
+| Rotate time -1, 90 deg/s, retrigger after 1 s | 1.571 rad at 1 s, 4.712 at 3 s, active, guard 1 | same, guard 1, duplicate tween skipped |
+| Rotate time -2 (90 deg) | rotation stays 0 (ignored) | 1.571 rad at once, 0 left |
+| Rotate degrees -90, time 0.5 s | -1.571 rad | -1.571 rad |
+| Scale time -1, X 2, Y 2 | scale 2 at 1 s and 2 s, active | same |
+| Scale time -2, X 2, Y -1 | scale `{1, 1}` (ignored) | scale `{x:2, y:-1}` at once, 0 left |
+| Alpha time -1, opacity 0.25 | 0.25 at 1 s and 2 s, active | same |
+| Alpha time -2, opacity 0.25 | opacity 1, 0 tweens (ignored) | opacity 0.25, 0 left |
+| Alpha opacity -1 | opacity 0 | opacity 0 |
+| Camera zoom time -1, zoom 0.5 | 0.5 at 1 s and 3 s, active | same |
+| Camera zoom time -2, zoom 2 | no tween, zoom stays 1 | zoom 2 at once, 0 left |
+| Lens time -2 from a spawn trigger and from a direct call | strength 0 and 0 (ignored; spawn list lacked Lens) | strength 2 and 2, 0 left |
+| Follow time -1 and FollowPlayerY time -1, retrigger after 1 s | active, 1 tween; key 87 one-shot | active, 1 tween; retrigger keeps 1 tween |
+| Follow time -2 and FollowPlayerY time -2 | 0 tweens started | starts 1 tween, ends after one step, 0 left |
+| Shake time -1 | `endTime = Infinity` | `endTime = Infinity` |
+| Shake time -2 | no shake state | no shake state |
+| Pulse fades (keys 45/46/47) = -0.5, -2, -1 | parsed -0.5, -2, -1 | parsed 0, 0, 0; pulse ends after one step |
+| Colour trigger 29, duration -2, channel 1000 | colour stays black `{0,0,0}` | colour becomes red `{255,0,0}` |
+| `TriggerStepper` 0 -> red over -2 s | `current` stays `{0,0,0}`, not finished | `current` red, done |
+| `ColorManager.triggerColor(-2, ..., 0.5)` on fresh manager | colour `{0,102,255}`, opacity 1 | colour `{10,20,30}`, opacity 0.5 |
+| Colour time -1, channel 1001 | blue at 1 s, blue at 3 s, action remains | same |
+
+Area cases (enter-area Move 3006, scene paused, direct stepping):
+
+| Case | Before (v101) | After (v102) |
+|---|---|---|
+| Enter-area Move time -1, Y offset 10, spawned by a trigger | spawn active false (spawned area never activated), offset 0 | spawn active true, duration -1, Y offset 10.004 at 1 s, 20.004 at 2 s (linear forever) |
+| Enter-area Move time -2, Y offset 10 | duration -2, spawn active false, offset 0 | duration 0, spawn active true, Y offset 10.004 at 1/60 s and 10.002 at 1.02 s (instant, not growing) |
+| Enter-area Fade 3009 keys 286 = -0.5, 275 = -2 | parsed `{0, 0}` already | parsed `{0, 0}`, no negative opacity |
+
+Limit: one synthetic case per trigger type; real-device FPS and touch input were not measured; only Skeletal and the synthetic level were parsed for negative values (Skeletal has none below zero except -1).
+
+### 19.3 Skeletal import, music and live check
+
+Live `https://geo.wiki.gd/` after push (confirmed `triggers.js?v=11`, `level.js?v=102`):
+
+- Cloud browser, real network, no route mocks: import `Skeletal_Shenanigans.gmd` in 3.79 s. Dialog texts: `["Level Imported", "Skeletal Shenanigans", "Mapped 80495 of 80495 objects.", "Skipped 0 objects on import.", "Music: Slash Inferno - Teminite (Newgrounds).", "OK"]` (`19_skeletal_import_live.png`). Stored record: `totalObjects 80495`, `mappedObjects 80495`, `skippedObjects 0`, `customSongId 1382827`, `songUrl https://audio.ngfiles.com/1382000/1382827_Slash--Inferno.mp3?f1734707422`, `songName Slash Inferno`, `songArtist Teminite`, `songSource Newgrounds`, `levelString` length 9,896,660.
+- Cloud browser playback after `_startImportedLevelFromList`: `done:true`. 12 samples over 6 s: frame advanced 210 -> 330 (15-19 FPS, software rendering), x -357 -> 488 on the first pass, player died at x = 488 and restarted 3 times (no jump input), `_activeSpawnDelays` 0-2, `_spawnedOnce` 92-95, `_activeAreaEffects` 4-6. Music: `isplaying:true`, `_music.isPlaying:true`, key `song_trigger_1382827`, `currentTime` 0.27 -> 0.33 -> 0.39 -> 0.38 s on the first pass, then after death the retry resolved and played song 1370030 through the real network (`status:"playing"`, `plays:2`) before the next death (`19_skeletal_playing_live.png`). The page kept answering during the full 6 s cycle.
+- Headless run against `https://geo.wiki.gd/` (`test_fix_final.js`, song lookups routed): Skeletal 80495/80495, skipped 0, music 1382827; parsed 80495 objects, 1402 spawn triggers, 872 with key 87, 0 with key 104, 702 with key 62, 128 of 462 spawn triggers `multiActivate`; loop results identical to the local after column in 19.1; playback 16 samples over 8.5 s, 66 frames advanced, `playing:true`, `music:true`, 69,456 sprites; request counts `jina:1382827:GET 1` (import) and `jina:1370030:GET 1`; `resolveCustomSong(1370030)` called 16 times over 4 attempts (4 per attempt, with the 60 s miss cache); no script errors.
+- Local after run (`http://127.0.0.1:3002`): same results; playback 16 samples, 68 frames advanced, 9-16 FPS, `playing:true`, `music:true`, 69,456 sprites; before/after runs both had empty error lists.
+
+Limit: FPS measured in software rendering (cloud and headless Chromium), not on a real phone; live playback used no jump input, so every attempt ended at the first obstacle at x = 488.
+
+Screenshots in this section: `19_skeletal_import_live.png`, `19_skeletal_playing_live.png`.
