@@ -237,9 +237,11 @@ function parseLevel(levelString) {
 function triggerIsInfinite(duration) {
   return Number(duration) === -1;
 }
-function triggerIsDisabledNegative(duration) {
+function triggerDuration(duration) {
   const d = Number(duration);
-  return Number.isFinite(d) && d < 0 && d !== -1;
+  if (d === -1) return -1;
+  if (!Number.isFinite(d) || d <= 0) return 0;
+  return d;
 }
 function triggerProgress(duration, elapsedSeconds) {
   const d = Number(duration);
@@ -1414,7 +1416,7 @@ window.LevelObject = class LevelObject {
     return {
       uid: linkedObjectId,
       spawnTriggered: this._isTriggerSpawnTriggered(levelObj),
-      multiActivate: String(raw[104] ?? raw["104"] ?? "0") === "1",
+      multiActivate: String(raw[104] ?? raw["104"] ?? "0") === "1" || String(raw[87] ?? raw["87"] ?? "0") === "1",
       groups: this._getLevelObjectGroupIds(levelObj)
     };
   }
@@ -1534,7 +1536,7 @@ window.LevelObject = class LevelObject {
       if (!this._groupOffsets[trig.targetGroup]) {
         this._groupOffsets[trig.targetGroup] = { x: 0, y: 0 };
       }
-      if (!triggerIsInfinite(trig.duration) && !triggerIsDisabledNegative(trig.duration)) {
+      if (!triggerIsInfinite(trig.duration)) {
         const off = this._groupOffsets[trig.targetGroup];
         off.x += trig.offsetX;
         off.y -= trig.offsetY;
@@ -1547,7 +1549,7 @@ window.LevelObject = class LevelObject {
       if (trig.x > targetX) break;
       this._rotateTriggerIdx++;
       if (trig.spawnTriggered || trig.touchTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
-      if (!triggerIsInfinite(trig.duration) && !triggerIsDisabledNegative(trig.duration)) {
+      if (!triggerIsInfinite(trig.duration)) {
         const rotState = this._getGroupRotationState(trig.targetGroup);
         rotState.steps.push({
           rad: (trig.degrees + trig.times360 * 360) * Math.PI / 180,
@@ -1563,7 +1565,7 @@ window.LevelObject = class LevelObject {
       if (trig.x > targetX) break;
       this._alphaTriggerIdx++;
       if (trig.spawnTriggered || trig.touchTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
-      if (!triggerIsInfinite(trig.duration) && !triggerIsDisabledNegative(trig.duration)) {
+      if (!triggerIsInfinite(trig.duration)) {
         this._groupOpacity[trig.targetGroup] = Math.max(0, Math.min(1, trig.targetOpacity));
         this._alphaForceApply = true;
       }
@@ -3020,7 +3022,7 @@ window.LevelObject = class LevelObject {
               g: parseInt(_raw[8] ?? 255, 10),
               b: parseInt(_raw[9] ?? 255, 10)
             },
-        duration: parseFloat(_raw[10] ?? 0),
+        duration: triggerDuration(parseFloat(_raw[10] ?? 0)),
         tintGround: _raw[14] === "1"
       });
     }
@@ -3040,7 +3042,7 @@ window.LevelObject = class LevelObject {
         x: levelObj.x * 2,
         y: levelObj.y * 2,
         touchTriggered: String(_raw?.[11] ?? _raw?.["11"] ?? "0") === "1",
-        duration: parseFloat(_raw[10] ?? 0),
+        duration: triggerDuration(parseFloat(_raw[10] ?? 0)),
         easingType: parseInt(_raw[30] ?? 0, 10),
         easingRate: parseFloat(_raw[85] ?? 2),
         targetGroup: parseInt(_raw[51] ?? 0, 10),
@@ -3062,7 +3064,7 @@ window.LevelObject = class LevelObject {
         x: levelObj.x * 2,
         y: levelObj.y * 2,
         touchTriggered: String(_raw?.[11] ?? _raw?.["11"] ?? "0") === "1",
-        duration: parseFloat(_raw[10] ?? 0),
+        duration: triggerDuration(parseFloat(_raw[10] ?? 0)),
         easingType: parseInt(_raw[30] ?? 0, 10),
         easingRate: parseFloat(_raw[85] ?? 2),
         targetGroup: parseInt(_raw[51] ?? 0, 10),
@@ -3093,7 +3095,7 @@ window.LevelObject = class LevelObject {
                 g: parseInt(_raw[8] ?? 255, 10),
                 b: parseInt(_raw[9] ?? 255, 10)
               },
-          duration: parseFloat(_raw[10] ?? 0),
+          duration: triggerDuration(parseFloat(_raw[10] ?? 0)),
           tintGround: _raw[14] === "1",
           blending: String(_raw[17] ?? "0") === "1",
           opacity: parseFloat(_raw[35] ?? 1),
@@ -3112,7 +3114,7 @@ window.LevelObject = class LevelObject {
         touchTriggered: String(_raw[11] ?? _raw["11"] ?? "0") === "1",
         targetGroup: rotateGroups.targetGroup,
         degrees: parseFloat(_raw[68] ?? 0),
-        duration: parseFloat(_raw[10] ?? 0),
+        duration: triggerDuration(parseFloat(_raw[10] ?? 0)),
         easingType: parseInt(_raw[30] ?? 0, 10),
         easingRate: parseFloat(_raw[85] ?? 2),
         lockRotation: _raw[70] === "1",
@@ -3128,7 +3130,7 @@ window.LevelObject = class LevelObject {
         x: levelObj.x * 2,
         y: levelObj.y * 2,
         touchTriggered: String(_raw[11] ?? _raw["11"] ?? "0") === "1",
-        duration: parseFloat(_raw[10] ?? 0),
+        duration: triggerDuration(parseFloat(_raw[10] ?? 0)),
         easingType: parseInt(_raw[30] ?? 0, 10),
         easingRate: parseFloat(_raw[85] ?? 2),
         targetGroup: parseInt(_raw[51] ?? 0, 10),
@@ -3156,9 +3158,9 @@ window.LevelObject = class LevelObject {
           g: parseInt(_raw[8] ?? 255, 10),
           b: parseInt(_raw[9] ?? 255, 10)
         },
-        fadeIn: parseFloat(_raw[45] ?? 0),
-        hold: parseFloat(_raw[46] ?? 0),
-        fadeOut: parseFloat(_raw[47] ?? 0),
+        fadeIn: Math.max(0, parseFloat(_raw[45] ?? 0) || 0),
+        hold: Math.max(0, parseFloat(_raw[46] ?? 0) || 0),
+        fadeOut: Math.max(0, parseFloat(_raw[47] ?? 0) || 0),
         hsv: String(_raw[48] ?? "0") === "1" ? parseChannelHsv(_raw[49]) : null,
         copySource: parseInt(_raw[50] ?? 0, 10) || 0
       });
@@ -3250,7 +3252,7 @@ window.LevelObject = class LevelObject {
         x: levelObj.x * 2,
         y: levelObj.y * 2,
         touchTriggered: _flag(11),
-        duration: _num(10, 0.5),
+        duration: triggerDuration(_num(10, 0.5)),
         easingType: _int(30, 0),
         easingRate: _num(85, 2)
       };
@@ -3327,7 +3329,7 @@ window.LevelObject = class LevelObject {
         areaEasing2Rate: tNum(249, 2),
         inwards: tFlag(276),
         doubleArrow: tFlag(283),
-        duration: tNum(10, 0),
+        duration: triggerDuration(tNum(10, 0)),
         easingType: tInt(30, 0),
         easingRate: tNum(85, 2),
         active: false,
@@ -3371,7 +3373,7 @@ window.LevelObject = class LevelObject {
         useEid: tFlag(255),
         groupEffectId: tInt(51, 0),
         effectId: tInt(225, 0),
-        duration: tNum(10, 0),
+        duration: triggerDuration(tNum(10, 0)),
         easingType: tInt(30, 0),
         easingRate: tNum(85, 2)
       };
@@ -3422,7 +3424,7 @@ window.LevelObject = class LevelObject {
         areaEasing2: tInt(248, 0),
         areaEasing2Rate: tNum(249, 2),
         inwards: tFlag(276),
-        duration: tNum(10, 0),
+        duration: triggerDuration(tNum(10, 0)),
         easingType: tInt(30, 0),
         easingRate: tNum(85, 2),
         moveDist: tNum(218, 0), moveAngle: tNum(231, 0), relative: tFlag(287), rfade: tNum(288, 0), xyMode: tFlag(241), moveX: tNum(237, 0), moveY: tNum(239, 0),
@@ -3470,7 +3472,7 @@ window.LevelObject = class LevelObject {
         instantCamera: tFlag(464),
         snapGround: tFlag(510),
         redirectDash: tFlag(591),
-        duration: tNum(10, 0)
+        duration: triggerDuration(tNum(10, 0))
       });
     }
 
@@ -3539,7 +3541,7 @@ window.LevelObject = class LevelObject {
         fade: tNum(181, 0),
         offX: tNum(290, 0),
         offY: tNum(291, 0),
-        duration: tNum(10, 0),
+        duration: triggerDuration(tNum(10, 0)),
         easingType: tInt(30, 0),
         easingRate: tNum(85, 2)
       });
@@ -3580,7 +3582,7 @@ window.LevelObject = class LevelObject {
         delay: Math.max(0, parseFloat(_raw[91] ?? 0)),
         offset: parseFloat(_raw[92] ?? 0) * 2,
         maxSpeed: Math.max(0, parseFloat(_raw[105] ?? 0)) * 2,
-        duration: parseFloat(_raw[10] ?? 0)
+        duration: triggerDuration(parseFloat(_raw[10] ?? 0))
       });
     }
 
@@ -3595,7 +3597,7 @@ window.LevelObject = class LevelObject {
         followGroup: parseInt(_raw[71] ?? 0, 10),
         xMod: parseFloat(_raw[72] ?? 1),
         yMod: parseFloat(_raw[73] ?? 1),
-        duration: parseFloat(_raw[10] ?? 0)
+        duration: triggerDuration(parseFloat(_raw[10] ?? 0))
       });
     }
 
@@ -3647,7 +3649,7 @@ window.LevelObject = class LevelObject {
         x: levelObj.x * 2,
         y: levelObj.y * 2,
         touchTriggered: String(_raw?.[11] ?? _raw?.["11"] ?? "0") === "1",
-        duration: parseFloat(_raw[10] ?? 0),
+        duration: triggerDuration(parseFloat(_raw[10] ?? 0)),
         strength: shakeStrength * GD_UNIT_TO_PIXELS,
         interval: Math.max(0, parseFloat(_raw[84] ?? 0))
       });
@@ -3731,7 +3733,7 @@ window.LevelObject = class LevelObject {
         itemId: parseInt(_raw[80] ?? 0, 10),
         targetCount: parseInt(_raw[77] ?? 0, 10),
         activate: String(_raw[56] ?? "1") === "1",
-        multiActivate: String(_raw?.[104] ?? _raw?.["104"] ?? "0") === "1"
+        multiActivate: String(_raw?.[104] ?? _raw?.["104"] ?? "0") === "1" || String(_raw?.[87] ?? _raw?.["87"] ?? "0") === "1"
       });
     }
 
@@ -4965,6 +4967,7 @@ window.LevelObject = class LevelObject {
     this._persistentItemTriggers.sort((a, b) => a.x - b.x);
     this._noEnterEffectTriggers.sort((a, b) => a.x - b.x);
     this._lensTriggers.sort((a, b) => a.x - b.x);
+    this._spawnIndex = null;
     this._buildTouchColorTriggers();
 
     for (let si = 0; si < this._sectionContainers.length; si++) {
@@ -5224,9 +5227,7 @@ window.LevelObject = class LevelObject {
   _startCameraTrigger(trig) {
     if (!trig || !this._isTriggerSaveObjectLive(trig.uid)) return;
     const fx = this._camFx;
-    const rawDur = Number(trig.duration);
-    if (triggerIsDisabledNegative(rawDur)) return;
-    const dur = triggerIsInfinite(rawDur) ? -1 : Math.max(0, rawDur || 0);
+    const dur = triggerDuration(trig.duration);
     const anim = {
       trig,
       elapsed: 0,
@@ -6719,7 +6720,7 @@ window.LevelObject = class LevelObject {
 
   _startMoveTriggerTween(trig) {
     if (!trig || !this._isTriggerSaveObjectLive(trig.uid)) return;
-    if (triggerIsDisabledNegative(trig.duration)) return;
+    if (triggerIsInfinite(trig.duration) && this._activeMoveTweens.some(anim => anim && anim.trig === trig)) return;
     const pos = this._getMoveTriggerPlayerPosition();
     this._activeMoveTweens.push({
       trig,
@@ -7166,8 +7167,7 @@ window.LevelObject = class LevelObject {
         ramp = (trig.kind === 3006 || trig.kind === 3007)
           ? (trig.elapsed || 0)
           : Math.min(trig.elapsed || 0, 1);
-      } else if (triggerIsDisabledNegative(trig.duration)) ramp = 0;
-      else ramp = trig.duration > 0 ? Math.min(1, (trig.elapsed || 0) / trig.duration) : 1;
+      } else ramp = trig.duration > 0 ? Math.min(1, (trig.elapsed || 0) / trig.duration) : 1;
       let touchedGroup = false;
       for (const spr of sprites) {
         if (!spr || !spr.active) continue;
@@ -7474,19 +7474,24 @@ window.LevelObject = class LevelObject {
       if (trig.x > playerX) break;
       this._persistentItemTriggerIdx++;
       if (trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
-      const itemId = parseInt(trig.itemId, 10) || 0;
-      if (!itemId) continue;
-      if (trig.reset) {
-        this._persistentItemFlags[itemId] = false;
-        this._setItemCount(itemId, 0);
-        this._savePersistentItem(itemId, 0);
-      } else if (trig.persistent || trig.targetAll) {
-        this._persistentItemFlags[itemId] = true;
-        const saved = this._loadPersistentItem(itemId);
-        if (saved !== null && this._itemCounts[itemId] === undefined) this._itemCounts[itemId] = saved;
-        this._updateCounterLabels();
-        this._checkCountTriggers(itemId, this._scene?._colorManager);
-      }
+      this._applyPersistentItemTrigger(trig);
+    }
+  }
+
+  _applyPersistentItemTrigger(trig) {
+    if (!trig || !this._isTriggerSaveObjectLive(trig.uid)) return;
+    const itemId = parseInt(trig.itemId, 10) || 0;
+    if (!itemId) return;
+    if (trig.reset) {
+      this._persistentItemFlags[itemId] = false;
+      this._setItemCount(itemId, 0);
+      this._savePersistentItem(itemId, 0);
+    } else if (trig.persistent || trig.targetAll) {
+      this._persistentItemFlags[itemId] = true;
+      const saved = this._loadPersistentItem(itemId);
+      if (saved !== null && this._itemCounts[itemId] === undefined) this._itemCounts[itemId] = saved;
+      this._updateCounterLabels();
+      this._checkCountTriggers(itemId, this._scene?._colorManager);
     }
   }
 
@@ -7501,13 +7506,17 @@ window.LevelObject = class LevelObject {
       if (trig.x > playerX) break;
       this._noEnterEffectTriggerIdx++;
       if (trig.spawnTriggered || !this._isTriggerSaveObjectLive(trig.uid)) continue;
-      for (const enter of this._areaTriggers || []) {
-        if (!enter || !enter.enter) continue;
-        if (!trig.channel || enter.enterChannel === trig.channel) enter.stopped = true;
-      }
-      const idx = this._activeEnterEffect !== undefined ? 0 : 0;
-      if (!trig.channel) { this._activeEnterEffect = 0; this._activeExitEffect = 0; }
+      this._applyNoEnterEffectTrigger(trig);
     }
+  }
+
+  _applyNoEnterEffectTrigger(trig) {
+    if (!trig || !this._isTriggerSaveObjectLive(trig.uid)) return;
+    for (const enter of this._areaTriggers || []) {
+      if (!enter || !enter.enter) continue;
+      if (!trig.channel || enter.enterChannel === trig.channel) enter.stopped = true;
+    }
+    if (!trig.channel) { this._activeEnterEffect = 0; this._activeExitEffect = 0; }
   }
 
   resetNoEnterEffectTriggers() {
@@ -7550,9 +7559,10 @@ window.LevelObject = class LevelObject {
     ];
     for (const [field, to] of fields) {
       const from = Number(this._lensState[field]) || 0;
-      if (triggerIsInfinite(trig.duration) || trig.duration > 0) {
-        this._lensTweens.push({ trig, field, from, to: Number(to) || 0, elapsed: 0, duration: trig.duration });
-      } else if (!triggerIsDisabledNegative(trig.duration)) {
+      const duration = triggerDuration(trig.duration);
+      if (triggerIsInfinite(duration) || duration > 0) {
+        this._lensTweens.push({ trig, field, from, to: Number(to) || 0, elapsed: 0, duration });
+      } else {
         this._lensState[field] = Number(to) || 0;
       }
     }
@@ -7613,7 +7623,6 @@ window.LevelObject = class LevelObject {
 
   _startAlphaTriggerTween(trig) {
     if (!trig || !this._isTriggerSaveObjectLive(trig.uid)) return;
-    if (triggerIsDisabledNegative(trig.duration)) return;
     const currentOpacity = this._groupOpacity[trig.targetGroup] ?? 1;
     // A new Alpha trigger on the same group replaces the running fade, like
     // the Geometry Web trigger controller does.
@@ -7628,7 +7637,7 @@ window.LevelObject = class LevelObject {
 
   _startRotateTriggerTween(trig) {
     if (!trig || !this._isTriggerSaveObjectLive(trig.uid)) return;
-    if (triggerIsDisabledNegative(trig.duration)) return;
+    if (triggerIsInfinite(trig.duration) && this._activeRotateTweens.some(anim => anim && anim.trig === trig)) return;
     const totalDeg = trig.degrees + (trig.times360 * 360);
     const rotState = this._getGroupRotationState(trig.targetGroup);
     const op = {
@@ -7699,9 +7708,6 @@ window.LevelObject = class LevelObject {
     const randomizedDelay = randomDelay > 0
       ? Math.max(0, baseDelay + ((Math.random() * 2) - 1) * randomDelay)
       : baseDelay;
-    for (const pending of this._activeSpawnDelays) {
-      if (pending.targetGroup === targetGroup && Math.abs((pending.delay - pending.elapsed) - randomizedDelay) < 1e-6) return;
-    }
     this._activeSpawnDelays.push({
       targetGroup,
       delay: randomizedDelay,
@@ -7792,59 +7798,99 @@ window.LevelObject = class LevelObject {
     this._touchSfxTriggerActivated = new Set();
   }
 
-  _activateSpawnedGroup(groupId, colorManager) {
-    const targetGroup = parseInt(groupId ?? 0, 10);
-    if (!Number.isFinite(targetGroup) || targetGroup <= 0) return;
-
-    // GD triggers a Spawn Triggered trigger only once unless it has Multi
-    // Activate (key 104). Without this rule, a spawn trigger inside the group
-    // it targets loops forever (Skeletal Shenanigans group 1752).
-    const spawnedOnce = this._spawnedOnce || (this._spawnedOnce = new Set());
-    const spawnMatches = (list) => (Array.isArray(list) ? list : [])
-      .filter(trig => trig && trig.spawnTriggered && this._triggerHasGroup(trig, targetGroup) && !this._isTriggerToggledOff(trig) && this._isTriggerSaveObjectLive(trig.uid) && (trig.multiActivate || !spawnedOnce.has(trig)));
-    const markSpawned = (trigs) => {
-      for (const trig of trigs) {
-        if (!trig.multiActivate) spawnedOnce.add(trig);
+  _buildSpawnIndex() {
+    const index = new Map();
+    let order = 0;
+    const add = (list, fire) => {
+      for (const trig of Array.isArray(list) ? list : []) {
+        if (!trig || !trig.spawnTriggered || !Array.isArray(trig.groups)) continue;
+        for (const groupId of trig.groups) {
+          const gid = parseInt(groupId ?? 0, 10);
+          if (!Number.isFinite(gid) || gid <= 0) continue;
+          let entries = index.get(gid);
+          if (!entries) index.set(gid, entries = []);
+          entries.push({ trig, fire, x: Number(trig.x) || 0, order: order++ });
+        }
       }
-      return trigs;
     };
-
-    for (const trig of markSpawned(spawnMatches(this._colorTriggers))) {
+    add(this._colorTriggers, (trig, colorManager) => {
       if (colorManager && typeof colorManager.triggerColor === "function") {
         colorManager.triggerColor(trig.index, trig.color, trig.duration, trig.copy, trig.opacity);
         if (trig.tintGround) colorManager.triggerColor(gs, trig.color, trig.duration, trig.copy);
       }
       this.setChannelBlending(trig.index, !!trig.blending);
-    }
-    for (const trig of markSpawned(spawnMatches(this._enterEffectTriggers))) {
+    });
+    add(this._enterEffectTriggers, (trig) => {
       this._activeEnterEffect = trig.effect;
       this._activeExitEffect = trig.effect;
+    });
+    add(this._moveTriggers, (trig) => this._startMoveTriggerTween(trig));
+    add(this._cameraTriggers, (trig) => this._startCameraTrigger(trig));
+    add(this._gravityTriggers, (trig) => this._applyGravityTrigger(trig));
+    add(this._backgroundEffectTriggers, () => this._setBackgroundEffectsDisabled(true));
+    add(this._alphaTriggers, (trig) => this._startAlphaTriggerTween(trig));
+    add(this._rotateTriggers, (trig) => this._startRotateTriggerTween(trig));
+    add(this._scaleTriggers, (trig) => this._startScaleTriggerTween(trig));
+    add(this._stopTriggers, (trig) => this._executeStopTrigger(trig));
+    add(this._followPlayerYTriggers, (trig) => this._startFollowPlayerYTween(trig));
+    add(this._followTriggers, (trig) => this._startFollowTriggerTween(trig));
+    add(this._toggleTriggers, (trig) => this._executeToggleTrigger(trig));
+    add(this._animationTriggers, (trig) => this._executeAnimationTrigger(trig));
+    add(this._shakeTriggers, (trig) => this._executeShakeTrigger(trig));
+    add(this._playerVisTriggers, (trig) => { this.playerHidden = trig.hide; });
+    add(this._pulseTriggers, (trig) => this._startPulseTrigger(trig));
+    add(this._timeWarpTriggers, (trig) => this._executeTimeWarpTrigger(trig));
+    add(this._spawnTriggers, (trig) => this._queueSpawnTrigger(trig));
+    add(this._songTriggers, (trig) => this._executeSongTrigger(trig));
+    add(this._sfxTriggers, (trig) => this._executeSfxTrigger(trig));
+    add(this._onDeathTriggers, (trig) => this._armOnDeathTrigger(trig));
+    add(this._touchTriggers, (trig) => this._armTouchTrigger(trig));
+    add(this._pickupTriggers, (trig, colorManager) => this._executePickupTrigger(trig, colorManager));
+    add(this._countTriggers, (trig, colorManager) => this._armCountTrigger(trig, colorManager));
+    add(this._instantCountTriggers, (trig, colorManager) => this._executeInstantCountTrigger(trig, colorManager));
+    add(this._collisionTriggers, (trig) => this._armCollisionTrigger(trig));
+    add(this._areaTriggers, (trig) => {
+      if (trig.stopped) return;
+      trig.active = true;
+      trig.elapsed = 0;
+      if (!this._activeAreaEffects.includes(trig)) this._activeAreaEffects.push(trig);
+    });
+    add(this._areaEditTriggers, (trig) => this._applyAreaEdit(trig));
+    add(this._areaStopTriggers, (trig) => this._applyAreaStop(trig));
+    add(this._teleportTriggers, (trig) => this._executeTeleportTrigger(trig));
+    add(this._cameraEdgeTriggers, (trig) => {
+      if (trig.edge >= 1 && trig.edge <= 4) this._camEdges[trig.edge - 1] = Math.max(0, parseInt(trig.targetGroup, 10) || 0);
+    });
+    add(this._optionTriggers, (trig) => this._applyOptionTrigger(trig));
+    add(this._persistentItemTriggers, (trig) => this._applyPersistentItemTrigger(trig));
+    add(this._noEnterEffectTriggers, (trig) => this._applyNoEnterEffectTrigger(trig));
+    add(this._lensTriggers, (trig) => this._startLensTrigger(trig));
+    for (const entries of index.values()) {
+      entries.sort((a, b) => (a.x - b.x) || (a.order - b.order));
     }
-    for (const trig of markSpawned(spawnMatches(this._moveTriggers))) this._startMoveTriggerTween(trig);
-    for (const trig of markSpawned(spawnMatches(this._cameraTriggers))) this._startCameraTrigger(trig);
-    for (const trig of markSpawned(spawnMatches(this._gravityTriggers))) this._applyGravityTrigger(trig);
-    for (const trig of markSpawned(spawnMatches(this._backgroundEffectTriggers))) this._setBackgroundEffectsDisabled(true);
-    for (const trig of markSpawned(spawnMatches(this._alphaTriggers))) this._startAlphaTriggerTween(trig);
-    for (const trig of markSpawned(spawnMatches(this._rotateTriggers))) this._startRotateTriggerTween(trig);
-    for (const trig of markSpawned(spawnMatches(this._scaleTriggers))) this._startScaleTriggerTween(trig);
-    for (const trig of markSpawned(spawnMatches(this._stopTriggers))) this._executeStopTrigger(trig);
-    for (const trig of markSpawned(spawnMatches(this._followPlayerYTriggers))) this._startFollowPlayerYTween(trig);
-    for (const trig of markSpawned(spawnMatches(this._followTriggers))) this._startFollowTriggerTween(trig);
-    for (const trig of markSpawned(spawnMatches(this._toggleTriggers))) this._executeToggleTrigger(trig);
-    for (const trig of markSpawned(spawnMatches(this._animationTriggers))) this._executeAnimationTrigger(trig);
-    for (const trig of markSpawned(spawnMatches(this._shakeTriggers))) this._executeShakeTrigger(trig);
-    for (const trig of markSpawned(spawnMatches(this._playerVisTriggers))) this.playerHidden = trig.hide;
-    for (const trig of markSpawned(spawnMatches(this._pulseTriggers))) this._startPulseTrigger(trig);
-    for (const trig of markSpawned(spawnMatches(this._timeWarpTriggers))) this._executeTimeWarpTrigger(trig);
-    for (const trig of markSpawned(spawnMatches(this._spawnTriggers))) this._queueSpawnTrigger(trig);
-    for (const trig of markSpawned(spawnMatches(this._songTriggers))) this._executeSongTrigger(trig);
-    for (const trig of markSpawned(spawnMatches(this._sfxTriggers))) this._executeSfxTrigger(trig);
-    for (const trig of markSpawned(spawnMatches(this._onDeathTriggers))) this._armOnDeathTrigger(trig);
-    for (const trig of markSpawned(spawnMatches(this._touchTriggers))) this._armTouchTrigger(trig);
-    for (const trig of markSpawned(spawnMatches(this._pickupTriggers))) this._executePickupTrigger(trig, colorManager);
-    for (const trig of markSpawned(spawnMatches(this._countTriggers))) this._armCountTrigger(trig, colorManager);
-    for (const trig of markSpawned(spawnMatches(this._instantCountTriggers))) this._executeInstantCountTrigger(trig, colorManager);
-    for (const trig of markSpawned(spawnMatches(this._collisionTriggers))) this._armCollisionTrigger(trig);
+    this._spawnIndex = index;
+  }
+
+  _activateSpawnedGroup(groupId, colorManager) {
+    const targetGroup = parseInt(groupId ?? 0, 10);
+    if (!Number.isFinite(targetGroup) || targetGroup <= 0) return;
+    if (!this._spawnIndex) this._buildSpawnIndex();
+    const entries = this._spawnIndex.get(targetGroup);
+    if (!entries || !entries.length) return;
+
+    // Real GD: a Spawn Triggered trigger with Multi Activate (key 104, or the
+    // legacy key 87 used by 2.1 levels such as Skeletal Shenanigans) fires on
+    // every spawn of its group; one without it fires only once per attempt.
+    const spawnedOnce = this._spawnedOnce || (this._spawnedOnce = new Set());
+    for (const entry of entries) {
+      const trig = entry.trig;
+      if (!this._isTriggerSaveObjectLive(trig.uid) || this._isTriggerToggledOff(trig)) continue;
+      if (!trig.multiActivate) {
+        if (spawnedOnce.has(trig)) continue;
+        spawnedOnce.add(trig);
+      }
+      entry.fire(trig, colorManager);
+    }
   }
 
   checkTouchSpawnTriggers(playerX, playerY) {
@@ -8076,7 +8122,6 @@ window.LevelObject = class LevelObject {
 
   _startScaleTriggerTween(trig) {
     if (!trig || !this._isTriggerSaveObjectLive(trig.uid)) return;
-    if (triggerIsDisabledNegative(trig.duration)) return;
     const targetGroup = parseInt(trig.targetGroup ?? 0, 10);
     if (!Number.isFinite(targetGroup) || targetGroup <= 0) return;
     const current = this._groupScales[targetGroup] || (this._groupScales[targetGroup] = { x: 1, y: 1 });
@@ -8218,7 +8263,7 @@ window.LevelObject = class LevelObject {
 
   _startFollowPlayerYTween(trig) {
     if (!trig || !this._isTriggerSaveObjectLive(trig.uid)) return;
-    if (triggerIsDisabledNegative(trig.duration)) return;
+    if (triggerIsInfinite(trig.duration) && this._activeFollowPlayerYTweens.some(anim => anim && anim.trig === trig)) return;
     const targetGroup = parseInt(trig.targetGroup ?? 0, 10);
     if (!Number.isFinite(targetGroup) || targetGroup <= 0) return;
     if (!this._groupOffsets[targetGroup]) {
@@ -8326,7 +8371,7 @@ window.LevelObject = class LevelObject {
 
       dirtyGroups.add(trig.targetGroup);
 
-      if (trig.duration > 0 && anim.elapsed >= trig.duration) {
+      if (!triggerIsInfinite(trig.duration) && anim.elapsed >= trig.duration) {
         this._activeFollowPlayerYTweens.splice(i, 1);
       } else {
         i++;
@@ -8343,7 +8388,7 @@ window.LevelObject = class LevelObject {
 
   _startFollowTriggerTween(trig) {
     if (!trig || !this._isTriggerSaveObjectLive(trig.uid)) return;
-    if (triggerIsDisabledNegative(trig.duration)) return;
+    if (triggerIsInfinite(trig.duration) && this._activeFollowTweens.some(anim => anim && anim.trig === trig)) return;
     const targetGroup = parseInt(trig.targetGroup ?? 0, 10);
     const followGroup = parseInt(trig.followGroup ?? 0, 10);
     if (!Number.isFinite(targetGroup) || targetGroup <= 0 || !Number.isFinite(followGroup) || followGroup <= 0) return;
@@ -8414,7 +8459,7 @@ window.LevelObject = class LevelObject {
 
       dirtyGroups.add(trig.targetGroup);
 
-      if (trig.duration > 0 && anim.elapsed >= trig.duration) {
+      if (!triggerIsInfinite(trig.duration) && anim.elapsed >= trig.duration) {
         this._activeFollowTweens.splice(i, 1);
       } else {
         i++;
@@ -8597,9 +8642,8 @@ window.LevelObject = class LevelObject {
   _executeShakeTrigger(trig) {
     if (!trig || !this._isTriggerSaveObjectLive(trig.uid)) return;
     const rawDur = Number(trig.duration);
-    if (triggerIsDisabledNegative(rawDur)) return;
     const infinite = triggerIsInfinite(rawDur);
-    const dur = infinite ? Infinity : Math.max(0, rawDur || 0);
+    const dur = infinite ? Infinity : triggerDuration(rawDur);
     const str = Math.max(0, Number(trig.strength) || 0);
     if ((!infinite && dur <= 0) || str <= 0) return;
     const iv = Math.max(0, Number(trig.interval) || 0);

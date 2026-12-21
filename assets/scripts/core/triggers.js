@@ -57,6 +57,12 @@ class Easing {
   static _backOut(x) { const ov=1.70158; const t=x-1; return t*t*((ov+1)*t+ov)+1; };
 };
 
+function normalizeTriggerDuration(duration) {
+  const d = Number(duration);
+  if (d === -1) return -1;
+  if (!Number.isFinite(d) || d <= 0) return 0;
+  return d;
+}
 class TriggerStepper {
   constructor(oldColor, newColor, triggerDuration) {
     this.from = {
@@ -65,18 +71,16 @@ class TriggerStepper {
     this.to = {
       ...newColor
     };
-    this.duration = triggerDuration;
-    this.infinite = triggerDuration === -1;
-    this.invalid = triggerDuration < 0 && triggerDuration !== -1;
+    const duration = normalizeTriggerDuration(triggerDuration);
+    this.duration = duration;
+    this.infinite = duration === -1;
     this.elapsed = 0;
-    this.done = this.invalid || (triggerDuration <= 0 && !this.infinite);
-    this.current = this.invalid ? {
-      ...oldColor
-    } : (this.done ? {
+    this.done = duration === 0;
+    this.current = this.done ? {
       ...newColor
     } : {
       ...oldColor
-    });
+    };
   }
   step(timeMillis) {
     if (this.done) {
@@ -292,7 +296,7 @@ class ColorManager {
     return applyChannelHsv(this.getColor(copy.source, depth + 1), copy.hsv);
   }
   triggerColor(index, newColor, duration, copy = null, opacity = undefined) {
-    if (duration < 0 && duration !== -1) return;
+    duration = normalizeTriggerDuration(duration);
     this._coloredChannels.add(String(index));
     if (Number.isFinite(opacity)) {
       const to = Math.max(0, Math.min(1, opacity));
@@ -343,7 +347,7 @@ class ColorManager {
       const op = this._opacityActions[opIndex];
       op.elapsed += timeMillis;
       const infinite = op.duration === -1 || op.infinite;
-      const t = infinite ? Math.min(op.elapsed / 1000, 1) : Math.min(op.elapsed / op.duration, 1);
+      const t = infinite ? Math.min(op.elapsed / 1000, 1) : (op.duration > 0 ? Math.min(op.elapsed / op.duration, 1) : 1);
       this._opacity[opIndex] = op.from + (op.to - op.from) * t;
       if (t >= 1 && !infinite) delete this._opacityActions[opIndex];
     }
