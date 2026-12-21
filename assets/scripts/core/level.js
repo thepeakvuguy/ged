@@ -7023,10 +7023,6 @@ window.LevelObject = class LevelObject {
     return { v, flag };
   }
 
-  _getAreaFactor(trig, wx, wy, center) {
-    return this._getAreaProximity(trig, wx, wy, center).v;
-  }
-
   _getAreaEase(trig, v, flag) {
     // Ease In (242/243) on the front side, Ease Out (248/249) on the back side when Ease Out (261) is on.
     const useOut = !!trig.easeOut && !flag;
@@ -7175,6 +7171,17 @@ window.LevelObject = class LevelObject {
     for (const trig of this._activeAreaEffects) {
       if (trig.targetGroup > 0) usedGroups.add(trig.targetGroup);
     }
+    // Enter-channel targets are collected from every group, so include their own groups in the reset.
+    for (const trig of this._activeAreaEffects) {
+      if (!(trig.enter && trig.enterChannel)) continue;
+      for (const gid in this._groupSprites) {
+        for (const spr of this._groupSprites[gid] || []) {
+          if (spr && spr._eeEnterChannel === trig.enterChannel) {
+            for (const g of spr._eeGroups || []) usedGroups.add(g);
+          }
+        }
+      }
+    }
     if (!usedGroups.size) return;
     const dirty = this._getDirtyGroupSet();
     let changed = false;
@@ -7277,8 +7284,8 @@ window.LevelObject = class LevelObject {
           spr._eeAreaRot = (spr._eeAreaRot || 0) + (Number(trig.rotation) || 0) * Math.PI / 180 * t;
           touchedGroup = true;
         } else if (trig.kind === 3008) {
-          const sx = Number.isFinite(Number(trig.scaleX)) ? Number(trig.scaleX) : 1;
-          const sy = Number.isFinite(Number(trig.scaleY)) ? Number(trig.scaleY) : 1;
+          const sx = Number.isFinite(trig.scaleX) ? trig.scaleX : 1;
+          const sy = Number.isFinite(trig.scaleY) ? trig.scaleY : 1;
           if (sx === 0 && sy === 0) continue;
           const fx = 1 + (sx - 1) * t;
           const fy = 1 + (sy - 1) * t;
@@ -7296,32 +7303,22 @@ window.LevelObject = class LevelObject {
           if (typeof spr.setTint === "function") spr.setTint(mixed);
         }
       }
-      if (trig.kind === 3006 && cols && cols.length) {
+      if (cols && cols.length && (trig.kind === 3006 || trig.kind === 3007)) {
         for (const col of cols) {
           if (!col) continue;
-          const baseX = (col._eeAreaBaseX ?? col.x) + (col._eeAreaMoveX || 0);
-          const baseYup = (col._eeAreaBaseYup ?? col.y) - (col._eeAreaMoveY || 0);
-          const wx = baseX;
-          const wy = 460 - baseYup;
+          const wx = (col._eeAreaBaseX ?? col.x) + (col._eeAreaMoveX || 0);
+          const wy = 460 - ((col._eeAreaBaseYup ?? col.y) - (col._eeAreaMoveY || 0));
           const prox = this._getAreaProximity(trig, wx, wy, center);
           if (prox.v >= 1) continue;
           const t = (1 - this._getAreaEase(trig, prox.v, prox.flag)) * ramp;
           if (t <= 0) continue;
-          const v = this._areaMoveVector(trig, t, wx, wy, center);
-          col._eeAreaMoveX = (col._eeAreaMoveX || 0) + v.dx;
-          col._eeAreaMoveY = (col._eeAreaMoveY || 0) + v.dy;
-          touchedGroup = true;
-        }
-      } else if (trig.kind === 3007 && cols && cols.length) {
-        for (const col of cols) {
-          if (!col) continue;
-          const baseX = (col._eeAreaBaseX ?? col.x) + (col._eeAreaMoveX || 0);
-          const baseYup = (col._eeAreaBaseYup ?? col.y) - (col._eeAreaMoveY || 0);
-          const prox = this._getAreaProximity(trig, baseX, 460 - baseYup, center);
-          if (prox.v >= 1) continue;
-          const t = (1 - this._getAreaEase(trig, prox.v, prox.flag)) * ramp;
-          if (t <= 0) continue;
-          col._eeAreaRot = (col._eeAreaRot || 0) + (Number(trig.rotation) || 0) * Math.PI / 180 * t;
+          if (trig.kind === 3006) {
+            const v = this._areaMoveVector(trig, t, wx, wy, center);
+            col._eeAreaMoveX = (col._eeAreaMoveX || 0) + v.dx;
+            col._eeAreaMoveY = (col._eeAreaMoveY || 0) + v.dy;
+          } else {
+            col._eeAreaRot = (col._eeAreaRot || 0) + (Number(trig.rotation) || 0) * Math.PI / 180 * t;
+          }
           touchedGroup = true;
         }
       }
