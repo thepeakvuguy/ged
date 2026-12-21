@@ -891,3 +891,110 @@ Live `https://geo.wiki.gd/` after push (confirmed `triggers.js?v=11`, `level.js?
 Limit: FPS measured in software rendering (cloud and headless Chromium), not on a real phone; live playback used no jump input, so every attempt ended at the first obstacle at x = 488; other imported levels were not available in the test browser profile and were not checked.
 
 Screenshots in this section: `19_skeletal_import_live.png`, `19_skeletal_playing_live.png`.
+
+
+## 20. Area move, area fade and other area triggers for Naught prev (negatives, direction, alpha)
+
+Commit `0549b29` (author `TTG <368040104+thepeakvuguy@users.noreply.github.com>`) changes `assets/scripts/core/level.js` and bumps the version in `index.html` to `level.js?v=104` (`triggers.js?v=12` is unchanged). This section supersedes the area Y-offset values in 19.2 (see 20.4).
+
+Reference: OpenDash (`teradyte12/OpenDash`, `game/Source/BaseGameLayer.cpp`: `areaContext`, `areaObjectValue`, `processAreaMoves`, `processAreaFades`, `enterEase`) and the GD 2.2 editor guide / HDanke area docs.
+
+### 20.1 What was wrong
+
+The importer read the Naught prev 3006 trigger correctly: `1,3006,2,-15,3,915,96,1,20,2,155,3,36,1,222,600,218,165,242,1,243,2,249,2,262,1,51,8,538,-1,263,1,264,1,276,1,283,1,10,0.5` (DirType 262 = 1 horizontal, Inverted 276 = 1, Two Direction 283 = 1, Ease 242 = 1 rate 243 = 2, no key 231 so Move Direction = 0). The runtime then broke the effect:
+
+- `_getAreaFactor` used the eased distance `ease(dist / length)` as the strength for every area trigger. GD uses `k = 1 - ease(v)` for Move, Rotate, Scale and Tint, and `opacity = From + (To - From) * v` (no easing) for Fade. TTG's old value was the inverse (0 at the centre, 1 at the edge), so Inverted flipped it further and the brightest dots were the ones farthest from the player.
+- DirType 262, Two Direction 283, Ease Out 261/248/249 and Priority 341 were ignored. Every trigger was radial and used `length * 2` as a radius in all directions. With the old radial radius of 1200 world px on Naught prev, the 870 px vertical gap between the dots (raw y 735) and the player (raw y 765) already used 72 % of the radius, so the dots moved only about 5 px in the first 3 frames and about 25 raw px at full ramp instead of up to 165 raw px.
+- `_getAreaCenter` let a centre group (71) override the centre special (538), used the player as the centre when neither was set (GD uses the level origin), and ignored specials below -2.
+- Area Fade multiplied the result into the old opacity and reset `_eeAreaOpacity` to 1 each tick, so two fades on one group did not use the "smallest v wins" rule. Opacity was also eased, which GD does not do.
+- Area Move read the object position from `_eeWorldX` / `_eeBaseY`, which already include the previous tick's area offset, so the centre-to-object distance drifted. Relative mode multiplied the distance by `1 - rfade` instead of fading below `rfade`.
+- Area Scale used `1 + (scale - 1) * easedDistance` (wrong direction) and treated a 0 scale as 1.
+- Enter/Exit area triggers (3017-3021) had the same factor and fade problems. Edit Area triggers (3011-3015) could not change DirType, Priority, centre special or the Inverted / Two Direction / Ease Out / Relative / XY Mode flags.
+
+### 20.2 Fix
+
+- `_getAreaProximity` (GD `areaObjectValue`, GD coordinates, TTG 2x world units): `dist` is radial (DirType 0), horizontal `d * (d >= 0 ? ModBack : ModFront)` (DirType 1) or vertical (DirType 2); Two Direction 283 sets `ModFront = -|ModFront|`; `v = max(0, dist / trunc(Length))`; Deadzone 282 maps `(ratio - dz) / (1 - dz)`; `v` is capped at 1; Inverted 276 sets `v = 1 - v`.
+- `_getAreaEase`: Ease In type/rate 242/243, or Ease In / Ease Out type/rate 248/249 selected by side when Ease Out 261 is on. `_getAreaFactor` now returns `v`.
+- Strength for Move, Rotate, Scale, Tint: `1 - eased(v)` (full at the centre, 0 at Length, reversed by Inverted), times the existing key-10 ramp.
+- Area Move 3006: angle `rad = (MoveAngle - 90) deg` in GD coordinates (0 = down, 90 = right, 180 = up, 270 = left); XY mode uses MoveX / MoveY (key 237 / 239); Relative mode moves each object away from the centre, with the distance multiplied by `L / (RFade * 2)` when `L < RFade * 2`. Position is measured from the object's rest position plus the offsets of higher-priority area effects in the same tick; effects run in Priority 341 order.
+- Area Fade 3009: `opacity = clamp(From(286) + (To(275) - From) * v * ramp, 0, 1)` with no easing; the smallest `v` of several fades on one object wins. The ramp is TTG's key-10 handling from 19.2 (0 = instant, -1 = up to 1 s); GD does not ramp fades. In Naught prev key 10 = 0.5, so the fade is complete 0.5 s after activation.
+- Area Scale 3008: `scale = 1 + (Scale - 1) * strength` (0 is allowed). Area Rotate 3007: `rotation * strength` degrees clockwise. Area Tint 3010: `TintAmount * strength`.
+- `_getAreaCenter`: centre special 538 (-1 player 1, -2 player 2, -3 camera centre) now overrides centre group 71; without either the centre is the level origin (canvas 0, 460); other specials below -2 return null (trigger skipped). Offsets 220 / 252 are added after that.
+- Colliders of the target group use the same formulas. The trigger object itself is skipped (GD skips `o == fx.trig`).
+- Edit Area triggers also read 262, 341, 538 and flags 276, 283, 261, 287, 241.
+
+### 20.3 Test level and method
+
+The attached `lvl_140162594.gmd` level string could not be decoded in full in this environment (the long base64 text drifted when copied in large parts). The decoded part has 580 objects and is used as-is: it has the real 3006 trigger above, all 122 group-8 Circle Particles (id 3802, `particle_02_001.png` in TTG, raw y 735, raw x -195 to 3435 step 30, keys 96,1,20,2,57,8,155,4,21,1004,24,11), the real floor, the real 13 Move triggers (901), Spawn triggers (1268), Alpha triggers (1007) and Color triggers (899). TTG imports the 581-object test level as 581 / 581 objects, 0 skipped, music Stereo Madness (official; the decoded part has no song trigger).
+
+Missing from the decoded part: the real 3009 object, the real 3008 object, group 25 and any Start Pos. The test level adds the 3009 trigger from TTG's key list plus the Inverted flag: `1,3009,2,-15,3,945,96,1,20,2,155,3,36,1,51,8,222,219,286,0.01,275,1,538,-1,276,1,10,0.5;` and a Start Pos at raw (15, 765). Reason for 276 = 1: with it the measured alpha is 1.0 near the player and 0.01 far (as TTG described for real GD); the same trigger without 276 gives 0.16 at the player and 1.0 far. 3008 targets group 25, which is not in the decoded part, so 3008 was not tested on this level (its code path is covered by the extra check in 20.4).
+
+Because the decoded part has no Start Pos, TTG's own start of the imported level spawns the player at the default height (raw y 15), below the level. For every measurement the scene was paused and the player was placed at raw y 765 (30 raw px above the dot line, on the floor top) and at the stated raw x, then `checkAreaTriggers` and 40 steps of `stepAreaTriggers(1/60)` (0.667 s, past the 0.5 s ramp) were run. For the screenshots the same position was held in the running game (no-clip on, 8 ms interval) so the normal game loop applied the triggers; screenshots were taken at about 1.9 s after level start.
+
+Before = commit `0874e4b` (`level.js?v=103`, served on port 3004 with the old `level.js`), after = `0549b29` (`level.js?v=104`, local port 3002 and `https://geo.wiki.gd/`). The live headless run on `https://geo.wiki.gd/` (confirmed `triggers.js?v=12`, `level.js?v=104`) gave samples identical to the local after run.
+
+### 20.4 Before -> after
+
+Dots (group 8), paused stepping, 0.667 s. "Move" is the raw-y change in raw pixels: negative = moved down into the floor, 0 = at the rest line raw y 735. Expected = OpenDash/GD rule with the test setup (DirType 1, Inverted, Two Direction, Ease In Out 1 rate 2, Length 600, MoveDist 165, angle 0 = down; fade Length 219, From 0.01, To 1, Inverted; fade uses the moved dot position; TTG 2x world units).
+
+| Player raw x | Dot raw x | Before: move raw px / alpha | After: move raw px / alpha | GD rule: move raw px / alpha |
+|---|---|---|---|---|
+| 0 | -135 | -126.00 / 0.067 | -16.72 / 0.354 | -16.71 / 0.354 |
+| 0 | -15 | -138.70 / 0.234 | -0.20 / 0.848 | -0.21 / 0.848 |
+| 0 | 285 | -79.58 / 1.000 | -74.45 / 0.010 | -74.46 / 0.010 |
+| 0 | 615 | 0.00 / 1.000 | -165.00 / 0.010 | -165.00 / 0.010 |
+| 300 | -15 | -67.01 / 1.000 | -90.53 / 0.010 | -90.54 / 0.010 |
+| 300 | 105 | -111.73 / 1.000 | -34.86 / 0.071 | -34.86 / 0.071 |
+| 300 | 465 | -119.54 / 1.000 | -24.95 / 0.214 | -24.96 / 0.214 |
+| 300 | 885 | -0.18 / 1.000 | -164.79 / 0.010 | -164.79 / 0.010 |
+| 900 | 285 | 0.01 / 1.000 | -164.99 / 0.010 | -165.00 / 0.010 |
+| 900 | 615 | -79.59 / 1.000 | -74.46 / 0.010 | -74.46 / 0.010 |
+| 900 | 885 | -138.70 / 0.234 | -0.21 / 0.848 | -0.21 / 0.848 |
+| 900 | 1485 | -0.18 / 1.000 | -164.79 / 0.010 | -164.79 / 0.010 |
+
+Summary of the effect now: the dot line at raw y 735 stays at the floor line straight under the player (move about 0, alpha 1.0 at the player, 0.85 at 30 raw px from the player) and sinks down into the floor with distance (74 raw px down and alpha 0.01 at 300 raw px; 165 raw px down at 600 raw px and more), the bright dots follow the player's x. Before, the dots under the player sank 120-140 raw px with alpha 0.23 while the dots far away stayed at alpha 1.0 and barely moved.
+
+Running game (screenshots `20_naught_dots_before.png` and `20_naught_dots_after.png`, both at about 1.9 s, player raw x 228 and 230; the held player is inside the glass block at raw x 225-405):
+
+- Before: dots under the player are dim (alpha 0.24) and deep (about 139 raw px below the rest line); dots far from the player are fully bright (alpha 1.0) and sit higher the farther they are from the player.
+- After: a green arc of dots: brightest dots at the floor line under the player, dimmer and lower to both sides, the outer dots at alpha 0.01. Live screenshot `20_naught_dots_after_live.png` (from `https://geo.wiki.gd/`, live headless run) shows the same arc and live samples `dx 25: dy -0.2 alpha 0.848`, `dx -155: dy -25.0 alpha 0.213`, `dx 205: dy -34.8 alpha 0.070`, `dx -245: dy -59.7 alpha 0.010`.
+
+Other area triggers (extra probe; same test level plus 3008 scale 2/2 Length 300 duration 0 and 3007 rotate 90 degrees Length 300 duration 0, player raw x 450; plus direct calls of the new functions for cases not in the level):
+
+| Case | Before | After |
+|---|---|---|
+| 3008 Scale 2x2 on dots (dx -15 / 165 / 285 raw) | not applied (edge-weighted, inverse) | scale 1.89 / 1.42 / 1.00 (GD: 1 + (2-1) * (1 - v), including the moved dot position) |
+| 3007 Rotate 90 deg on dots (dx -15 / 165 / 285 raw) | inverse | 79.8 deg / 37.8 deg / 0 deg |
+| Radial, not Inverted, at centre / at Length | 0 / full | k 1 (move 200) / skipped (v = 1) |
+| Radial, Inverted, at centre / at Length | skipped / 0 | skipped / k 1 (move 200) |
+| MoveAngle 90 / 180, k = 1 | 90 = right (+x 200) / 180 = up (canvas -y 200) | same (GD: 0 = down, +y 200) |
+| XY mode, MoveX -25, MoveY -10, k = 1 | dx -50, canvas dy +20 | dx -50, canvas dy +20 |
+| Relative, object 30 raw px right of centre, MoveDist 100 | moved by 200 * k * (1 - rfade) | moves away to the right: dx 180 at k 0.9; with RFade 200 and L 30 raw px: dx 27 |
+| Deadzone 0.5, Length 600, ratio 0.25 / 0.5 / 0.75 | eased distance | v 0 / 0 / 0.5 |
+| Horizontal, object left of centre, ModFront 1, no Two Direction | partial | dist negative -> v 0 -> k 1 (move 200) |
+| Horizontal, object left, Two Direction, |dx| 300 of Length 300 / 600 | partial | v 1 (skipped) / v 0.5 (move 100) |
+| Ease In Out type 1 rate 2, Length 600, dist 150 / 75 raw | eased distance | v 0.25 -> e 0.125 -> k 0.875 (move 175); v 0.125 -> k 0.969 (move 193.8) |
+| 3009 without Inverted 276 (same level, 3006 still active) | alpha 0.23 near, 1.0 far | alpha 0.162 at dx -15, 0.518 at dx 105, 0.939 at dx 285, 1.0 at dx 615 (reversed; shows why the real 3009 needs 276 = 1 to match TTG's "alpha 1 near the player") |
+
+Run time checks: local synth stage (`test_fix_final.js`, tag after) and live synth stage against `https://geo.wiki.gd/` (tag livesynth) gave the same values as each other and no errors: loops key 87 10 fires, key 104 10 fires, one-shot 1 fire, zero-delay self loop 240 fires, duplicate pending spawns 2; moveInf x 100 at 1 s / 300 at 2 s, guard 1; moveNeg2 2 tweens, x 100 and 50, 0 left; alphaInf 0.25 / 0.25; alphaNeg2 0.25, 0 left; rotateInf 1.571 / 4.712 rad; rotateNeg2 1.571 rad, 0 left; scaleNeg2 {x: 2, y: -1}; scaleInf {2, 2}; followInf / followPYInf active with 1 tween; followNeg2 / followPYNeg2 / lensNeg2 / camNeg2 / shake / pulse / rotateNegDeg (-1.571 rad) / moveNegOffset ({-50, +20}) / alphaNegOpacity (0) all as in 19.2; colour manager rows as in 19.2; no script errors.
+
+Only the two area rows of 19.2 change, because the strength direction is now GD's: enter-area Move time -1 with MoveDist 10 now gives Y offset 9.996 at 1 s and 19.991 at 2 s (was 10.004 / 20.004), and time -2 gives 9.996 at 1/60 s and at 1.02 s (was 10.004 / 10.002); time -1 still grows linearly and time -2 still applies at once and stops. The old values were the same 10 % edge-weighted distance with the inverted sign.
+
+### 20.5 Skeletal Shenanigans and live check
+
+Live `https://geo.wiki.gd/` after push (confirmed `triggers.js?v=12`, `level.js?v=104`):
+
+- Naught test level (decoded real part plus the 3009 above): headless run on `https://geo.wiki.gd/`: `Level Imported | NaughtTest | Mapped 581 of 581 objects. | Skipped 0 objects | Music: Stereo Madness (official song).`; paused sample values identical to the local after run (table in 20.4); live running-game screenshot `20_naught_dots_after_live.png`; no script errors.
+- Skeletal (`test_fix_final.js`, tag liveskel, `https://geo.wiki.gd/`, song lookups routed to saved fixtures): `Mapped 80495 of 80495 objects. Skipped 0 objects on import. Music: Slash Inferno - Teminite (Newgrounds).`, `totalObjects 80495`, `mappedObjects 80495`, `skippedObjects 0`, `customSongId 1382827`, import 3.25 s. Parsed 80495 objects: 1402 Spawn triggers, 872 with key 87, 0 with key 104, 702 with key 62, 128 of 462 spawn triggers `multiActivate`, 141 area triggers, negative durations only -1 (14 Move, 4 Follow, 1 Rotate), 0 other negatives. Loops: 1061 loop 51 queued, 14 area effects active, 2.5 ms; 116 loop 21 queued, 8 areas, 1.4 ms; 1794 loop 16 queued, 32 toggles, 3.4 ms; self loop 1479 241 queued, 1.1 ms, pending 1; group 1752 gate: song calls 6 at 3 s and 12 s, 15 queued at 3 s, 0 new after 60 more steps, `_spawnedOnce` 88, pending 0, max 13 spawns in one step; group 1299: 11 moves and 4 follows started, 10 moves and 4 follows left after 5 s, finite offsets. Playback: 14 samples, 62 frames advanced, `playing:true`, `music:true`, 69,456 sprites, `resolveCustomSong(1370030)` 12 times, requests `jina:1382827:GET 1` and `jina:1370030:GET 1`, no script errors.
+- Local after (`http://127.0.0.1:3002/`, tag afterskel/synth): same counts and values (import 2.81 s, 15 playback samples, 66 frames advanced, 69,456 sprites, area effects 0-6 per sample, `_activeAreaEffects` present during playback), no script errors. Before/after both had empty error lists in the synth run.
+
+Screenshots in this section: `20_naught_dots_before.png`, `20_naught_dots_after.png`, `20_naught_dots_after_live.png`.
+
+### 20.6 Limits
+
+- The attached GMD was decoded only in part (580 objects): the real 3006 trigger and all 122 group-8 dots are real data, but the real 3009, 3008, group 25 and the Start Pos are not in the decoded part. The 3009 trigger in the test level is built from TTG's key list; `276=1` is inferred from the described in-game look and confirmed by the test without 276 (alpha reversed). If the real 3009 has other keys (DirType, Two Direction, Ease Out), the result can differ. 3008 was not tested on Naught prev.
+- Direction: OpenDash's decompiled GD code uses `(angle - 90) deg` in GD's y-up coordinates, so 0 = down, 90 = right, 180 = up, 270 = left; the official GD editor guide says "0 is up". With OpenDash's convention the 3006 settings keep the bright dots at the floor line under the player and put lower, fading dots to the sides (the screenshots), which matches TTG's description. Real GD could not be run here to compare frame by frame; if GD's angle 0 is up, the balanced arc would flip to the other side of the floor line.
+- Units: TTG keeps its existing world scale (level units x 2, the same as its Move trigger 901 handling) for area Length, MoveDist and offsets. GD's 10 units = 1 block would be 3 raw px per unit; TTG does not apply that factor to any imported trigger, and it was not changed here. The shape of the effect is the same; absolute lengths are 3x smaller than in GD.
+- Ease Out side hysteresis inside 0.01..0.99 (OpenDash keeps the last side) is not implemented; the side is recomputed from the object position each tick. Priority 341 orders effects; the "don't edit area parent" key 539, unit targets 280/281 and camera-relative centres below -3 are not implemented (triggers with a special below -3 are skipped, like OpenDash).
+- The decoded part has no Start Pos, so TTG's normal start of this test level puts the player below the level (default spawn). Measurements and screenshots therefore held the player at the floor line in the test level; this does not change how the level's own triggers are evaluated, but it means "play Naught prev from the start in TTG" was not verified end to end.
+- FPS and touch input were not measured on a real device; all checks used headless Chromium (software rendering).
