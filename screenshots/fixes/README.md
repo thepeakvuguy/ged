@@ -719,3 +719,65 @@ Limit: the dialog is a 2-button confirm using `_showImportDialog`; the delete ru
 - Level-select slide: `rightbuttoncallback()` switches cards while the overlay stays open; earlier slide proof in section 16.4 still applies.
 
 Screenshots in this section: `apm_245_before_seams.png`, `apm_245_after_clean.png`, `apm_245_after_clean_zoom.png`, `apm_42_before_seams.png`, `apm_42_after_clean.png`, `apm_42_after_clean_zoom.png`, `blast_processing_4pct_after.png`, `comingsoon_before_click.png`, `comingsoon_delete_dialog.png`, `comingsoon_after_delete.png`, `comingsoon_fire_icon.png`.
+
+## 18. Imported GD 2.2 levels, custom song lookup, Skeletal Shenanigans playback and fire button
+
+Commits pushed to `fixes` for this job:
+- `5892558` Keep all valid GD objects on import and harden custom song lookup
+- `dc947e8` Give the Coming Soon delete-all button a round fire icon
+- `2590ed4` Make Spawn Triggered triggers one-shot like GD
+- Proof docs and screenshots: the commit that adds this section.
+
+Live versions checked on `https://geo.wiki.gd` after the push (curl of `index.html` and browser resource entries): `imported-levels.js?v=17`, `level.js?v=101`, `ui-scene.js?v=26`, `loading-screen.js?v=12` (unchanged: `audio.js?v=11`, `game-scene.js?v=77`, `level-editor.js?v=13`, `geoweb-level-layer.js?v=13`).
+
+### 18.1 Import keeps all valid GD objects
+
+Cause: `sanitizeLevelString` skipped every trigger ID that was not in an old supported-trigger list, even when the ID exists in `allobjects()` (for example Keyframe 3032 x2201 and Event 2065 x1842). On Skeletal Shenanigans this dropped 4,523 valid objects (75,972 of 80,495), so the imported level was not the real level.
+
+Fix: keep every object whose ID is in `allobjects()`; only unknown IDs, secret coins (142) and extra user coins (1329 after the first 3) are still skipped.
+
+Live proof (`imported-levels.js?v=17`, fresh headless Chromium at 1138x640, real network): importing `Skeletal_Shenanigans.gmd` on `https://geo.wiki.gd` finished in 2.96 s with the dialog `["Level Imported","Skeletal Shenanigans","Mapped 80495 of 80495 objects.","Skipped 0 objects on import.","Music: Slash Inferno - Teminite (Newgrounds).","OK"]`, no prompt, and record `mapped=80495`, `skipped=0`, `levelString` length `9,896,660` (`skeletal_import_after.png`; before: `skeletal_import_before.png`, 75,972 of 80,495, 4,523 skipped, 4,523 unsupported triggers, silent). Limit: IDs missing from the `allobjects()` table are still skipped as unknown.
+
+### 18.2 Custom song lookup (Newgrounds IDs)
+
+Cause: resolution depended on the GD API (boomlings is CORS-blocked from the game origin and the Netlify relay is dead) plus one reader call, so one blocked or rate-limited source left song 1382827 unresolved and silent.
+
+Fix: `resolveCustomSong` now races the GD API lookup (boomlings + relay), the jina reader (`https://r.jina.ai/<translate URL>` with `X-Respond-With: html`), `proxy.cors.dev`, `cors.page`, `cors.tools` and `allorigins`; `firstValidLookup` returns the first non-empty result and writes it to `localStorage` `ttg_customSongCache_v1`. Song triggers (1934) reuse one in-flight lookup per ID and a failed lookup is remembered as a miss for 60 s, so repeated triggers cannot flood the network. `ImportedLevels.removeAll` (delete-all) clears the song cache, pending lookups and miss state, and an in-flight lookup cannot write the cache after a delete-all. Imports force a fresh lookup (`{ force: true }`).
+
+Proof:
+- Live: fresh Skeletal import resolved song 1382827 in the same 2.96 s import to `https://audio.ngfiles.com/1382000/1382827_Slash--Inferno.mp3?f1734707422`, name `Slash Inferno`, artist `Teminite`, source `Newgrounds` (dialog line above). No song prompt appeared.
+- Local Chromium against the local server (`http://127.0.0.1:3002`, jina routed to the captured Newgrounds HTML, the three CORS proxies answering 429, allorigins and boomlings failing): Stale 77hanz ver (`real141161785.gmd`) resolved 482872 to `https://audio.ngfiles.com/482000/482872_KzX---Stalemate.mp3?f1335403418`, dialog `["Level Imported","Stale  77hanz ver","Mapped 1603 of 1603 objects.","Skipped 0 objects on import.","Music: KzX - Stalemate - Kayoszx (Newgrounds).","OK"]`, in 2.68-3.15 s. Skeletal resolved 1382827 in 3.25-3.56 s.
+- Request counts for one local Skeletal run (import + 35 s of play, 54 heartbeat samples, repeated attempts): `resolveCustomSong(1370030)` was called 32 times but `jina:1370030` got 1 request, CORS proxies got 9 GETs, boomlings 2 POSTs and `jina:1382827` 1 request (the import). `verify_all` calls and the live run (60 calls) show the same single lookup round per page.
+- Environment note from the workspace VM: `r.jina.ai` answered 1382827 in 0.24 s and 482872 in 1.27 s; `proxy.cors.dev`, `cors.page`, `cors.tools` returned 429 and allorigins returned 500, so on live the jina reader is currently the main working source. If jina also fails, the other sources are tried before the import reports the song unresolved.
+Limit: only song IDs 1382827, 1370030 and 482872 were exercised; the proxy sources were rate-limited from this VM IP and could not be checked end to end here.
+
+### 18.3 Skeletal Shenanigans playback freeze and Spawn Triggered triggers
+
+Cause (found in this job): Skeletal Shenanigans has 10 Song triggers (1934): 6 are Spawn Triggered in group 1754 (four for song 1370030, two for song 1382827), and 4 sit at x = 12945+ without a group. Group 1752 contains Spawn trigger 1268 at x = -0.5 that targets group 1752 itself (delay 0) and one that targets group 1754 (delay 0). Our spawn code re-ran Spawn Triggered triggers every time a group was spawned and also processed spawns queued during the same step (up to 256 iterations per physics substep, 240 substeps/s). The level therefore re-activated group 1754 and its Song triggers endlessly: `resolveCustomSong(1370030)` was called 13,724 times in 14 s (about 1,700/s), each call started 6 network lookups, and the transform system was flooded; the page stopped answering in the cloud browser and in local Chromium.
+
+Fix (`2590ed4`): `_makeTriggerBase` parses Multi Activate (key 104, absent on every Skeletal trigger so all are one-shot). Spawn Triggered triggers are recorded in `_spawnedOnce` and do not fire again unless Multi Activate. `stepSpawnTriggers` first collects the spawns that are due, then activates them, so spawns queued by that activation wait for the next step. `resetSpawnTriggers` clears `_spawnedOnce`, so a new attempt re-arms all triggers.
+
+Proof:
+- Gate test (local Chromium, Skeletal loaded, scene paused, `_spawnedOnce` cleared to simulate a fresh attempt): calling `_activateSpawnedGroup(1752)` three times in one tick queued only `[1754, 1752]` (2 spawns, not 6); the first `stepSpawnTriggers(0.001)` queued 8 spawns (group 1754's spawn triggers) and made 4 `resolveCustomSong(1370030)` calls; the next 12 `stepSpawnTriggers(0.001)` calls left pending spawns `[0,0,0,0,0,0,0,0,0,0,0,0]` and the lookup count stayed 4. `_spawnedOnce` was 100 after the drain. Before the fix the same group kept re-queueing 1752 up to the 256 guard every substep.
+- Local full run (software WebGL, 2 cores): Skeletal started and ran for 35 s with 54 heartbeat samples at about 7 FPS (the browser stayed responsive throughout; before the fix the same run stopped answering); screenshots `skeletal_running.png` (local) and `skeletal_live_playing.png` (live).
+- Live run (`level.js?v=101` on geo.wiki.gd): level loaded 69,456 sprites, `_spawnedOnce` 100, `_activeSpawnDelays` 0 while alive, 7-9 FPS in software rendering, 84 heartbeat samples over 43 s with no freeze; 305 frames advanced. `resolveCustomSong` was called 60 times over ~12 attempts, but the live page made only one lookup round for 1370030 (`jina` 2 GETs total = import 1382827 + 1370030, `corsproxy` 11 requests, `boomlings` 2, `ngaudio` 4).
+Limit: measured in headless Chromium with software WebGL at 1138x640 (7-9 FPS); FPS on a real phone was not measured.
+
+### 18.4 Music playing proof
+
+- Local Chromium, Skeletal: while the player was alive, `_audio.isplaying()` was `true`, `_audio._music.isPlaying` was `true`, `_audio._music.key` was `"song_trigger_1382827"`, the audio element was not paused, `src` was `https://audio.ngfiles.com/1382000/1382827_Slash--Inferno.mp3?f1734707422`, and `currentTime` advanced `0.318528 -> 1.211320` in 0.80 s. `window.__lastSongTrigger` was `{songId:1382827, channel:1, status:"playing", playing:true, plays:1}`. Heartbeat samples at x = 73, 200, 421 show main music `pl:true, mi:true` and the Song trigger changing `loading -> playing`, then stopping only on death at x = 488 (no jump input).
+- Live (`geo.wiki.gd`, `imported-levels.js?v=17`, `level.js?v=101`): at x = 288, `isplaying:true`, `musicIsPlaying:true`, `_music.key="song_trigger_1382827"`, audio not paused, `currentTime=0.353591`, source `blob:https://geo.wiki.gd/...` (cached audio copy); `window.__lastSongTrigger` was `{songId:1370030, status:"playing", playing:true, plays:1}`. The last 5 of the 84 heartbeat samples over 43 s show the cycle near death: x=234 `song 1370030:loading, pl:true, mi:true`; x=348 and x=473 `song 1370030:playing:P, pl:true, mi:true`; x=488 `song stopped, pl:false, mi:false`. Live also resolved song 1370030 through the CORS proxies and played it (the original Song trigger in group 1754); `window.__lastSongTrigger` then points to song 1370030 channel 2. The 0.85 s second audio sample was already stopped because the player died at x = 488 before the sample.
+- Legacy record upgrade: a stored record with `songUrl:""`, `songName:""`, `customSongId:482872` (id `imp_legacy_test`) started by `_startImportedLevelFromList` was upgraded through `resolveSongForImport -> resolveCustomSong(482872, {force:true})` to `songUrl=https://audio.ngfiles.com/482000/482872_KzX---Stalemate.mp3?f1335403418`, `songName="KzX - Stalemate"`, `songSource="Newgrounds"`; Stale 77hanz ver loaded 1,553 sprites and started (`done:true`). `isplaying()` and `_audio._music.isPlaying` were true on 3 heartbeat samples from x = 99 to x = 356 with `_music.key="imported_song_imp_legacy_test"`, then false after the player died at x = 356 (`legacy_stale_running.png`).
+Limit: the live audio time-progress sample was missed on death (0.35 s already playing, blob source); the advancing `currentTime` measurement is from the local Chromium run with the same file URL, and the live run proves the playing state and blob playback.
+
+### 18.5 Coming Soon delete-all fire button
+
+Before: the button reused frame `Fire_02_looped_006.png` with tint `0xff9a20`, display size 33x59, which showed as a tiny broken sprite next to the back arrow (user screenshot; old section 17.6). After: new static icon `assets/ui-graphics/sprites/fire_delete_btn.png` (54x54, round orange gradient, black ring, white flame), loaded as `GJ_fireDeleteBtn` in `loading-screen.js` and used in `ui-scene.js` at (116, 48) with `_expandHitArea(fireBtn, 1.3)` and `_makeBouncyButton(...)`, the same style and size as the info and skull buttons. It is visible only on the Coming Soon page.
+
+Proof (live `ui-scene.js?v=26`, `loading-screen.js?v=12`, real mouse clicks):
+- Coming Soon: `{visible:true, texture:"GJ_fireDeleteBtn", x:116, y:48, w:54, h:54, interactive:true}` (`comingsoon_fire_live.png`; zoomed icon `comingsoon_fire_after_zoom.png`). On a normal level page after the left arrow: `visible:false`; right arrow back to Coming Soon: `visible:true`.
+- Click fire: dialog text is exactly `["Are you sure you want to delete all custom levels?","No","Yes"]` (`comingsoon_delete_dialog_live.png`). No closes the dialog only: record count stays 1, fire button stays visible.
+- Click fire then Yes: records count 1 -> 0, `localStorage.ttg_customSongCache_v1` is `null` (it held 482872 before), no imported-id keys in localStorage, the overlay reopens on Coming Soon (`window.currentlevel[2]="level_21"`, `_levelSelectIsComingSoonPage=true`), and the fire button is visible again on Coming Soon (`comingsoon_after_delete_live.png`). A 150 ms polling check showed the fire button briefly hidden at about 0.56 s after Yes while the new overlay is being built, then visible from about 0.78 s onward; this is the same overlay rebuild as before this job.
+- Local run (`http://127.0.0.1:3002`): same results (count 1 -> 0, cache `null`, overlay on Coming Soon, fire visible).
+
+Screenshots in this section: `skeletal_import_before.png`, `skeletal_import_after.png`, `skeletal_running.png`, `skeletal_live_playing.png`, `legacy_stale_running.png`, `comingsoon_fire_after.png`, `comingsoon_fire_after_zoom.png`, `comingsoon_fire_live.png`, `comingsoon_delete_dialog_live.png`, `comingsoon_after_delete_live.png`.
