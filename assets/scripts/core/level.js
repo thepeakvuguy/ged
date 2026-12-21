@@ -1410,9 +1410,11 @@ window.LevelObject = class LevelObject {
   }
 
   _makeTriggerBase(levelObj, linkedObjectId) {
+    const raw = levelObj?._raw || {};
     return {
       uid: linkedObjectId,
       spawnTriggered: this._isTriggerSpawnTriggered(levelObj),
+      multiActivate: String(raw[104] ?? raw["104"] ?? "0") === "1",
       groups: this._getLevelObjectGroupIds(levelObj)
     };
   }
@@ -7794,45 +7796,55 @@ window.LevelObject = class LevelObject {
     const targetGroup = parseInt(groupId ?? 0, 10);
     if (!Number.isFinite(targetGroup) || targetGroup <= 0) return;
 
+    // GD triggers a Spawn Triggered trigger only once unless it has Multi
+    // Activate (key 104). Without this rule, a spawn trigger inside the group
+    // it targets loops forever (Skeletal Shenanigans group 1752).
+    const spawnedOnce = this._spawnedOnce || (this._spawnedOnce = new Set());
     const spawnMatches = (list) => (Array.isArray(list) ? list : [])
-      .filter(trig => trig && trig.spawnTriggered && this._triggerHasGroup(trig, targetGroup) && !this._isTriggerToggledOff(trig) && this._isTriggerSaveObjectLive(trig.uid));
+      .filter(trig => trig && trig.spawnTriggered && this._triggerHasGroup(trig, targetGroup) && !this._isTriggerToggledOff(trig) && this._isTriggerSaveObjectLive(trig.uid) && (trig.multiActivate || !spawnedOnce.has(trig)));
+    const markSpawned = (trigs) => {
+      for (const trig of trigs) {
+        if (!trig.multiActivate) spawnedOnce.add(trig);
+      }
+      return trigs;
+    };
 
-    for (const trig of spawnMatches(this._colorTriggers)) {
+    for (const trig of markSpawned(spawnMatches(this._colorTriggers))) {
       if (colorManager && typeof colorManager.triggerColor === "function") {
         colorManager.triggerColor(trig.index, trig.color, trig.duration, trig.copy, trig.opacity);
         if (trig.tintGround) colorManager.triggerColor(gs, trig.color, trig.duration, trig.copy);
       }
       this.setChannelBlending(trig.index, !!trig.blending);
     }
-    for (const trig of spawnMatches(this._enterEffectTriggers)) {
+    for (const trig of markSpawned(spawnMatches(this._enterEffectTriggers))) {
       this._activeEnterEffect = trig.effect;
       this._activeExitEffect = trig.effect;
     }
-    for (const trig of spawnMatches(this._moveTriggers)) this._startMoveTriggerTween(trig);
-    for (const trig of spawnMatches(this._cameraTriggers)) this._startCameraTrigger(trig);
-    for (const trig of spawnMatches(this._gravityTriggers)) this._applyGravityTrigger(trig);
-    for (const trig of spawnMatches(this._backgroundEffectTriggers)) this._setBackgroundEffectsDisabled(true);
-    for (const trig of spawnMatches(this._alphaTriggers)) this._startAlphaTriggerTween(trig);
-    for (const trig of spawnMatches(this._rotateTriggers)) this._startRotateTriggerTween(trig);
-    for (const trig of spawnMatches(this._scaleTriggers)) this._startScaleTriggerTween(trig);
-    for (const trig of spawnMatches(this._stopTriggers)) this._executeStopTrigger(trig);
-    for (const trig of spawnMatches(this._followPlayerYTriggers)) this._startFollowPlayerYTween(trig);
-    for (const trig of spawnMatches(this._followTriggers)) this._startFollowTriggerTween(trig);
-    for (const trig of spawnMatches(this._toggleTriggers)) this._executeToggleTrigger(trig);
-    for (const trig of spawnMatches(this._animationTriggers)) this._executeAnimationTrigger(trig);
-    for (const trig of spawnMatches(this._shakeTriggers)) this._executeShakeTrigger(trig);
-    for (const trig of spawnMatches(this._playerVisTriggers)) this.playerHidden = trig.hide;
-    for (const trig of spawnMatches(this._pulseTriggers)) this._startPulseTrigger(trig);
-    for (const trig of spawnMatches(this._timeWarpTriggers)) this._executeTimeWarpTrigger(trig);
-    for (const trig of spawnMatches(this._spawnTriggers)) this._queueSpawnTrigger(trig);
-    for (const trig of spawnMatches(this._songTriggers)) this._executeSongTrigger(trig);
-    for (const trig of spawnMatches(this._sfxTriggers)) this._executeSfxTrigger(trig);
-    for (const trig of spawnMatches(this._onDeathTriggers)) this._armOnDeathTrigger(trig);
-    for (const trig of spawnMatches(this._touchTriggers)) this._armTouchTrigger(trig);
-    for (const trig of spawnMatches(this._pickupTriggers)) this._executePickupTrigger(trig, colorManager);
-    for (const trig of spawnMatches(this._countTriggers)) this._armCountTrigger(trig, colorManager);
-    for (const trig of spawnMatches(this._instantCountTriggers)) this._executeInstantCountTrigger(trig, colorManager);
-    for (const trig of spawnMatches(this._collisionTriggers)) this._armCollisionTrigger(trig);
+    for (const trig of markSpawned(spawnMatches(this._moveTriggers))) this._startMoveTriggerTween(trig);
+    for (const trig of markSpawned(spawnMatches(this._cameraTriggers))) this._startCameraTrigger(trig);
+    for (const trig of markSpawned(spawnMatches(this._gravityTriggers))) this._applyGravityTrigger(trig);
+    for (const trig of markSpawned(spawnMatches(this._backgroundEffectTriggers))) this._setBackgroundEffectsDisabled(true);
+    for (const trig of markSpawned(spawnMatches(this._alphaTriggers))) this._startAlphaTriggerTween(trig);
+    for (const trig of markSpawned(spawnMatches(this._rotateTriggers))) this._startRotateTriggerTween(trig);
+    for (const trig of markSpawned(spawnMatches(this._scaleTriggers))) this._startScaleTriggerTween(trig);
+    for (const trig of markSpawned(spawnMatches(this._stopTriggers))) this._executeStopTrigger(trig);
+    for (const trig of markSpawned(spawnMatches(this._followPlayerYTriggers))) this._startFollowPlayerYTween(trig);
+    for (const trig of markSpawned(spawnMatches(this._followTriggers))) this._startFollowTriggerTween(trig);
+    for (const trig of markSpawned(spawnMatches(this._toggleTriggers))) this._executeToggleTrigger(trig);
+    for (const trig of markSpawned(spawnMatches(this._animationTriggers))) this._executeAnimationTrigger(trig);
+    for (const trig of markSpawned(spawnMatches(this._shakeTriggers))) this._executeShakeTrigger(trig);
+    for (const trig of markSpawned(spawnMatches(this._playerVisTriggers))) this.playerHidden = trig.hide;
+    for (const trig of markSpawned(spawnMatches(this._pulseTriggers))) this._startPulseTrigger(trig);
+    for (const trig of markSpawned(spawnMatches(this._timeWarpTriggers))) this._executeTimeWarpTrigger(trig);
+    for (const trig of markSpawned(spawnMatches(this._spawnTriggers))) this._queueSpawnTrigger(trig);
+    for (const trig of markSpawned(spawnMatches(this._songTriggers))) this._executeSongTrigger(trig);
+    for (const trig of markSpawned(spawnMatches(this._sfxTriggers))) this._executeSfxTrigger(trig);
+    for (const trig of markSpawned(spawnMatches(this._onDeathTriggers))) this._armOnDeathTrigger(trig);
+    for (const trig of markSpawned(spawnMatches(this._touchTriggers))) this._armTouchTrigger(trig);
+    for (const trig of markSpawned(spawnMatches(this._pickupTriggers))) this._executePickupTrigger(trig, colorManager);
+    for (const trig of markSpawned(spawnMatches(this._countTriggers))) this._armCountTrigger(trig, colorManager);
+    for (const trig of markSpawned(spawnMatches(this._instantCountTriggers))) this._executeInstantCountTrigger(trig, colorManager);
+    for (const trig of markSpawned(spawnMatches(this._collisionTriggers))) this._armCollisionTrigger(trig);
   }
 
   checkTouchSpawnTriggers(playerX, playerY) {
@@ -7855,26 +7867,23 @@ window.LevelObject = class LevelObject {
   }
 
   stepSpawnTriggers(dt, colorManager) {
+    // Collect the spawns that are due first. Spawns queued by this batch wait
+    // for the next step, like GD's one activation per trigger per tick, so a
+    // spawn loop can never run away inside one call.
+    const due = [];
     let i = 0;
-    let guard = 0;
-    while (i < this._activeSpawnDelays.length && guard++ < 256) {
+    while (i < this._activeSpawnDelays.length && due.length < 256) {
       const item = this._activeSpawnDelays[i];
       item.elapsed += dt;
       if (item.elapsed >= item.delay) {
+        due.push(item);
         this._activeSpawnDelays.splice(i, 1);
-        this._activateSpawnedGroup(item.targetGroup, colorManager);
       } else {
         i++;
       }
-      if (i >= this._activeSpawnDelays.length) {
-        for (let k = 0; k < this._activeSpawnDelays.length; k++) {
-          const pending = this._activeSpawnDelays[k];
-          if (pending && pending.delay <= pending.elapsed) {
-            i = 0;
-            break;
-          }
-        }
-      }
+    }
+    for (const item of due) {
+      this._activateSpawnedGroup(item.targetGroup, colorManager);
     }
   }
 
@@ -7882,6 +7891,7 @@ window.LevelObject = class LevelObject {
     this._spawnTriggerIdx = 0;
     this._activeSpawnDelays = [];
     this._touchSpawnTriggerActivated = new Set();
+    this._spawnedOnce = new Set();
   }
 
   checkAlphaTriggers(playerX) {
