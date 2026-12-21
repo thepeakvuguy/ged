@@ -15,19 +15,18 @@
   const AUDIO_FAILURE_COOLDOWN_MS = 30000;
 
   const MUSIC_LIBRARY_API = "https://gd-libraries-api.m336.workers.dev/api/music";
+  const NEWGROUNDS_READER_BASE = "https://r.jina.ai/";
+  const NEWGROUNDS_TRANSLATE_BASE = "https://www-newgrounds-com.translate.goog/audio/listen/";
+  const NEWGROUNDS_CORS_DEV_BASE = "https://proxy.cors.dev/";
+  const NEWGROUNDS_CORS_PAGE_BASE = "https://cors.page/";
+  const NEWGROUNDS_CORS_TOOLS_BASE = "https://cors.tools/proxy?url=";
+  const NEWGROUNDS_ALLORIGINS_BASE = "https://api.allorigins.win/get?url=";
+  const CUSTOM_SONG_CACHE_KEY = "ttg_customSongCache_v1";
+  const CUSTOM_SONG_MISS_TTL_MS = 60000;
+  const _customSongPending = new Map();
+  const _customSongMisses = new Map();
+  let _customSongEpoch = 0;
   let _musicLibraryPromise = null;
-
-  const SUPPORTED_TRIGGER_IDS = new Set([
-    22, 23, 24, 25, 26, 27, 28,
-    29, 30, 31, 34,
-    55, 56, 57, 58, 59,
-    104, 105, 221, 717, 718, 743, 744, 899, 900, 901, 915,
-    1006, 1007, 1049, 1268, 1346, 1347, 1520, 1585, 1595,
-    1611, 1612, 1613, 1615, 1616, 1811, 1812, 1814, 1815, 1816, 1817, 1819, 1934, 1935, 3602,
-    1913, 1914, 1915, 1916, 2015, 2016, 2062, 2066, 2067, 2899, 2913,
-    3006, 3007, 3008, 3009, 3010, 3011, 3012, 3013, 3014, 3015,
-    3017, 3018, 3019, 3020, 3021, 3022, 3023, 3024, 3641
-  ]);
 
   let _objectDefs = null;
   let _openDbPromise = null;
@@ -572,18 +571,80 @@
     return { id: Number(songId), name, artist, url, source: "Newgrounds" };
   }
 
+  function newgroundsTranslateUrl(songId) {
+    return NEWGROUNDS_TRANSLATE_BASE + encodeURIComponent(String(songId)) + "?_x_tr_sl=auto&_x_tr_tl=en&_x_tr_hl=en";
+  }
+
   async function fetchNewgroundsReaderLookup(songId) {
-    const target = "https://www-newgrounds-com.translate.goog/audio/listen/" + encodeURIComponent(String(songId)) + "?_x_tr_sl=auto&_x_tr_tl=en&_x_tr_hl=en";
+    const target = newgroundsTranslateUrl(songId);
     try {
-      const response = await fetchWithTimeout("https://r.jina.ai/" + target, {
+      const response = await fetchWithTimeout(NEWGROUNDS_READER_BASE + target, {
         method: "GET",
         headers: { "X-Respond-With": "html" }
-      }, 12000);
+      }, 10000);
       if (!response || !response.ok) return null;
       return parseNewgroundsReaderHtml(await response.text(), songId);
     } catch (_error) {
       return null;
     }
+  }
+
+  // Independent Newgrounds page lookups. The reader proxy above is rate
+  // limited and the GD song info relay can be blocked, so also fetch the
+  // Google Translate copy of the Newgrounds page through several CORS proxies.
+  async function fetchNewgroundsProxyLookup(songId, buildUrl, timeoutMs = 8000) {
+    const target = newgroundsTranslateUrl(songId);
+    try {
+      const response = await fetchWithTimeout(buildUrl(target), { method: "GET" }, timeoutMs);
+      if (!response || !response.ok) return null;
+      return parseNewgroundsReaderHtml(await response.text(), songId);
+    } catch (_error) {
+      return null;
+    }
+  }
+
+  async function fetchNewgroundsAllOriginsLookup(songId) {
+    const target = newgroundsTranslateUrl(songId);
+    try {
+      const response = await fetchWithTimeout(NEWGROUNDS_ALLORIGINS_BASE + encodeURIComponent(target), {
+        method: "GET"
+      }, 8000);
+      if (!response || !response.ok) return null;
+      const text = await response.text();
+      let html = text;
+      try {
+        const json = JSON.parse(text);
+        if (json && typeof json.contents === "string") html = json.contents;
+      } catch (_error) {}
+      return parseNewgroundsReaderHtml(html, songId);
+    } catch (_error) {
+      return null;
+    }
+  }
+
+  // Resolve with the first source that finds the song, so a slow or
+  // rate-limited source cannot hold up an import that another source answered.
+  function firstValidLookup(promises) {
+    return new Promise(resolve => {
+      let pending = promises.length;
+      let settled = false;
+      const finish = value => {
+        if (settled) return;
+        settled = true;
+        resolve(value || null);
+      };
+      if (!pending) return finish(null);
+      promises.forEach(promise => {
+        Promise.resolve(promise).then(value => {
+          if (value) return finish(value);
+          pending -= 1;
+          if (pending <= 0) finish(null);
+        }, () => {
+          pending -= 1;
+          if (pending <= 0) finish(null);
+        });
+      });
+    });
   }
 
   function loadMusicLibrary() {
@@ -646,33 +707,108 @@
     return null;
   }
 
-  async function resolveCustomSong(songId) {
+  function readCustomSongCache(songId) {
+    try {
+      const raw = localStorage.getItem(CUSTOM_SONG_CACHE_KEY);
+      const cache = raw ? JSON.parse(raw) : null;
+      const entry = cache && cache[String(songId)];
+      if (!entry || !entry.url) return null;
+      const url = normalizeSongUrl(entry.url);
+      if (!url) return null;
+      return {
+        id: Number(songId),
+        name: String(entry.name || ""),
+        artist: String(entry.artist || ""),
+        url,
+        source: String(entry.source || "Newgrounds")
+      };
+    } catch (_error) {
+      return null;
+    }
+  }
+
+  function writeCustomSongCache(songId, resolved) {
+    if (!resolved || !resolved.url) return;
+    try {
+      const raw = localStorage.getItem(CUSTOM_SONG_CACHE_KEY);
+      const cache = raw ? (JSON.parse(raw) || {}) : {};
+      cache[String(songId)] = {
+        url: resolved.url,
+        name: resolved.name || "",
+        artist: resolved.artist || "",
+        source: resolved.source || "Newgrounds",
+        savedAt: Date.now()
+      };
+      const keys = Object.keys(cache);
+      if (keys.length > 250) {
+        keys.sort((a, b) => (Number(cache[a] && cache[a].savedAt) || 0) - (Number(cache[b] && cache[b].savedAt) || 0));
+        for (const key of keys.slice(0, keys.length - 250)) delete cache[key];
+      }
+      localStorage.setItem(CUSTOM_SONG_CACHE_KEY, JSON.stringify(cache));
+    } catch (_error) {}
+  }
+
+  async function lookupCustomSong(id) {
+    const epoch = _customSongEpoch;
+    try {
+      if (id < 10000000) {
+        const resolved = await firstValidLookup([
+          fetchSongInfoLookup(id),
+          fetchNewgroundsReaderLookup(id),
+          fetchNewgroundsProxyLookup(id, target => NEWGROUNDS_CORS_DEV_BASE + target),
+          fetchNewgroundsProxyLookup(id, target => NEWGROUNDS_CORS_PAGE_BASE + target),
+          fetchNewgroundsProxyLookup(id, target => NEWGROUNDS_CORS_TOOLS_BASE + encodeURIComponent(target)),
+          fetchNewgroundsAllOriginsLookup(id)
+        ]);
+        if (resolved && epoch === _customSongEpoch) writeCustomSongCache(id, resolved);
+        return resolved || null;
+      }
+      let libraryEntry = null;
+      const library = await loadMusicLibrary();
+      if (library) {
+        libraryEntry = library.find(entry => entry && Number(entry.id) === id) || null;
+      }
+      const directCdnUrl = "https://geometrydashfiles.b-cdn.net/music/" + id + ".ogg";
+      const artists = libraryEntry && Array.isArray(libraryEntry.artists) ? libraryEntry.artists : [];
+      const songInfo = {
+        id,
+        name: libraryEntry && libraryEntry.name ? String(libraryEntry.name) : "Song #" + id,
+        artist: artists.length && artists[0] && artists[0].name ? String(artists[0].name) : "",
+        source: "GD Music Library"
+      };
+      const candidates = [{ ...songInfo, url: directCdnUrl }];
+      if (libraryEntry && libraryEntry.url) candidates.push({ ...songInfo, url: libraryEntry.url });
+      return await pickPlayableCandidate(candidates, 6500);
+    } catch (_error) {
+      return null;
+    }
+  }
+
+  // Song triggers (1934) can call this many times in one run for the same ID.
+  // Share one in-flight lookup and remember a failed lookup for a short time,
+  // so an unknown or blocked song cannot flood the network and stall the page.
+  async function resolveCustomSong(songId, options = {}) {
     const id = Number(songId);
     if (!Number.isInteger(id) || id <= 0) return null;
     if (id < 10000000) {
-      const triedUrls = new Set();
-      const lookup = await fetchSongInfoLookup(id);
-      const lookupPlayable = await pickPlayableCandidate([lookup], 6500, triedUrls);
-      if (lookupPlayable) return lookupPlayable;
-      const newgroundsInfo = await fetchNewgroundsReaderLookup(id);
-      return pickPlayableCandidate([newgroundsInfo], 6500, triedUrls);
+      const cached = readCustomSongCache(id);
+      if (cached) return cached;
     }
-    let libraryEntry = null;
-    const library = await loadMusicLibrary();
-    if (library) {
-      libraryEntry = library.find(entry => entry && Number(entry.id) === id) || null;
+    const pending = _customSongPending.get(id);
+    if (pending) return pending;
+    if (!options.force) {
+      const missedAt = _customSongMisses.get(id);
+      if (missedAt && Date.now() - missedAt < CUSTOM_SONG_MISS_TTL_MS) return null;
     }
-    const directCdnUrl = "https://geometrydashfiles.b-cdn.net/music/" + id + ".ogg";
-    const artists = libraryEntry && Array.isArray(libraryEntry.artists) ? libraryEntry.artists : [];
-    const songInfo = {
-      id,
-      name: libraryEntry && libraryEntry.name ? String(libraryEntry.name) : "Song #" + id,
-      artist: artists.length && artists[0] && artists[0].name ? String(artists[0].name) : "",
-      source: "GD Music Library"
-    };
-    const candidates = [{ ...songInfo, url: directCdnUrl }];
-    if (libraryEntry && libraryEntry.url) candidates.push({ ...songInfo, url: libraryEntry.url });
-    return pickPlayableCandidate(candidates, 6500);
+    const task = lookupCustomSong(id).then(resolved => {
+      if (resolved) _customSongMisses.delete(id);
+      else _customSongMisses.set(id, Date.now());
+      return resolved || null;
+    }).finally(() => {
+      if (_customSongPending.get(id) === task) _customSongPending.delete(id);
+    });
+    _customSongPending.set(id, task);
+    return task;
   }
 
   function makeSongResolution(songUrl, songName, songArtist, songSource, unresolvedSongId = "", unresolvedSongType = "") {
@@ -701,7 +837,7 @@
     if (fileUrl) return makeSongResolution(fileUrl, "", "", "file-url");
     if (Number(info.customSongId) > 0) {
       const id = Number(info.customSongId);
-      const resolved = await resolveCustomSong(id);
+      const resolved = await resolveCustomSong(id, { force: true });
       if (resolved) return makeSongResolution(resolved.url, resolved.name, resolved.artist, resolved.source);
       return makeSongResolution("", "", "", "unresolved", id, "custom");
     }
@@ -733,11 +869,9 @@
     const firstObjectIndex = hasSettingsHeader ? 1 : 0;
     const kept = [];
     const skippedObjectIds = new Set();
-    const skippedTriggerIds = new Set();
     let totalObjects = 0;
     let mappedObjects = 0;
     let skippedUnknown = 0;
-    let skippedTriggers = 0;
     let skippedSecretCoins = 0;
     let skippedExtraUserCoins = 0;
     let userCoinCount = 0;
@@ -768,30 +902,26 @@
         }
         userCoinCount++;
       }
-      // Text objects (914) are marked as triggers in the object table but are
-      // visual text, not gameplay triggers. Keep them so importing a level
-      // does not drop its text labels.
-      if (def.type === "trigger" && !def.textObject && !SUPPORTED_TRIGGER_IDS.has(id)) {
-        skippedTriggers++;
-        skippedTriggerIds.add(id);
-        continue;
-      }
+      // Keep every object that exists in the object table, including valid GD
+      // triggers that the game does not simulate yet (text objects, keyframes,
+      // particles, shaders and so on). GD ignores unknown triggers during play,
+      // while dropping them removes objects and breaks imported levels.
       kept.push(objectString);
       mappedObjects++;
     }
 
-    const skippedObjects = skippedUnknown + skippedTriggers + skippedSecretCoins + skippedExtraUserCoins;
+    const skippedObjects = skippedUnknown + skippedSecretCoins + skippedExtraUserCoins;
     return {
       levelString: [settings, ...kept].join(";"),
       totalObjects,
       mappedObjects,
       skippedObjects,
       skippedUnknown,
-      skippedTriggers,
+      skippedTriggers: 0,
       skippedSecretCoins,
       skippedExtraUserCoins,
-      skippedObjectIds: Array.from(skippedTriggerIds).concat(Array.from(skippedObjectIds)),
-      skippedTriggerIds: Array.from(skippedTriggerIds)
+      skippedObjectIds: Array.from(skippedObjectIds),
+      skippedTriggerIds: []
     };
   }
 
@@ -875,7 +1005,6 @@
   const ImportedLevels = {
     DB_NAME,
     STORE_NAME,
-    SUPPORTED_TRIGGER_IDS,
     _levels: [],
     _db: null,
     _fallback: false,
@@ -1012,6 +1141,10 @@
       _audioProgress.clear();
       _audioFailures.clear();
       _latestAudioToken.clear();
+      _customSongEpoch++;
+      _customSongPending.clear();
+      _customSongMisses.clear();
+      try { localStorage.removeItem(CUSTOM_SONG_CACHE_KEY); } catch (_error) {}
       try {
         const prefixes = ["bestPercent_", "practiceBestPercent_", "gd_secretCoins_", "gd_userCoins_", "levelAttempts_", "levelJumps_", "levelDeaths_", "viewedLevel_", "ttg_persistItem_"];
         for (const prefix of prefixes) {
